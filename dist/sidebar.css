@@ -1,12 +1,18 @@
 /* Sidebar source of truth: shared states, optical alignment and fixed hit areas. */
+@font-face{font-family:FomoSignatureLatin;src:url('./signature-latin.ttf') format('truetype');font-display:swap}
+@font-face{font-family:FomoSignatureChinese;src:url('./signature-aa-preview.ttf') format('truetype');font-display:swap}
 /* flomo's default UI stack leads with Barlow; the bundled faces preserve its Latin metrics. */
 .fomo-shell #sidebar {--fl-font-sidebar:var(--fl-font-ui);--sidebar-muted:#949494;--sidebar-count:#767b77;--sidebar-tag-text:#121212;--sidebar-tag-hover:#121212;font-family:var(--fl-font-sidebar)}
 .fomo-shell.dark #sidebar {--sidebar-muted:#9d9d9d;--sidebar-count:#b0b8b2;--sidebar-tag-text:#fff;--sidebar-tag-hover:#fff;--green:#397354;color:#fff}
 .fomo-shell.dark #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg {color:#9d9d9d}
 .fomo-shell #sidebar .account-row {margin:0 0 6px;padding:0 10px;gap:8px;min-height:36px}
-.fomo-shell #sidebar .profile {min-height:36px;padding:6px 10px;gap:0;border-radius:8px}
+.fomo-shell #sidebar .profile {min-height:36px;padding:6px 10px;gap:0;border-radius:8px;overflow:visible}
 .fomo-shell #sidebar .profile .avatar,.fomo-shell #sidebar .profile small {display:none}
 .fomo-shell #sidebar #profileName {max-width:120px;text-overflow:ellipsis;overflow:hidden;font-size:18px;line-height:24px;font-weight:600}
+.fomo-shell #sidebar .brand-name{position:relative;overflow:visible}
+.fomo-shell #sidebar .profile-signature{position:absolute;left:calc(100% - 3px);top:-7px;white-space:nowrap;color:var(--text);font:17px/1.1 FomoSignatureLatin,FomoSignatureChinese,cursive;transform:rotate(-8deg);pointer-events:none}
+.fomo-shell:not(.dark) #sidebar .profile-signature{color:#111}
+.fomo-shell #sidebar .profile-signature[hidden]{display:none}
 .fomo-shell #sidebar .profile .chevron {display:block;position:relative;flex:0 0 12px;width:12px;height:12px;margin-left:4px;font-size:0;color:var(--sidebar-muted);opacity:0;transition:opacity 180ms,color 180ms}
 .fomo-shell #sidebar .profile .chevron::after {content:"";position:absolute;left:3px;top:3px;width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg)}
 .fomo-shell #sidebar .profile:is(:hover,:focus-visible) .chevron {opacity:1;color:var(--text)}
@@ -302,7 +308,7 @@
 @media(max-height:620px){.fomo-shell #sidebar .sidebar-scroll{overflow-y:auto}.fomo-shell #sidebar .tag-scroll{flex:0 0 auto;overflow:visible}}
 /* The overview panel is hidden: do not reserve a third, empty grid column. */
 @media(min-width:781px){body.fomo-shell:not(.sidebar-collapsed) .app-shell{grid-template-columns:var(--writeboom-sidebar-width,280px) minmax(0,1fr)}}
-@media(min-width:1191px){body.fomo-shell .app-shell,body.fomo-shell.overview-collapsed .app-shell{max-width:1164px;padding-inline:28px}body.fomo-shell.sidebar-collapsed .app-shell{grid-template-columns:minmax(0,1fr);padding-inline:28px}}
+@media(min-width:1191px){body.fomo-shell .app-shell,body.fomo-shell.overview-collapsed .app-shell{max-width:none;width:100%;box-sizing:border-box;padding-left:0;padding-right:14px}body.fomo-shell.sidebar-collapsed .app-shell{grid-template-columns:minmax(0,1fr);padding-inline:14px}}
 /* Preserve the native Windows controls while allowing the background to reach the top. */
 body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;width:calc(100% - 150px);height:32px;app-region:drag;-webkit-app-region:drag}
 @media(min-width:781px){body.native-titlebar .app-shell{box-sizing:border-box;padding-top:32px!important}body.native-titlebar .app-shell>.main,body.native-titlebar .app-shell>.sidebar{height:100%;min-height:0}body.native-titlebar .topbar{padding-right:0}}

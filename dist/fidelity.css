@@ -1,4 +1,5 @@
 @font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Light.ttf") format("truetype");font-style:normal;font-weight:300;font-display:swap}
 @font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Bold.ttf") format("truetype");font-style:normal;font-weight:600 900;font-display:swap}
 /* Fomo fidelity layer. One final source of truth after legacy styles. */
 :root {

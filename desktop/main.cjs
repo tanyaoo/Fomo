@@ -137,7 +137,7 @@ async function start() {
   const serveApp = async request => {
     const url = new URL(request.url);
     const file = decodeURIComponent(url.pathname).slice(1);
-    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Bold.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js'].includes(file)) return new Response('Not found', { status: 404 });
+    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js'].includes(file)) return new Response('Not found', { status: 404 });
     const response = await net.fetch(pathToFileURL(path.join(app.getAppPath(), 'dist', file)).toString());
     if (!file.endsWith('.html')) return response;
     const version = encodeURIComponent(app.getVersion());
@@ -182,12 +182,15 @@ async function start() {
   } else {
     windowX = undefined; windowY = undefined;
   }
+  const isolatedSyncTest = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR &&
+    path.basename(userDirectory) === 'obsidian-fomo-isolated';
   window = new BrowserWindow({ width: windowWidth, height: windowHeight, ...(windowX !== undefined && windowY !== undefined ? { x: windowX, y: windowY } : {}),
-    minWidth: 400, minHeight: 600, title: 'Fomo', backgroundColor: '#fafafa', show: false,
+    minWidth: 400, minHeight: 600, title: isolatedSyncTest ? 'Fomo — Obsidian 隔离测试' : 'Fomo', backgroundColor: '#fafafa', show: false,
     ...(process.platform === 'win32' ? {titleBarStyle:'hidden',titleBarOverlay:{color:'#fcfbf6',symbolColor:'#353535',height:32}} : {}),
     autoHideMenuBar: true, icon: path.join(__dirname, 'assets/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: !(!app.isPackaged && process.argv.includes('--self-test')) }
   });
+  if (isolatedSyncTest) window.on('page-title-updated', event => event.preventDefault());
   installEditContextMenu(window);
   const windowFile = path.join(userDirectory, 'window.json');
   let windowSaveTimer;

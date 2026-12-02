@@ -1722,6 +1722,7 @@ ${records.slice(0, 6e4)}`;
             } else result = await window.memoDesktop.aiComplete(payload);
           }
           if (closed) return;
+          steps[1].querySelector(".step-title").textContent = `\u5DF2\u5B8C\u6210\u6D1E\u5BDF\u601D\u8003\uFF08${Math.max(1, Math.round((Date.now() - started) / 1e3))} \u79D2\uFF09`;
           steps[2].querySelector(".step-title").textContent = "\u5DF2\u7ECF\u751F\u6210\u6D1E\u5BDF\u62A5\u544A";
           setStep(2, "complete");
           const seconds = Math.max(1, Math.round((Date.now() - started) / 1e3));

@@ -14,7 +14,7 @@
   $('#toggleQuickFilters').setAttribute('aria-label','展开笔记类型');
   $('#toggleQuickFilters').setAttribute('aria-controls','quickFilters');
   $('#editor').dataset.placeholder='现在的想法是...';
-  $('#search').placeholder=innerWidth<=780?'搜索':'Ctrl+K';
+  $('#search').placeholder='搜索';
   $('.account-row').insertAdjacentHTML('beforeend',button('sidebarRefresh','刷新笔记','refresh')+button('sidebarLayout','收起侧栏','menu'));
   $('.nav-all-row .nav-item>span:first-child').dataset.icon='sidebarNotes';
   const quick = $('#quickFilters');
@@ -106,7 +106,7 @@
   function openTemplateManager(){
     api.modal('洞察视角',`<section class="ai-template-sheet"><header><h2>洞察视角</h2><p>内置视角和自定义视角会出现在 AI 洞察的选择框里。</p></header><div id="aiTemplateList"></div><div class="ai-template-add"><input id="aiTemplateName" type="text" maxlength="20" placeholder="视角名称"><textarea id="aiTemplatePrompt" rows="3" maxlength="200" placeholder="希望 AI 重点看什么？"></textarea><button id="aiTemplateAdd" type="button" class="primary-button">添加视角</button></div></section>`);
     const dialog=$('#dialog');dialog.classList.add('ai-template-dialog');
-    dialog.addEventListener('close',()=>dialog.classList.remove('ai-template-dialog'),{once:true});
+
     const draw=()=>{const root=$('#aiTemplateList');root.replaceChildren();allAiTemplates().forEach(template=>{const row=document.createElement('div');row.className='ai-template-row';const name=document.createElement('span');name.textContent=template.name;const prompt=document.createElement('small');prompt.textContent=template.prompt;const remove=document.createElement('button');remove.type='button';remove.textContent=template.id.startsWith('custom-')?'删除':'内置';remove.disabled=!template.id.startsWith('custom-');remove.onclick=()=>{writeAiTemplates(readAiTemplates().filter(item=>item.id!==template.id));draw();};row.append(name,prompt,remove);root.append(row);});};
     draw();
     $('#aiTemplateAdd').onclick=()=>{const name=$('#aiTemplateName').value.trim(),prompt=$('#aiTemplatePrompt').value.trim();if(!name||!prompt)return void api.toast('请填写视角名称和重点');const list=readAiTemplates();list.unshift({id:'custom-'+Date.now().toString(36),name,prompt});writeAiTemplates(list);$('#aiTemplateName').value='';$('#aiTemplatePrompt').value='';draw();};
@@ -315,7 +315,7 @@
       $('#viewTitle').onclick=()=>$('#sortButton').click();
       for(const menu of document.querySelectorAll('.shell-menu')){menu.addEventListener('keydown',e=>{if(e.defaultPrevented)return;if(e.key==='Escape'){e.preventDefault();menu.hidePopover();menu._trigger?.focus({preventScroll:true});return;}if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;e.preventDefault();const scope=document.activeElement.closest('.list-menu-main,.list-menu-sub')||menu;const items=[...scope.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.disabled),i=items.indexOf(document.activeElement);items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();});menu.addEventListener('toggle',()=>menu._trigger?.setAttribute('aria-expanded',String(menu.matches(':popover-open'))));}
       $('#quickFilters').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('#quickFilters').hidden=true;$('#toggleQuickFilters').setAttribute('aria-expanded','false');$('#toggleQuickFilters').setAttribute('aria-label','展开笔记类型');$('#toggleQuickFilters').focus();}});
-      $('#search').placeholder=innerWidth<=780?'搜索':'Ctrl+K';window.addEventListener('resize',()=>{$('#search').placeholder=innerWidth<=780?'搜索':'Ctrl+K';});
+      $('#search').placeholder='搜索';
       document.addEventListener('click',e=>{const b=e.target.closest('[data-pin-tag]');if(b){this.togglePin(b.dataset.pinTag);$('#tagMenu').hidePopover();}if(e.target.closest('#searchFilter'))queueMicrotask(()=>this.filterPresets());});
       $('#tagSort').onclick=()=>{const menu=$('#tagSortMenu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','标签排序');menu.innerHTML=[['name','按标签名称'],['count','按笔记数量']].map(([value,label])=>`<button role="menuitemradio" aria-checked="${tagOrder===value}" data-order="${value}"><span>${label}</span>${tagOrder===value?icon('check'):''}</button>`).join('');menu.querySelectorAll('button').forEach(b=>b.onclick=()=>{tagOrder=b.dataset.order;persistPreferences();menu.hidePopover();api.render();$('#tagSort').focus({preventScroll:true});});showMenu(menu,$('#tagSort'));};
       this.render();
