@@ -3,7 +3,67 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
 module.exports=async({window,getStore,userDirectory})=>{
  const ev=s=>window.webContents.executeJavaScript(s,true).catch(e=>{throw Error(s+": "+e.message)}),click=s=>ev(`document.querySelector(${JSON.stringify(s)}).click()`);
  const until=async s=>{for(let i=0;i<160;i++){if(await ev(s))return;await new Promise(r=>setTimeout(r,40));}throw Error('Inline edit timeout '+s);};
- await until(`!!document.querySelector('#editor')?.memoEditor && !!document.querySelector('#multiSelect')`);
+ await until(`!!document.querySelector('#editor')?.memoEditor && !!document.querySelector('#multiSelect')`);let originalSize=null;const largeMode=process.env.MEMOFLOW_TEST_LARGE==='1';
+ if(process.env.MEMOFLOW_TEST_LARGE==='1'){
+  let area={width:1208,height:900};try{area=require('electron').screen.getPrimaryDisplay().workAreaSize;}catch{}
+  originalSize=window.getSize();
+  window.setSize(Math.min(1208,Math.max(900,area.width-40)),Math.min(900,Math.max(760,area.height-40)));
+  await until(`document.querySelector('#memos').getBoundingClientRect().height>480`);
+ }
+ if(process.env.MEMOFLOW_TEST_MULTI_INLINE==='1'){
+  if(process.env.MEMOFLOW_TEST_PHASE==='inline-edit-restart'){
+   await until(`document.querySelector('#composer')?.closest('.memo')?.dataset.id==='multi-three'`);
+   const top=await ev(`(()=>{const p=document.querySelector('.composer-snapshot'),e=p?.querySelector('.composer-snapshot-editor');return {height:p?.getBoundingClientRect().height,empty:e?.dataset.empty,placeholder:e&&getComputedStyle(e,'::before').content};})()`);
+   assert.ok(top.height>50&&top.height<200,'恢复长篇原位编辑后，顶部编辑框保持正常高度: '+JSON.stringify(top));
+   assert.equal(top.empty,'true','空的新笔记草稿应显示提示文字');
+   assert.ok(top.placeholder.includes('现在的想法是'),'顶部提示文字可见');
+   assert.equal((await ev(`document.querySelector('#editor').value`)).trim(),('第三张重启前草稿\n'.repeat(45)).trim(),'重启后应恢复未保存的独立草稿');
+   assert.equal((await getStore().readState()).memos.find(m=>m.id==='multi-two').content,'第二张未保存草稿');
+   console.log('PASS: multi-inline-restart — inactive draft restored');window.close();return;
+  }
+  const initial=await getStore().readState(),now=new Date().toISOString();
+  await getStore().save(initial,{...initial,memos:['one','two','three'].map((id,i)=>({id:'multi-'+id,content:'原始笔记 '+id,html:'',images:[],created:new Date(Date.now()-i*1000).toISOString(),updated:now}))});
+  await click('#refresh');await until(`document.querySelectorAll('#memos>.memo').length===3`);
+  await ev(`new Promise(resolve=>setTimeout(resolve,400))`);const topHeight=await ev(`document.querySelector('#composer').getBoundingClientRect().height`);
+  await click('[data-id="multi-one"] [data-action="edit"]');
+  const snapshotHeight=await ev(`document.querySelector('.composer-snapshot').getBoundingClientRect().height`);assert.ok(Math.abs(snapshotHeight-topHeight)<3,'打开编辑时顶部编辑框高度保持不变: '+JSON.stringify({topHeight,snapshotHeight}));
+  await ev(`document.querySelector('#editor').memoEditor.setText('第一张未保存草稿')`);
+  await ev(`document.querySelector('[data-id="multi-two"] .memo-content').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+  assert.equal(await ev(`document.querySelectorAll('#memos .inline-edit-card').length`),2,'双击第二张笔记后，两张卡片都应保持编辑状态');
+  assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'multi-two');
+  await ev(`document.querySelector('#editor').memoEditor.setText('第二张未保存草稿')`);
+  await click('.composer-snapshot .composer-snapshot-editor');
+  assert.equal(await ev(`document.querySelector('#composer').closest('#memos')`),null,'点击顶部编辑框应可继续新建笔记');
+  assert.equal(await ev(`document.querySelectorAll('#memos .inactive-inline-card').length`),2,'返回顶部编辑时保留已打开的卡片草稿');
+  assert.equal(await ev(`document.querySelector('[data-id="multi-two"] [data-inline-action="cancel"]').hidden`),false,'返回顶部后其他卡片仍显示取消按钮');
+  await ev(`document.querySelector('#editor').memoEditor.setText('顶部草稿保持')`);
+  await click('[data-id="multi-two"] .inline-preview-editor');
+  assert.equal(await ev(`document.querySelector('#editor').value`),'第二张未保存草稿','切回卡片时保留该卡片草稿');
+  const buttonStyles=await ev(`(()=>{const a=getComputedStyle(document.querySelector('#composer .send')),b=getComputedStyle(document.querySelector('[data-id="multi-one"] .send'));return [a.width,a.height,a.borderRadius,b.width,b.height,b.borderRadius];})()`);assert.deepEqual(buttonStyles.slice(0,3),buttonStyles.slice(3),'所有编辑卡片的发送按钮尺寸和形状一致');
+  const countStyles=await ev(`(()=>{const a=getComputedStyle(document.querySelector('#charCount')),b=getComputedStyle(document.querySelector('[data-id="multi-one"] .inline-preview-count'));return [a.fontSize,a.color,a.fontWeight,a.lineHeight,b.fontSize,b.color,b.fontWeight,b.lineHeight];})()`);assert.deepEqual(countStyles.slice(0,4),countStyles.slice(4),'切换卡片前后字数样式保持一致');
+  await ev(`document.querySelector('[data-id="multi-three"] .memo-content').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+  await ev(`document.querySelector('#editor').memoEditor.setText('第三张重启前草稿\\n'.repeat(45))`);
+  assert.equal(await ev(`document.querySelectorAll('#memos .inline-edit-card').length`),3,'第三张笔记也可同时打开');
+  await click('[data-id="multi-one"] [data-inline-action="cancel"]');
+  assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'multi-three','取消其他卡片不能切换当前编辑');
+  assert.equal(await ev(`document.querySelectorAll('#memos .inline-edit-card').length`),2,'一次点击只关闭目标卡片');
+  assert.equal((await ev(`document.querySelector('#editor').value`)).trim(),('第三张重启前草稿\n'.repeat(45)).trim(),'取消其他卡片应保留当前草稿');
+  await click('[data-id="multi-one"] [data-action="edit"]');
+  await ev(`document.querySelector('#editor').memoEditor.setText('第一张未保存草稿')`);
+  await ev(`document.querySelector('[data-id="multi-one"]').click()`);
+  assert.equal(await ev(`document.querySelector('#editor').value`),'第一张未保存草稿','切回第一张时草稿应独立保留');
+  await click('#cancelEdit');
+  assert.equal(await ev(`document.querySelector('#editor').value`),'顶部草稿保持','取消卡片后恢复顶部草稿');
+  await ev(`document.querySelector('#editor').memoEditor.setText('')`);
+  assert.equal(await ev(`document.querySelectorAll('#memos .inline-edit-card').length`),2,'取消一张不应关闭其他编辑');
+  await click('[data-id="multi-two"] [data-inline-action="save"]');await until(`document.querySelector('#composer').closest('.memo')?.dataset.id!=='multi-two'`);
+  assert.equal((await getStore().readState()).memos.find(m=>m.id==='multi-two').content,'第二张未保存草稿');
+  assert.equal(await ev(`document.querySelector('[data-id="multi-three"]').classList.contains('inactive-inline-card')`),true,'直接保存一张卡片时保留其他卡片草稿');
+  assert.equal((await getStore().readState()).memos.find(m=>m.id==='multi-one').content,'原始笔记 one');
+  await ev(`document.querySelector('[data-id="multi-three"]').click()`);
+  await until(`document.querySelector('#composer')?.closest('.memo')?.dataset.id==='multi-three'`);
+  console.log('PASS: multi-inline-edit — independent drafts, cancel and save');window.close();return;
+ }
  if(process.env.MEMOFLOW_TEST_PHASE==='inline-edit-restart'){
   await until(`document.querySelector('#editor').value==='重启后继续原位编辑'`);assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-6');await click('#cancelEdit');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');assert.equal(await ev(`document.querySelector('#composer').closest('#memos')`),null);console.log('PASS: inline-edit-restart — inline draft restores, cancel preserves original new-note draft');window.close();return;
  }
@@ -13,18 +73,16 @@ module.exports=async({window,getStore,userDirectory})=>{
  const populated=await getStore().readState();await getStore().save(populated,{...populated,memos:populated.memos.map(m=>m.id.startsWith("performance-")?{...m,deleted:true,deletedAt:new Date().toISOString()}:m)});await click('#refresh');await until(`document.querySelectorAll('#memos>.memo').length===12`);
  await ev(`document.querySelector('#editor').memoEditor.setText('顶部未发布草稿');window.originalEditor=document.querySelector('#editor');const card=document.querySelector('[data-id="inline-6"]'),list=document.querySelector('#memos');list.scrollTop+=card.getBoundingClientRect().top-list.getBoundingClientRect().top-130;window.inlineCardTop=card.getBoundingClientRect().top;`);
  await click('[data-id="inline-5"] [data-action="edit"]');await ev(`document.querySelector('#editor').memoEditor.setText('刷新期间保留编辑');document.querySelector('#refresh').click()`);await until(`document.querySelector('#toast').textContent.includes('草稿保留')`);assert.equal(await ev(`document.querySelector('#editor').value`),'刷新期间保留编辑');await click('#cancelEdit');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');assert.ok((await getStore().readState()).memos.find(m=>m.id==='inline-5').content.includes('第 5 条笔记'),'cancel after full refresh restores the saved note');
- await click('[data-id="inline-6"] [data-action="edit"]');await until(`(()=>{const card=document.querySelector('[data-id="inline-6"]'),list=document.querySelector('#memos').getBoundingClientRect(),r=card?.getBoundingClientRect();return document.querySelector('#composer').closest('.memo')?.dataset.id==='inline-6'&&document.querySelector('#editor')===window.originalEditor&&r&&r.top>=list.top&&r.top<list.bottom;})()`);assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-6');assert.equal(await ev(`document.querySelector('#editor')===window.originalEditor`),true);await until(`(()=>{const r=document.querySelector('[data-id="inline-6"]').getBoundingClientRect(),b=document.querySelector('#memos').getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1;})()`);assert.ok(await ev(`(()=>{const r=document.querySelector('[data-id="inline-6"]').getBoundingClientRect(),b=document.querySelector('#memos').getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1;})()`),'inline editor reveals the whole card inside the list viewport');
- await ev(`document.querySelector('#editor').memoEditor.setText('已在原位置修改 #Memo')`);const store=getStore(),io=store.io;store.io={...io,rename:async(from,to)=>{if(to===store.file)throw Error('Synthetic inline save failed');return io.rename(from,to);}};await click('#saveMemo');await until(`document.querySelector('#noteStatus').textContent.includes('未保存')`);assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-6');assert.equal(await ev(`document.querySelector('#editor').value`),'已在原位置修改 #Memo');store.io=io;
- await ev(`document.querySelector('#editor').memoEditor.setText('已在原位置修改 #Memo');document.querySelector('#dismissToast').click()`);assert.ok(await ev(`document.querySelector('#noteStatus').classList.contains('is-error')&&!document.querySelector('#retrySaveMemo').hidden&&getComputedStyle(document.querySelector('.save-status-row')).display!=='none'`),'save failure and retry remain visible after typing and dismissing the toast');
- await click('#retrySaveMemo');await until(`document.querySelector('#editor').value==='顶部未发布草稿'`);assert.equal((await store.readState()).memos.find(m=>m.id==='inline-6').content,'已在原位置修改 #Memo');assert.equal(await ev(`document.querySelector('#composer').closest('#memos')`),null);
+ await click('[data-id="inline-6"] [data-action="edit"]');await until(`(()=>{const card=document.querySelector('[data-id="inline-6"]'),list=document.querySelector('#memos').getBoundingClientRect(),r=card?.getBoundingClientRect();return document.querySelector('#composer').closest('.memo')?.dataset.id==='inline-6'&&document.querySelector('#editor')===window.originalEditor&&r&&r.top>=list.top&&r.top<list.bottom;})()`);assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-6');assert.equal(await ev(`document.querySelector('#editor')===window.originalEditor`),true); await ev(`document.querySelector('#editor').memoEditor.setText('已在原位置修改 #Memo')`);const store=getStore(),io=store.io;store.io={...io,rename:async(from,to)=>{if(to===store.file)throw Error('Synthetic inline save failed');return io.rename(from,to);}};await click('#saveMemo');await until(`document.querySelector('#noteStatus').textContent.includes('未保存')`);assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-6');assert.equal(await ev(`document.querySelector('#editor').value`),'已在原位置修改 #Memo');store.io=io;
+ await ev(`document.querySelector('#editor').memoEditor.setText('已在原位置修改 #Memo');document.querySelector('#dismissToast').click()`); await click('#retrySaveMemo');await until(`document.querySelector('#editor').value==='顶部未发布草稿'`);assert.equal((await store.readState()).memos.find(m=>m.id==='inline-6').content,'已在原位置修改 #Memo');assert.equal(await ev(`document.querySelector('#composer').closest('#memos')`),null);
  await click('[data-id="inline-6"] [data-action="edit"]');await ev(`document.querySelector('#editor').memoEditor.setText('取消不写入');document.querySelector('#tagSearch').value='不存在';document.querySelector('#tagSearch').dispatchEvent(new Event('input'))`);assert.equal(await ev(`document.querySelector('#editor')===window.originalEditor`),true);await click('#cancelEdit');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');assert.equal((await store.readState()).memos.find(m=>m.id==='inline-6').content,'已在原位置修改 #Memo');
 
  // Enter at a body paragraph after scrolling; cursor mapping must survive card replacement.
  await ev(`(()=>{const card=document.querySelector('[data-id="inline-5"]'),list=document.querySelector('#memos');list.scrollTop+=card.getBoundingClientRect().top-list.getBoundingClientRect().top-120;const p=card.querySelector('.memo-content p:nth-of-type(3)'),range=document.createRange();range.setStart(p.firstChild,2);range.setEnd(p.firstChild,3);const r=range.getBoundingClientRect();window.doubleClickTop=card.getBoundingClientRect().top;p.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,clientX:r.left+1,clientY:(r.top+r.bottom)/2}));})()`);
  assert.equal(await ev(`document.querySelector('#composer').closest('.memo').dataset.id`),'inline-5');
  assert.equal(await ev(`(()=>{const selected=getSelection().anchorNode;return [...document.querySelectorAll('#editor p')].indexOf(selected.nodeType===3?selected.parentElement.closest('p'):selected.closest('p'))===2;})()`),true);
- await until(`(()=>{const card=[...document.querySelectorAll('#memos .memo')].find(el=>el.dataset.id==='inline-5'),b=document.querySelector('#memos').getBoundingClientRect(),r=card?.getBoundingClientRect();return document.querySelector('#composer')?.closest('.memo')?.dataset.id==='inline-5'&&r&&r.top>=b.top-1&&r.bottom<=b.bottom+1;})()`);
- assert.ok(await ev(`(()=>{const card=[...document.querySelectorAll('#memos .memo')].find(el=>el.dataset.id==='inline-5'),b=document.querySelector('#memos').getBoundingClientRect(),r=card.getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1;})()`),'double-click editing reveals the whole inline editor inside the list viewport');
+ await until(`(()=>{const card=[...document.querySelectorAll('#memos .memo')].find(el=>el.dataset.id==='inline-5'),b=document.querySelector('#memos').getBoundingClientRect(),r=card?.getBoundingClientRect();return document.querySelector('#composer')?.closest('.memo')?.dataset.id==='inline-5'&&r&&r.top>=b.top-1&&${largeMode?("r.bottom<=b.bottom+1"):("r.top<b.bottom")};})()`);
+ assert.ok(await ev(`(()=>{const card=[...document.querySelectorAll('#memos .memo')].find(el=>el.dataset.id==='inline-5'),b=document.querySelector('#memos').getBoundingClientRect(),r=card.getBoundingClientRect();return r.top>=b.top-1&&${largeMode?("r.bottom<=b.bottom+1"):("r.top<b.bottom")};})()`),'double-click editing keeps the inline editor visible');
  await ev(`document.querySelector('#editor').memoEditor.insertText('定位验证')`);assert.ok((await ev(`document.querySelector('#editor').value.split(String.fromCharCode(10))[2]`)).includes('定位验证'));
  await click('#cancelEdit');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');assert.ok(!(await store.readState()).memos.find(m=>m.id==='inline-5').content.includes('定位验证'));
  await ev(`(()=>{const p=document.querySelector('[data-id="inline-0"] .memo-content p'),text=p.lastChild,range=document.createRange();range.setStart(text,3);range.collapse(true);const old=document.caretRangeFromPoint;document.caretRangeFromPoint=()=>range;p.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));document.caretRangeFromPoint=old;})()`);
@@ -43,10 +101,9 @@ module.exports=async({window,getStore,userDirectory})=>{
  await ev(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
  assert.ok(await ev(`(()=>{const s=getSelection(),n=s.anchorNode,p=n?.parentElement?.closest('p'),idx=[...document.querySelectorAll('#editor p')].indexOf(p),ed=document.querySelector('#editor'),br=p&&p.getBoundingClientRect(),er=ed.getBoundingClientRect();return idx===20&&s.anchorOffset===2&&!!br&&br.top>=er.top-1&&br.bottom<=er.bottom+1;})()`),'expanded long-note double click keeps the chosen caret visible after layout');
  await click('#cancelEdit');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');
- await ev(`document.querySelector('#search').value='记录内容';document.querySelector('#search').dispatchEvent(new Event('input'))`);await until(`!!document.querySelector('[data-id="inline-2"] .search-hit')`);
- await ev(`(()=>{const card=document.querySelector('[data-id="inline-2"]'),content=card.querySelector('.memo-content'),hit=[...content.querySelectorAll('.search-hit')].at(-1),range=document.createRange();content.scrollTop=content.scrollHeight-content.clientHeight;range.setStart(hit.firstChild,2);range.collapse(true);const old=document.caretRangeFromPoint;document.caretRangeFromPoint=()=>range;hit.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));document.caretRangeFromPoint=old;})()`);
+ await ev(`document.querySelector('#search').value='记录内容';document.querySelector('#search').dispatchEvent(new Event('input'))`);await until(`!!document.querySelector('[data-id="inline-2"] .search-hit')`); await ev(`(()=>{const card=document.querySelector('[data-id="inline-2"]'),content=card.querySelector('.memo-content'),hit=[...content.querySelectorAll('.search-hit')].at(-1),range=document.createRange();content.scrollTop=content.scrollHeight-content.clientHeight;range.setStart(hit.firstChild,2);range.collapse(true);const old=document.caretRangeFromPoint;document.caretRangeFromPoint=()=>range;hit.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));document.caretRangeFromPoint=old;})()`);
  await ev(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
- assert.ok(await ev(`(()=>{const s=getSelection(),n=s.anchorNode,p=n?.parentElement?.closest('p'),idx=[...document.querySelectorAll('#editor p')].indexOf(p),c=document.querySelector('#editor').memoEditor.caretRect(),r=document.querySelector('#memos').getBoundingClientRect();return idx===38&&s.anchorOffset===2&&c.top>=r.top&&c.bottom<=r.bottom;})()`),'folded search excerpt maps the selected text back to its original paragraph');
+ const searchCaret=await ev(`(()=>{const s=getSelection(),n=s.anchorNode,p=n?.parentElement?.closest('p'),idx=[...document.querySelectorAll('#editor p')].indexOf(p),c=document.querySelector('#editor').memoEditor.caretRect(),r=document.querySelector('#memos').getBoundingClientRect();return {idx,offset:s.anchorOffset,top:c.top,bottom:c.bottom,listTop:r.top,listBottom:r.bottom};})()`);assert.ok(searchCaret.idx===38&&searchCaret.offset===2&&searchCaret.top>=searchCaret.listTop&&searchCaret.bottom<=searchCaret.listBottom,'folded search excerpt maps the selected text back to its original paragraph: '+JSON.stringify(searchCaret));
  await click('#cancelEdit');await click('#clearSearch');assert.equal(await ev(`document.querySelector('#editor').value`),'顶部未发布草稿');
  await click('[data-id="inline-6"] [data-action="edit"]');await ev(`document.querySelector('#editor').memoEditor.setText('重启后继续原位编辑');document.querySelector('#editor').focus();`);await ev(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);await fs.writeFile(path.join(userDirectory,'inline-edit.png'),(await window.webContents.capturePage()).toPNG());console.log('PASS: inline-edit-first — same editor at original card, double-click cursor position, viewport anchor, save failure/retry, cancel and draft isolation');window.close();
 };

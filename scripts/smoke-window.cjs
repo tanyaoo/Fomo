@@ -22,7 +22,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
   const capturePage = async () => { for(let attempt=0;attempt<3;attempt++){try{await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');return await window.webContents.capturePage();}catch(error){if(attempt===2)throw error;await new Promise(r=>setTimeout(r,120));}} };
   async function until(code) {
     for (let i = 0; i < 100; i++) { if (await evaluate(code)) return; await new Promise(resolve => setTimeout(resolve, 60)); }
-    console.error('Isolated UI diagnostic: '+JSON.stringify(await evaluate(`({text:document.querySelector('#editor')?.textContent,model:document.querySelector('#editor')?.value,html:document.querySelector('#editor')?.innerHTML,count:document.querySelectorAll('.memo').length,disabled:document.querySelector('#saveMemo')?.disabled,status:document.querySelector('#noteStatus')?.textContent,toast:document.querySelector('#toast')?.textContent})`)));
+    console.error('Isolated UI diagnostic: '+JSON.stringify(await evaluate(`({text:document.querySelector('#editor')?.textContent,model:document.querySelector('#editor')?.value,html:document.querySelector('#editor')?.innerHTML,count:document.querySelectorAll('.memo').length,disabled:document.querySelector('#saveMemo')?.disabled,status:document.querySelector('#noteStatus')?.textContent,toast:document.querySelector('#toast')?.textContent,open:document.querySelector('#dialog')?.open,dark:document.body.classList.contains('dark'),prompt:!!document.querySelector('#dialogDiscardPrompt'),theme:document.querySelector('#themeInput')?.value,pending:settingsPending,busy:busy,disabled:document.querySelector('#closeDialog')?.disabled})`)));
     throw Error('UI condition timed out: ' + code);
   }
   await until('document.querySelector("#editor").isContentEditable && document.querySelector("#viewTitle").textContent === "全部笔记"');
@@ -75,10 +75,10 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     await until('!document.querySelector("#dialog").open');
     assert.equal(await evaluate('document.querySelector("#dialog").getClientRects().length'), 0, 'Escape must remove settings from layout');
     await evaluate('document.querySelector("#settings").click();');
-    await until('document.querySelector("#dialog").open && !!document.querySelector("#saveSettings")');
-    await evaluate('document.querySelector("#saveSettings").click();');
+    await until('document.querySelector("#dialog").open && !!document.querySelector("#closeDialog")');
+    await evaluate('document.querySelector("#closeDialog").click();');
     await until('!document.querySelector("#dialog").open');
-    assert.equal(await evaluate('getComputedStyle(document.querySelector("#dialog")).display'), 'none', 'saving settings must dismiss the panel');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector("#dialog")).display'), 'none', 'closing settings must dismiss the panel');
     // Exercise real native resizing without overriding the minimum.
     window.setSize(900, 800);
     await until('innerWidth>780 && !document.querySelector("#sidebar").inert');
@@ -125,11 +125,11 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     await evaluate('document.querySelector("#search").value=""; document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true})); document.querySelector("#settings").click();');
     await until('document.querySelector("#dialog").open && !!document.querySelector("#openDataFolder")');
     assert.ok((await evaluate('document.querySelector("#dialogBody").textContent')).includes("Fomo " + app.getVersion()));
-    await evaluate('document.querySelector("#themeInput").value="dark"; document.querySelector("#saveSettings").click();');
+    await evaluate('document.querySelector("#themeInput").value="dark"; document.querySelector("#themeInput").dispatchEvent(new Event("change",{bubbles:true})); document.querySelector("#closeDialog").click();');
     await until('document.body.classList.contains("dark") && !document.querySelector("#dialog").open');
     await evaluate('document.querySelector("#settings").click();');
-    await until('!!document.querySelector("#themeInput")');
-    await evaluate('document.querySelector("#themeInput").value="light"; document.querySelector("#saveSettings").click();');
+    await until('document.querySelector("#dialog").open && !!document.querySelector("#themeInput")');
+    await evaluate('document.querySelector("#themeInput").value="light"; document.querySelector("#themeInput").dispatchEvent(new Event("change",{bubbles:true})); document.querySelector("#closeDialog").click();');
     await until('!document.body.classList.contains("dark") && !document.querySelector("#dialog").open');
     await evaluate('document.querySelector(".memo-menu-button").click(); document.querySelector(".memo-menu [data-action=delete]").click();');
     await until('document.querySelectorAll(".memo").length === 0');

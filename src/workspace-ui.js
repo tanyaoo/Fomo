@@ -319,6 +319,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
           if(window.memoDesktop.aiCompleteRequest){const request=window.memoDesktop.aiCompleteRequest(payload);activeRequestId=request.requestId;result=await request.result;}else result=await window.memoDesktop.aiComplete(payload);
         }
         if(closed)return;
+        steps[1].querySelector('.step-title').textContent=`已完成洞察思考（${Math.max(1,Math.round((Date.now()-started)/1000))} 秒）`;
         steps[2].querySelector('.step-title').textContent='已经生成洞察报告';
         setStep(2,'complete');
         const seconds=Math.max(1,Math.round((Date.now()-started)/1000));

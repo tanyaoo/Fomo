@@ -4,12 +4,26 @@ const orig=Module._load;
 let lastPicker,lastImageViewer;class ItemView{} class Modal{constructor(app){this.app=app;}open(){lastImageViewer=this;}} class Plugin{set app(value){this._app=value;if(value?.fileManager?.trashFile&&!value.vault.trash)value.vault.trash=(file,system)=>{assert.equal(system,false);return value.fileManager.trashFile(file);};}get app(){return this._app;}} class PluginSettingTab{} class Setting{} class Notice{} class FuzzySuggestModal{constructor(){lastPicker=this;}setPlaceholder(){}open(){}} class TFile{constructor(path){this.path=path;}} class TFolder{constructor(path){this.path=path;}} const markdownRenderer={};
 Module._load=function(request,...args){if(request==='obsidian')return {Plugin,ItemView,Modal,PluginSettingTab,Setting,Notice,MarkdownRenderer:markdownRenderer,TFile,TFolder,FuzzySuggestModal};return orig.call(this,request,...args);};
 let PluginClass;try{PluginClass=require('../obsidian-plugin/fomo/main.js');}finally{Module._load=orig;}
+const PluginCore=()=>PluginClass._test;
 test('plugin edits preserve imported source identities',()=>{const {encode,parse,updateIfUnchanged}=PluginClass._test,note={id:'a',created:'2026-01-01T00:00:00.000Z',content:'正文',sourceSlug:'source_123'},text=encode(note),parsed=parse(text);assert.equal(parsed.sourceSlug,'source_123');assert.equal(parse(updateIfUnchanged(text,parsed,'新正文')).sourceSlug,'source_123');});
 test('imported links resolve unique source identities and reject ambiguous aliases',()=>{
  const {relationsForNotes}=PluginClass._test,source={id:'source',sourceSlug:'legacy_123',content:'原文'},child={id:'child',content:'https://example.invalid/mine/?memo_id=legacy_123 fomo://note/source'},r=relationsForNotes([source,child]);assert.deepEqual(r.out.get('child'),[source]);assert.deepEqual(r.incoming.get('source'),[child]);
  const duplicate={id:'other',sourceSlug:'legacy_123',content:'其他'},onlyLegacy={id:'ref',content:'https://example.invalid/mine/?memo_id=legacy_123'},ambiguous=relationsForNotes([source,duplicate,onlyLegacy]);assert.equal(ambiguous.out.has('ref'),false);assert.equal(ambiguous.incoming.has('source'),false);
 });
 test('plugin registers its view, commands and lifecycle refresh',async()=>{const plugin=new PluginClass(),calls=[];plugin.app={workspace:{getLeavesOfType:()=>[],getLeaf:()=>({setViewState:async()=>{}}),revealLeaf:()=>{}},vault:{on:(name,cb)=>({name,cb})}};plugin.loadData=async()=>null;plugin.registerView=(name,cb)=>calls.push(['view',name,cb]);plugin.addRibbonIcon=()=>{};plugin.addCommand=x=>calls.push(['command',x.id]);plugin.addSettingTab=()=>{};plugin.registerEvent=x=>calls.push(['event',x.name]);await plugin.onload();assert.equal(plugin.folder(),'Fomo');assert.equal(calls.find(x=>x[0]==='view')[1],'fomo-cards-view');assert.equal(calls.filter(x=>x[0]==='event').length,4);assert.ok(calls.some(x=>x[1]==='open-fomo'));});
+test('opening Fomo reuses an empty leaf and coalesces repeated requests without creating tabs',async()=>{
+ const plugin=new PluginClass();let resolveOpen,sets=0,revealed=0,getLeafCalls=0;const wait=new Promise(resolve=>{resolveOpen=resolve;}),empty={setViewState:async state=>{sets++;assert.deepEqual(state,{type:'fomo-cards-view',active:true});await wait;}},workspace={getLeavesOfType:type=>type==='empty'?[empty]:[],getLeaf:mode=>{getLeafCalls++;assert.equal(mode,false);return empty;},revealLeaf:leaf=>{assert.equal(leaf,empty);revealed++;}};plugin.app={workspace};
+ const first=plugin.open(),second=plugin.open();await Promise.resolve();assert.equal(sets,1);assert.equal(getLeafCalls,0);resolveOpen();await Promise.all([first,second]);assert.equal(revealed,1);
+});
+test('opening Fomo converts the active empty leaf before considering a new tab',async()=>{
+ const plugin=new PluginClass();let mode,sets=0;const current={view:{getViewType:()=> 'empty'},setViewState:async()=>{sets++;}},workspace={activeLeaf:current,getLeavesOfType:type=>type==='empty'?[current]:[],getLeaf:value=>{mode=value;return current;},revealLeaf:leaf=>assert.equal(leaf,current)};plugin.app={workspace};await plugin.open();assert.equal(mode,undefined);assert.equal(sets,1);
+});
+test('opening Fomo creates only the Fomo tab when no empty leaf is available',async()=>{
+ const plugin=new PluginClass();let mode,sets=0;const leaf={setViewState:async()=>{sets++;}},workspace={getLeavesOfType:()=>[],getLeaf:value=>{mode=value;return leaf;},revealLeaf:item=>assert.equal(item,leaf)};plugin.app={workspace};await plugin.open();assert.equal(mode,'tab');assert.equal(sets,1);
+});
+test('opening Fomo moves an old sidebar view into the main workspace without leaving a blank main page',async()=>{
+ const plugin=new PluginClass();let sets=0,detached=0;const mainRoot={},sideRoot={},main={view:{getViewType:()=> 'empty'},getRoot:()=>mainRoot,setViewState:async()=>{sets++;}},sidebar={getRoot:()=>sideRoot,detach:()=>{detached++;}},workspace={getMostRecentLeaf:()=>main,getLeavesOfType:type=>type=== 'fomo-cards-view'?[sidebar]:type==='empty'?[main]:[],getLeaf:()=>{throw Error('must reuse main empty leaf');},revealLeaf:leaf=>assert.equal(leaf,main)};plugin.app={workspace};await plugin.open();assert.equal(sets,1);assert.equal(detached,1);
+});
 test('view refresh ignores startup and unrelated folders, and coalesces scoped changes',async()=>{
  const plugin=new PluginClass();plugin.settings={folder:'Fomo'};let count=0;const workspace={layoutReady:false,getLeavesOfType:()=>[{view:{render:async()=>{count++;}}}]};plugin.app={workspace};const wait=()=>new Promise(resolve=>setTimeout(resolve,170));plugin.scheduleRefresh({path:'Fomo/start.md'});await wait();assert.equal(count,0);workspace.layoutReady=true;plugin.scheduleRefresh({path:'Other/n.md'});await wait();assert.equal(count,0);
  plugin.scheduleRefresh({path:'Fomo/a.md'});plugin.scheduleRefresh({path:'Fomo/b.md'});plugin.scheduleRefresh({path:'Other/moved.md'},'Fomo/moved.md');await wait();assert.equal(count,1);plugin.scheduleRefresh({path:'Fomo/a.md'});plugin.settings.folder='Other';await wait();assert.equal(count,1);plugin.scheduleRefresh({path:'Other/a.md'});await plugin.onunload();await wait();assert.equal(count,1);
@@ -109,58 +123,6 @@ test('inline references open only a unique target and preserve unknown links and
  const doc={createElement:()=>({setAttribute(){}}),createTextNode:text=>({text}),createDocumentFragment:()=>({children:[],append(...nodes){this.children.push(...nodes);}}),createTreeWalker:()=>{const nodes=[source,code];return {currentNode:null,nextNode(){this.currentNode=nodes.shift();return !!this.currentNode;}};}};
  const body={ownerDocument:doc,querySelectorAll:()=>[]},app={workspace:{getLeaf:()=>({openFile:file=>{opened=file;}})}};renderInlineReferences(body,[target],app);assert.equal(source.replacement.children[0].text,'前 ');const button=source.replacement.children[1];assert.match(button.textContent,/目标正文/);button.onclick();assert.equal(opened,target.file);assert.equal(source.replacement.children[2].text,' 后 fomo://note/missing');
  source.replacement=null;renderInlineReferences(body,[target,{...target,file:{path:'Fomo/duplicate.md'}}],app);assert.equal(source.replacement,null);
-});
-test('daily review uses the desktop selection for the local calendar day',()=>{
- const {dailyNotes}=PluginClass._test,Core=require('../dist/core.js'),date=new Date(2026,10,7,23,59),notes=Array.from({length:35},(_,i)=>({id:'note-'+i}));
- const selected=dailyNotes(notes,date);assert.equal(selected.length,8);assert.deepEqual(selected,Core.daily(notes,'2026-11-07',8));
- assert.deepEqual(dailyNotes([...notes].reverse(),date),selected);assert.deepEqual(dailyNotes(notes,date,4),selected.slice(0,4));assert.equal(notes[0].id,'note-0');
-});
-test('daily review excludes today and filters before selecting the daily sample',()=>{
- const {reviewNotes}=PluginClass._test,Core=require('../dist/core.js'),date=new Date(2026,10,7,10,0),old=new Date(2026,10,6,12).toISOString(),today=new Date(2026,10,7,1).toISOString(),future=new Date(2026,10,8,1).toISOString(),notes=Array.from({length:20},(_,i)=>({id:'note-'+i,created:old,content:i%2?'工作 计划':'生活 记录',starred:i%3===0}));notes.push({id:'today',created:today,content:'工作 计划',starred:true},{id:'future',created:future,content:'工作 计划',starred:true});
- const eligible=notes.filter(note=>note.created===old&&note.starred&&note.content.includes('工作')&&note.content.includes('计划'));assert.deepEqual(reviewNotes(notes,date,'计划 工作',true),Core.daily(eligible,'2026-11-07',8));assert.equal(reviewNotes(notes,date,'不存在',false).length,0);assert.equal(reviewNotes(notes,date,'',false).some(note=>note.id==='today'||note.id==='future'),false);
-});
-test('review scope supports Fomo-style counts, dates, and hierarchical tags',()=>{
- const {reviewNotes,reviewTags,reviewOptions}=PluginClass._test,Core=require('../dist/core.js'),date=new Date(2026,10,7,12),recent=new Date(2026,9,10,12).toISOString(),older=new Date(2026,5,1,12).toISOString(),notes=[{id:'a',created:recent,content:'#工作/项目 已完成'},{id:'b',created:recent,content:'无标签 https://example.com/#fragment'},{id:'c',created:older,content:'#工作/长期'},{id:'d',created:recent,content:'#工作/排除'}];
- for(const note of notes)assert.deepEqual(reviewTags(note.content),Core.tagsOf(note.content));assert.deepEqual(reviewNotes(notes,date,'',false,{period:'3',include:'工作',exclude:'工作/排除'}).map(n=>n.id),['a']);assert.deepEqual(reviewNotes(notes,date,'',false,{noTags:true}).map(n=>n.id),['b']);assert.equal(reviewOptions({count:999,period:'bad'}).count,8);assert.equal(reviewOptions({count:999,period:'bad'}).period,'all');
- const many=Array.from({length:20},(_,i)=>({id:'n-'+i,created:recent,content:'文本'}));assert.equal(reviewNotes(many,date,'',false,{count:4}).length,4);assert.equal(reviewNotes(many,date,'',false,{count:12}).length,12);
-});
-test('review month range includes the last valid day in a shorter month',()=>{
- const {reviewNotes}=PluginClass._test,date=new Date(2025,2,31,12),notes=[{id:'in',created:new Date(2025,1,28,13).toISOString(),content:'边界'},{id:'out',created:new Date(2025,1,27,13).toISOString(),content:'更早'}];
- assert.deepEqual(reviewNotes(notes,date,'',false,{period:'1'}).map(note=>note.id),['in']);
-});
-test('review settings save independently without dropping concurrent options',async()=>{
- const plugin=new PluginClass();plugin.settings={folder:'Fomo'};plugin.settingsWrites=Promise.resolve();plugin.saveData=async()=>{};plugin.app={workspace:{getLeavesOfType:()=>[]}};await Promise.all([plugin.updateReviewOption('count',12),plugin.updateReviewOption('period','3'),plugin.updateReviewOption('include','#工作/项目/')]);assert.equal(plugin.settings.reviewOptions.count,12);assert.equal(plugin.settings.reviewOptions.period,'3');assert.equal(plugin.settings.reviewOptions.include,'工作/项目');await assert.rejects(plugin.updateReviewOption('count',100),/无效/);await assert.rejects(plugin.updateReviewOption('include','工作 invalid'),/无效/);assert.equal(plugin.settings.reviewOptions.count,12);
-});
-test('review progress persists per dedicated folder without losing concurrent marks',async()=>{
- const {reviewDay,reviewedIds}=PluginClass._test,day=reviewDay(new Date()),plugin=new PluginClass();let persisted;plugin.settings={folder:'Fomo'};plugin.settingsWrites=Promise.resolve();plugin.saveData=async data=>{persisted=structuredClone(data);};
- await Promise.all([plugin.markReviewed('note-1','Fomo',day),plugin.markReviewed('note-2','Fomo',day),plugin.markReviewed('note-1','Fomo',day)]);assert.deepEqual(reviewedIds(persisted,'Fomo',day),['note-1','note-2']);assert.deepEqual(reviewedIds(persisted,'Other',day),[]);assert.deepEqual(reviewedIds(persisted,'Fomo','2000-01-01'),[]);
- await assert.rejects(plugin.markReviewed('note-3','Other',day),/文件夹已变化/);await assert.rejects(plugin.markReviewed('note-3','Fomo','2000-01-01'),/日期或笔记已变化/);assert.deepEqual(reviewedIds(plugin.settings,'Fomo',day),['note-1','note-2']);
- plugin.saveData=async()=>{throw Error('写入失败');};await assert.rejects(plugin.markReviewed('note-3','Fomo',day),/写入失败/);assert.deepEqual(reviewedIds(plugin.settings,'Fomo',day),['note-1','note-2']);
-});
-test('review snapshots expose only requested unique identities in the dedicated folder',async()=>{
- const {reviewDay,encode}=PluginClass._test,day=reviewDay(new Date()),created='2026-01-01T00:00:00.000Z',a=new TFile('Fomo/a.md'),b=new TFile('Fomo/b.md'),outside=new TFile('Other/c.md'),files=[a,b,outside],content=new Map([[a,encode({id:'a',created,content:'一'})],[b,encode({id:'b',created,content:'二'})],[outside,encode({id:'c',created,content:'外部'})]]),plugin=new PluginClass();plugin.settings={folder:'Fomo'};plugin.settingsWrites=Promise.resolve();plugin.saveData=async()=>{};plugin.app={vault:{getMarkdownFiles:()=>files,getAbstractFileByPath:p=>files.find(file=>file.path===p)||null,read:async file=>content.get(file)}};
- await plugin.markReviewed('a','Fomo',day);await plugin.markReviewed('b','Fomo',day);await plugin.markReviewed('c','Fomo',day);assert.deepEqual(await plugin.reviewSnapshot('Fomo',[{id:'a',created}]),{[day]:['a']});await assert.rejects(plugin.reviewSnapshot('Fomo',[{id:'c',created}]),/身份已变化/);await assert.rejects(plugin.reviewSnapshot('Fomo',[{id:'a',created:'2025-01-01T00:00:00.000Z'}]),/身份已变化/);
- const requested=[{id:'a',created}],progress={'2026-01-02':['a']};await Promise.all([plugin.mergeReviewProgress('Fomo',requested,progress),plugin.markReviewed('b','Fomo',day)]);await plugin.mergeReviewProgress('Fomo',requested,progress);assert.deepEqual(await plugin.reviewSnapshot('Fomo',requested),{ '2026-01-02':['a'],[day]:['a'] });assert.ok(PluginClass._test.reviewedIds(plugin.settings,'Fomo',day).includes('c'));await assert.rejects(plugin.mergeReviewProgress('Fomo',requested,{'2026-01-02':['b']}),/格式无效/);
- const duplicate=new TFile('Fomo/duplicate.md');files.push(duplicate);content.set(duplicate,content.get(a));await assert.rejects(plugin.reviewSnapshot('Fomo',[{id:'a',created}]),/身份已变化/);
-});
-test('review action shows and saves the per-vault status',async()=>{
- const {reviewDay,renderReviewAction}=PluginClass._test,day=reviewDay(new Date()),plugin=new PluginClass();plugin.settings={folder:'Fomo'};plugin.settingsWrites=Promise.resolve();plugin.saveData=async()=>{};let refreshed=0,buttons=[];const card={createDiv:()=>({createEl:(_tag,options)=>{const button={text:options.text,attrs:options.attr};buttons.push(button);return button;}})},view={plugin,editing:false,render:async()=>{refreshed++;}};
- renderReviewAction(card,{id:'note'},view,day);assert.equal(buttons[0].text,'标记已回顾');assert.equal(buttons[1].text,'写下联想');await buttons[0].onclick();assert.equal(refreshed,1);buttons=[];renderReviewAction(card,{id:'note'},view,day);assert.equal(buttons[0].text,'已回顾');assert.equal(buttons[0].disabled,true);
-});
-test('review reflections create a linked Fomo note and refuse a moved or replaced source',async()=>{
- const {CardsView,encode,parse}=PluginClass._test,created='2026-01-01T00:00:00.000Z',file=new TFile('Fomo/source.md'),note={id:'source',created,content:'原文',file};let folder='Fomo',text=encode(note),createdFile;
- const view=new CardsView({}, {folder:()=>folder});view.app={vault:{getAbstractFileByPath:p=>p===file.path?file:null,read:async()=>text,create:async(path,content)=>{createdFile={path,content};}}};
- const id=await view.createReflection(note,'Fomo','  新联想  '),saved=parse(createdFile.content),desktopNote=require('../desktop/obsidian-sync-plan.cjs').decode(createdFile.content);assert.equal(createdFile.path,`Fomo/${id}.md`);assert.equal(saved.content,'新联想');assert.equal(saved.relatedTo,'source');assert.equal(saved.source,'reflection');assert.equal(desktopNote.relatedTo,'source');assert.equal(desktopNote.source,'reflection');
- createdFile=null;text=encode({...note,id:'other'});await assert.rejects(view.createReflection(note,'Fomo','草稿'),/来源已变化/);assert.equal(createdFile,null);text=encode(note);view.app.vault.read=async()=>{folder='Other';return text;};await assert.rejects(view.createReflection(note,'Fomo','草稿'),/来源已变化/);assert.equal(createdFile,null);
-});
-test('a failed reflection save keeps its editor and scoped draft for retry',async()=>{
- const {CardsView}=PluginClass._test,values=new Map(),previous=global.localStorage;global.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
- try{const note={id:'source',created:'2026-01-01T00:00:00.000Z'},view=new CardsView({}, {folder:()=> 'Fomo'});view.app={vault:{adapter:{getBasePath:()=>'/isolated-vault'}}};view.createReflection=async()=>{throw Error('写入失败');};const elements=[],card={createEl:()=>{const e={value:'',focus:()=>{},remove:()=>{}};elements.push(e);return e;},createDiv:()=>({createEl:(_tag,options)=>{const e={text:options.text};elements.push(e);return e;},remove:()=>{}})};view.openReflection(card,note,'Fomo');const [editor,,save]=elements;editor.value='未保存的联想';editor.oninput();await save.onclick();assert.equal(editor.value,'未保存的联想');assert.equal(editor.readOnly,false);assert.equal(save.disabled,false);assert.ok([...values.values()].some(value=>JSON.parse(value).content==='未保存的联想'));assert.equal(view.editing,true);}finally{global.localStorage=previous;}
-});
-test('reflection retries reuse the draft identity after a lost create acknowledgement',async()=>{
- const {CardsView,encode}=PluginClass._test,created='2026-01-01T00:00:00.000Z',file=new TFile('Fomo/source.md'),note={id:'source',created,content:'原文',file},identity={id:'reflection-1',created:'2026-01-02T00:00:00.000Z'},records=new Map([[file.path,{file,text:encode(note)}]]);let creates=0;
- const view=new CardsView({}, {folder:()=> 'Fomo'});view.app={vault:{getAbstractFileByPath:p=>records.get(p)?.file||null,read:async item=>records.get(item.path).text,create:async(path,text)=>{creates++;records.set(path,{file:new TFile(path),text});throw Error('回执丢失');}}};
- assert.equal(await view.createReflection(note,'Fomo','新联想',identity),'reflection-1');assert.equal(await view.createReflection(note,'Fomo','新联想',identity),'reflection-1');assert.equal(creates,1);assert.equal(records.size,2);await assert.rejects(view.createReflection(note,'Fomo','不同内容',identity),/内容不一致/);assert.equal(creates,1);
 });
 test('starred filter combines with search without mutating notes',()=>{const {filterNotes}=PluginClass._test,notes=[{content:'Alpha #工作',starred:true},{content:'alpha 其他',starred:false},{content:'Beta',starred:true}];assert.deepEqual(filterNotes(notes,'ALPHA',true),[notes[0]]);assert.deepEqual(filterNotes(notes,' #工作 ',false),[notes[0]]);assert.equal(notes.length,3);});
 test('a stale asynchronous card render cannot overwrite the latest filtered list',async()=>{
@@ -318,3 +280,37 @@ test('Obsidian plugin delegates AI to Claudian instead of advertising a second c
  assert.match(readme,/@Fomo\//);
  assert.match(readme,/不再重复实现 Fomo AI 会话/);
 });
+
+test('sidebar tags follow Fomo ordering and hierarchical matching',()=>{
+ const {collectTags,noteMatchesTag}=PluginCore(),notes=[
+  {id:'a',created:'2026-01-01T00:00:00.000Z',content:'#工作 #阅读/书名 普通文字'},
+  {id:'b',created:'2026-01-02T00:00:00.000Z',content:'#工作 另一条'},
+  {id:'c',created:'2026-01-03T00:00:00.000Z',content:'#想法'}
+ ];
+ assert.deepEqual(collectTags(notes),['工作','想法','阅读/书名']);
+ assert.equal(noteMatchesTag(notes[0],'工作'),true);
+ assert.equal(noteMatchesTag(notes[0],'阅读'),true);
+ assert.equal(noteMatchesTag(notes[0],'阅读/书名'),true);
+ assert.equal(noteMatchesTag(notes[0],'阅读/其他'),false);
+ assert.equal(noteMatchesTag(notes[1],'阅读'),false);
+});
+test('sidebar day count follows the earliest note like the desktop app',()=>{
+ const {noteDayCount}=PluginCore(),now=new Date(),daysAgo=n=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-n);return d.toISOString();};
+ assert.equal(noteDayCount([]),0);
+ assert.equal(noteDayCount([{created:daysAgo(0)}]),1);
+ assert.equal(noteDayCount([{created:daysAgo(10)},{created:daysAgo(3)}]),11);
+});
+test('sidebar layout includes brand, statistics, heatmap and tag navigation',()=>{
+ const {CardsView}=PluginCore(),nodes={},makeNode=name=>({nodeName:name,children:[],value:'',classList:{toggle(){},add(){},remove(){}},style:{},attrs:{},setText(value){this.text=value;},createEl(tag,options={}){const child=makeNode(tag);child.text=options.text||'';child.cls=options.cls||'';(nodes[options.cls]=nodes[options.cls]||[]).push(child);this.children.push(child);return child;},createDiv(options={}){return this.createEl('div',options);},createSpan(options={}){return this.createEl('span',options);},empty(){this.children=[];},setAttribute(){},addClass(){}});
+ const view=new CardsView({}, {folder:()=>'Fomo'});
+ view.app={vault:{adapter:{getBasePath:()=>null}}};
+ view.contentEl=makeNode('div');
+ view.drawShell();
+ assert.ok(nodes['fomo-brand'],'brand area');
+ assert.ok(nodes['fomo-numbers'],'statistics');
+ assert.ok(nodes['fomo-heat-grid'],'heatmap grid');
+ assert.ok(nodes['fomo-nav'],'navigation');
+ assert.ok(nodes['fomo-tags'],'tag list');
+ assert.equal(view.title.text,'全部笔记');
+});
+

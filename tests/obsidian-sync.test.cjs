@@ -31,6 +31,28 @@ test('isolated image notes synchronize both ways and reject missing or changed a
  const second=imageDescriptor(other);assets.set(second.path,other);const {parseDocument,writeDocument}=require('../desktop/obsidian-frontmatter.cjs'),doc=parseDocument(text);await fs.writeFile(file,writeDocument(doc,{...doc.fields,fomo_images:[imageDescriptor(image),second]},'Obsidian 正文'));p=await preview(store,vault,options);assert.equal(p.actions[0].type,'update_fomo');await apply(store,vault,p.token,options);state=await store.readState();assert.equal(state.memos[0].content,'Obsidian 正文');assert.deepEqual(state.memos[0].images,[image,other]);
  assets.set(second.path,image);p=await preview(store,vault,options);assert.equal(p.canApply,false);assert.ok(p.conflicts.some(c=>c.reason==='image_asset_invalid'));assets.delete(second.path);p=await preview(store,vault,options);assert.equal(p.canApply,false);assert.ok(p.conflicts.some(c=>c.reason==='image_asset_invalid'));await assert.rejects(apply(store,vault,p.token,options),/冲突/);assert.deepEqual((await store.readState()).memos[0].images,[image,other]);
 });
+test('Obsidian image-only notes import without losing the attachment or duplicating the note',async t=>{
+ const root=await fs.mkdtemp(path.join(process.cwd(),'work','obsidian-test-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const vault=path.join(root,'vault');
+ await fs.mkdir(vault);
+ const store=new FileStore(path.join(root,'data'));
+ await store.init();
+ const image='data:image/png;base64,'+(await fs.readFile(path.join(__dirname,'../desktop/assets/icon.png'))).toString('base64');
+ const descriptor=require('../desktop/obsidian-image-assets.cjs').imageDescriptor(image);
+ const {parseDocument,writeDocument}=require('../desktop/obsidian-frontmatter.cjs');
+ const fields={fomo_id:'image-only',fomo_created:new Date().toISOString(),fomo_images:[descriptor]};
+ await fs.writeFile(path.join(vault,'image-only.md'),writeDocument(parseDocument(''),fields,''));
+ const options={getAsset:async({descriptor:requested})=>{assert.deepEqual(requested,descriptor);return image;},putAsset:async()=>{throw Error('unexpected upload');}};
+ const plan=await preview(store,vault,options);
+ assert.equal(plan.canApply,true);
+ assert.equal(plan.actions[0].type,'import');
+ await apply(store,vault,plan.token,options);
+ const saved=(await store.readState()).memos.find(note=>note.id==='image-only');
+ assert.equal(saved.content,'');
+ assert.deepEqual(saved.images,[image]);
+ assert.equal((await preview(store,vault,options)).actions.length,0);
+});
 test('image upload acknowledgement loss leaves the note intact and allows safe retry',async t=>{
  const root=await fs.mkdtemp(path.join(process.cwd(),'work','obsidian-test-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));const vault=path.join(root,'vault');await fs.mkdir(vault);const store=new FileStore(path.join(root,'data'));const state=await store.init(),next=structuredClone(state),now=new Date().toISOString(),image='data:image/png;base64,'+Buffer.from('89504e470d0a1a0a010203','hex').toString('base64');next.memos.push({id:'note',content:'正文',created:now,updated:now,deleted:false,images:[image]});await store.save(state,next);const {imageDescriptor}=require('../desktop/obsidian-image-assets.cjs'),assets=new Map();let calls=0;
  const options={putAsset:async({data})=>{const descriptor=imageDescriptor(data);assets.set(descriptor.path,data);if(++calls===1)throw Error('响应丢失');return {descriptor,created:false};},getAsset:async({descriptor})=>assets.get(descriptor.path)};let p=await preview(store,vault,options);await assert.rejects(apply(store,vault,p.token,options),/响应丢失/);assert.deepEqual(await fs.readdir(vault),[]);assert.deepEqual((await store.readState()).memos[0].images,[image]);p=await preview(store,vault,options);await apply(store,vault,p.token,options);assert.equal(calls,2);assert.equal(assets.size,1);assert.match(await fs.readFile(path.join(vault,'note.md'),'utf8'),/fomo_images:/);

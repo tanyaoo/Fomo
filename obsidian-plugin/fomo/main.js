@@ -6,28 +6,23 @@ const {imageDescriptor,validateImageDescriptors,recoverImage}=require('./image-a
 const VIEW='fomo-cards-view';
 const validFolder=value=>typeof value==='string'&&value.length>0&&!/[\\:*?"<>|\u0000-\u001f\u007f]/.test(value)&&value.split('/').every(part=>part&&!part.startsWith('.')&&!/[ .]$/.test(part)&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)(?:\..*)?$/i.test(part));
 function composerDraftKey(vault,folder){const base=typeof vault.adapter?.getBasePath==='function'?vault.adapter.getBasePath():null;if(typeof base!=='string'||!base||!validFolder(folder))return null;return 'fomo-cards-compose:'+nodeCrypto.createHash('sha256').update(JSON.stringify([base,folder])).digest('hex');}
-function reflectionDraftKey(vault,folder,id){const scope=composerDraftKey(vault,folder);return scope&&validId(id)?scope+':reflection:'+id:null;}
 function inlineDraftKey(vault,folder,id){const scope=composerDraftKey(vault,folder);return scope&&validId(id)?scope+':inline:'+id:null;}
 function readInlineDraft(storage,key,note){if(!key)return null;try{const draft=JSON.parse(storage.getItem(key)||'null');return draft?.id===note.id&&draft.created===note.created&&typeof draft.content==='string'?draft.content:null;}catch{return null;}}
-function clearInlineDraft(storage,key,note,expected){if(!key)return;try{if(readInlineDraft(storage,key,note)===expected)storage.removeItem(key);}catch{}}
+function clearInlineDraft(storage,key,note,expected,addedImages=[]){
+ if(!key)return;
+ try{
+  const stored=JSON.parse(storage.getItem(key)||'null');
+  if(readInlineDraft(storage,key,note)===expected&&JSON.stringify(stored?.addedImages??[])===JSON.stringify(addedImages))storage.removeItem(key);
+ }catch{}
+}
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);
 const validRefs=(refs,id)=>Array.isArray(refs)&&refs.length<=200&&refs.every(ref=>validId(ref)&&ref!==id)&&new Set(refs).size===refs.length;
-const reviewDay=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-const reviewFolderKey=folder=>nodeCrypto.createHash('sha256').update(folder).digest('hex');
-function reviewedIds(settings,folder,day){const all=settings.reviewProgress;if(all===undefined)return [];if(!all||typeof all!=='object'||Array.isArray(all))throw Error('回顾进度无法读取');const group=all[reviewFolderKey(folder)];if(group===undefined)return [];if(!group||typeof group!=='object'||Array.isArray(group))throw Error('回顾进度无法读取');const ids=group[day];if(ids===undefined)return [];if(!Array.isArray(ids)||ids.some(id=>!validId(id))||new Set(ids).size!==ids.length)throw Error('回顾进度无法读取');return ids;}
-function renderReviewAction(card,note,view,day){const folder=view.plugin.folder(),done=reviewedIds(view.plugin.settings,folder,day).includes(note.id),row=card.createDiv({cls:'fomo-review-actions'}),button=row.createEl('button',{text:done?'已回顾':'标记已回顾',attr:{'aria-pressed':String(done)}});button.disabled=done;button.onclick=async()=>{if(view.editing){new Notice('请先保存或取消当前编辑');return;}button.disabled=true;try{await view.plugin.markReviewed(note.id,folder,day);await view.render();}catch(error){new Notice('回顾进度未保存：'+error.message);button.disabled=false;}};const reflect=row.createEl('button',{text:'写下联想'});reflect.onclick=()=>view.openReflection(card,note,folder);}
+const calendarDay=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 function noteMetadata(n){const refs=n.references||[];if(!validId(n.id)||!validRefs(refs,n.id))throw Error('引用元数据无效');const result={references:refs,imageAssets:validateImageDescriptors(n.imageAssets||[])};if(n.starred!==undefined&&typeof n.starred!=='boolean')throw Error('收藏元数据无效');result.starred=!!n.starred;for(const key of ['relatedTo','annotationOf'])if(n[key]!==undefined){if(!validId(n[key])||n[key]===n.id)throw Error('关联元数据无效');result[key]=n[key];}if(n.source!==undefined){if(!['direct','annotation','reflection','import'].includes(n.source))throw Error('来源元数据无效');result.source=n.source;}if(n.sourceSlug!==undefined){if(typeof n.sourceSlug!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(n.sourceSlug))throw Error('来源笔记标识无效');result.sourceSlug=n.sourceSlug;}return result;}
 const parse=text=>{try{const document=parseDocument(text),fields=document.fields;if(!document.hasFrontmatter||!validId(fields.fomo_id)||!Number.isFinite(Date.parse(fields.fomo_created)))return null;const note={id:fields.fomo_id,created:fields.fomo_created,content:document.body,references:fields.fomo_references===undefined?[]:fields.fomo_references,imageAssets:validateImageDescriptors(fields.fomo_images===undefined?[]:fields.fomo_images),document};for(const [name,key] of [['fomo_starred','starred'],['fomo_related_to','relatedTo'],['fomo_annotation_of','annotationOf'],['fomo_source','source'],['fomo_source_slug','sourceSlug']])if(fields[name]!==undefined)note[key]=fields[name];noteMetadata(note);return note;}catch{return null;}};
 const encode=(n,document=n.document)=>{const meta=noteMetadata(n),fields={fomo_id:n.id,fomo_created:n.created,...(meta.starred?{fomo_starred:true}:{}),...(meta.imageAssets.length?{fomo_images:meta.imageAssets}:{}),...(meta.references.length?{fomo_references:meta.references}:{}),...(meta.relatedTo?{fomo_related_to:meta.relatedTo}:{}),...(meta.annotationOf?{fomo_annotation_of:meta.annotationOf}:{}),...(meta.source?{fomo_source:meta.source}:{}),...(meta.sourceSlug?{fomo_source_slug:meta.sourceSlug}:{})};return writeDocument(document||parseDocument(''),fields,n.content);};
-function dailyNotes(notes,date=new Date(),count=8){
- const day=reviewDay(date);
- const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
- return [...notes].sort((a,b)=>hash(day+a.id)-hash(day+b.id)||a.id.localeCompare(b.id)).slice(0,count);
-}
 function filterNotes(notes,query,starredOnly){const terms=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);return notes.filter(note=>(!starredOnly||note.starred)&&terms.every(term=>note.content.toLocaleLowerCase().includes(term)));}
-function reviewOptions(value={}){if(!value||typeof value!=='object'||Array.isArray(value))value={};return {count:[4,8,12,16,20,24].includes(value.count)?value.count:8,period:['all','12','6','3','1'].includes(value.period)?value.period:'all',include:typeof value.include==='string'?value.include:'',exclude:typeof value.exclude==='string'?value.exclude:'',noTags:value.noTags===true};}
-function reviewTags(text){return [...new Set([...text.matchAll(/(?:fomo|writeboom|memo-flow):\/\/note\/[a-zA-Z0-9-]+|https?:\/\/[^\s<>\uFFFC]+|(?<![\p{L}\p{N}_/#])#[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+/gu)].filter(m=>m[0][0]==='#').map(m=>m[0].slice(1).replace(/\/+$/g,'').replace(/\/{2,}/g,'/')).filter(tag=>/^[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+(?:\/[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+)*$/u.test(tag)))];}
-function reviewNotes(notes,date,query,starredOnly,options={}){const today=reviewDay(date),config=reviewOptions(options),from=new Date(date);if(config.period!=='all'){const day=from.getDate();from.setDate(1);from.setMonth(from.getMonth()-Number(config.period));from.setDate(Math.min(day,new Date(from.getFullYear(),from.getMonth()+1,0).getDate()));}const eligible=notes.filter(note=>{if(!Number.isFinite(Date.parse(note.created))||reviewDay(new Date(note.created))>=today||(config.period!=='all'&&new Date(note.created)<from))return false;const tags=reviewTags(note.content),matches=tag=>tags.some(item=>item===tag||item.startsWith(tag+'/'));return (!config.noTags||!tags.length)&&(!config.include||matches(config.include))&&(!config.exclude||!matches(config.exclude));});return dailyNotes(filterNotes(eligible,query,starredOnly),date,config.count);}
+function extractTags(text){return [...new Set([...text.matchAll(/(?:fomo|writeboom|memo-flow):\/\/note\/[a-zA-Z0-9-]+|https?:\/\/[^\s<>\uFFFC]+|(?<![\p{L}\p{N}_/#])#[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+/gu)].filter(m=>m[0][0]==='#').map(m=>m[0].slice(1).replace(/\/+$/g,'').replace(/\/{2,}/g,'/')).filter(tag=>/^[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+(?:\/[\p{L}\p{N}\p{Extended_Pictographic}\p{Emoji_Component}\u200D\uFE0F_\-/]+)*$/u.test(tag)))];}
 function relationsForNotes(notes,resolveLink,getLinks){
  const byId=new Map(),byKey=new Map(),byPath=new Map(),out=new Map(),incoming=new Map();
  for(const note of notes){if(byId.has(note.id))byId.set(note.id,null);else byId.set(note.id,note);for(const key of new Set([note.id,note.sourceSlug].filter(Boolean))){if(byKey.has(key)&&byKey.get(key)!==note)byKey.set(key,null);else if(!byKey.has(key))byKey.set(key,note);}if(note.file?.path)byPath.set(note.file.path,note);}
@@ -65,7 +60,7 @@ function renderInlineReferences(body,notes,app){
  const walker=doc.createTreeWalker(body,4),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  for(const node of nodes){if(node.parentElement?.closest('a,button,code,pre'))continue;const text=node.nodeValue;pattern.lastIndex=0;let match,last=0,fragment=null;while((match=pattern.exec(text))){const note=byId.get(match[1]);if(!note)continue;if(!fragment)fragment=doc.createDocumentFragment();fragment.append(doc.createTextNode(text.slice(last,match.index)),buttonFor(note));last=match.index+match[0].length;}if(fragment){fragment.append(doc.createTextNode(text.slice(last)));node.replaceWith(fragment);}}
 }
-function updateIfUnchanged(current,original,content){const latest=parse(current);if(!latest||latest.id!==original.id||latest.content!==original.content||latest.created!==original.created||JSON.stringify(noteMetadata(latest))!==JSON.stringify(noteMetadata(original)))throw Error('笔记已在其他位置修改，请复制草稿后重新打开');return encode({...latest,content});}
+function updateIfUnchanged(current,original,content,imageAssets){const latest=parse(current);if(!latest||latest.id!==original.id||latest.content!==original.content||latest.created!==original.created||JSON.stringify(noteMetadata(latest))!==JSON.stringify(noteMetadata(original)))throw Error('笔记已在其他位置修改，请复制草稿后重新打开');return encode({...latest,content,imageAssets:imageAssets??latest.imageAssets});}
 async function replaceIfUnchanged(vault,file,expected,replacement,guard=()=>{}){
  const before=typeof expected==='string'&&parse(expected),after=typeof replacement==='string'&&parse(replacement);
  if(!before||!after||before.id!==after.id||before.created!==after.created)throw Error('同步内容无效');
@@ -138,34 +133,48 @@ function insertReference(editor,note,selection){
  const token='fomo://note/'+note.id,from=selection.start,to=selection.end;
  editor.setRangeText(token,from,to,'end');editor.dispatchEvent(new Event('input',{bubbles:true}));editor.focus();
 }
+function addMarkdownTools(container, editor){
+ const tools=container.createDiv({cls:'fomo-markdown-tools',attr:{role:'group','aria-label':'笔记格式'}});
+ const options=[['加粗','B','**','**','fomo-tool-bold'],['无序列表','•','- ','','fomo-tool-list'],['有序列表','1.','1. ','','fomo-tool-ordered'],['引用段落','❝','> ','','fomo-tool-quote']];
+ for(const [label,caption,prefix,suffix,cls] of options){
+  const button=tools.createEl('button',{text:caption,cls,attr:{type:'button',title:label,'aria-label':label}});
+  button.onmousedown=event=>event.preventDefault();
+  button.onclick=()=>{
+   if(editor.readOnly||editor.isConnected===false)return;
+   const end=editor.selectionEnd;
+   if(suffix){
+    const start=editor.selectionStart;
+    const selection=editor.value.slice(start,end);
+    editor.setRangeText(prefix+selection+suffix,start,end,'end');
+    if(!selection)editor.setSelectionRange(start+prefix.length,start+prefix.length);
+   }else{
+    const start=editor.value.slice(0,editor.selectionStart).lastIndexOf('\n')+1;
+    const lines=editor.value.slice(start,end).split('\n');
+    const replacement=lines.map((line,index)=>(prefix==='1. '?index+1+'. ':prefix)+line).join('\n');
+    editor.setRangeText(replacement,start,end,'end');
+   }
+   editor.dispatchEvent(new Event('input',{bubbles:true}));
+   editor.focus();
+  };
+ }
+}
 class ReferencePicker extends FuzzySuggestModal{
  constructor(app,notes,onSelect){super(app);this.notes=notes;this.onSelect=onSelect;this.setPlaceholder('搜索需要引用的笔记');}
  getItems(){return this.notes;}
  getItemText(note){return new Date(note.created).toLocaleDateString('zh-CN')+' '+note.content.replace(/\s+/g,' ').trim().slice(0,120);}
  onChooseItem(note){this.onSelect(note);}
 }
+const FOMO_BRAND_ASSET='<svg class="fomo-brand-mark" viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="fomo-brand-tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18352E"/><stop offset=".55" stop-color="#0B1613"/><stop offset="1" stop-color="#080D0C"/></linearGradient><linearGradient id="fomo-brand-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#789F95"/><stop offset=".45" stop-color="#205E4D"/><stop offset="1" stop-color="#182B26"/></linearGradient></defs><rect x="26" y="26" width="972" height="972" rx="224" fill="url(#fomo-brand-tile)" stroke="url(#fomo-brand-edge)" stroke-width="8"/><rect x="226" y="500" width="112" height="232" rx="56" fill="#B4D9DF"/><rect x="378" y="396" width="112" height="248" rx="56" fill="#BDEAE4"/><rect x="530" y="208" width="112" height="608" rx="56" fill="#00E6A7"/><rect x="682" y="500" width="112" height="232" rx="56" fill="#00E6A7"/></svg><svg class="fomo-brand-word" viewBox="64 56 808 208" role="img" aria-label="Fomo"><title>Fomo</title><g fill="currentColor"><path d="M64 264V95Q64 56 105 56H216V103H118V144H205V190H118V264Z"/><path fill-rule="evenodd" d="M231 185a79 79 0 1 0 158 0a79 79 0 1 0-158 0M270 185a40 40 0 1 0 80 0a40 40 0 1 0-80 0"/><path d="M407 264V112H455V132C469 110 484 106 505 106C532 106 551 118 562 138C580 115 600 106 624 106C670 106 696 138 696 184V264H646V188C646 163 634 151 614 151C593 151 580 166 580 190V264H530V188C530 163 518 151 499 151C478 151 457 166 457 190V264Z"/><path fill-rule="evenodd" d="M714 185a79 79 0 1 0 158 0a79 79 0 1 0-158 0M753 185a40 40 0 1 0 80 0a40 40 0 1 0-80 0"/></g><rect x="302" y="86" width="16" height="58" rx="8" fill="#00C992"/></svg>';
+function collectTags(notes){const counts=new Map();for(const note of notes)for(const tag of extractTags(note.content))counts.set(tag,(counts.get(tag)||0)+1);return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-CN')).map(([tag])=>tag);}
+function noteMatchesTag(note,tag){return extractTags(note.content).some(item=>item===tag||item.startsWith(tag+'/'));}
+function noteDayCount(notes){const times=notes.map(note=>Date.parse(note.created)).filter(Number.isFinite);if(!times.length)return 0;const first=new Date(Math.min(...times));const start=new Date(first.getFullYear(),first.getMonth(),first.getDate());return Math.max(0,Math.ceil((Date.now()-start.getTime())/86400000));}
 class CardsView extends ItemView {
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.filter='';this.starredOnly=false;this.renderVersion=0;this.editing=false;this.review=false;this.creating=false;this.foldObservers=[];this.expandedNotes=new Set();}
+ constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.filter='';this.starredOnly=false;this.renderVersion=0;this.editing=false;this.creating=false;this.foldObservers=[];this.expandedNotes=new Set();}
  getViewType(){return VIEW;}getDisplayText(){return 'Fomo';}getIcon(){return 'notebook-pen';}
  async onOpen(){this.containerEl.addClass('fomo-obsidian-container');this.drawShell();await this.render();}
  async onClose(){this.renderVersion++;for(const observer of this.foldObservers)observer.disconnect();this.foldObservers=[];}
- async createReflection(note,folder,content,identity={id:crypto.randomUUID(),created:new Date().toISOString()}){
-  if(!validFolder(folder)||this.plugin.folder()!==folder||!validId(note.id)||typeof content!=='string'||!content.trim())throw Error('联想内容或专用文件夹无效');
-  if(!validId(identity?.id)||identity.id===note.id||!Number.isFinite(Date.parse(identity.created)))throw Error('联想草稿身份无效');
-  const vault=this.app.vault,file=note.file,originalPath=file?.path;if(!(file instanceof TFile)||!originalPath.startsWith(folder+'/')||vault.getAbstractFileByPath(originalPath)!==file)throw Error('联想来源已移动或不存在');
-  const source=parse(await vault.read(file));if(this.plugin.folder()!==folder||file.path!==originalPath||vault.getAbstractFileByPath(originalPath)!==file||!source||source.id!==note.id||source.created!==note.created)throw Error('联想来源已变化，请重新打开');
-  const {id,created}=identity,target=`${folder}/${id}.md`,expected=encode({id,created,content:content.trim(),relatedTo:note.id,source:'reflection'});
-  const existing=async()=>{const item=vault.getAbstractFileByPath(target);if(!item)return false;if(!(item instanceof TFile)||item.path!==target)throw Error('联想文件位置已被占用，请检查草稿');const actual=await vault.read(item);if(this.plugin.folder()!==folder||item.path!==target||vault.getAbstractFileByPath(target)!==item||actual!==expected)throw Error('同名联想内容不一致，请检查草稿');return true;};
-  if(await existing())return id;if(this.plugin.folder()!==folder||file.path!==originalPath||vault.getAbstractFileByPath(originalPath)!==file)throw Error('联想来源已变化，请重新打开');try{await vault.create(target,expected);}catch(error){if(await existing())return id;throw error;}return id;
- }
- openReflection(card,note,folder){
-  if(this.editing){new Notice('请先保存或取消当前编辑');return;}if(this.plugin.folder()!==folder){new Notice('专用文件夹已改变，请重新打开');return;}this.editing=true;
-  const key=reflectionDraftKey(this.app.vault,folder,note.id),editor=card.createEl('textarea',{cls:'fomo-inline-editor',attr:{placeholder:'写下此刻的联想…','aria-label':'回顾联想'}});let identity={id:crypto.randomUUID(),created:new Date().toISOString()};if(!key)new Notice('无法确认知识库位置，联想草稿不会自动保存');try{const draft=key&&JSON.parse(localStorage.getItem(key)||'null');if(draft?.created===note.created&&typeof draft.content==='string'){editor.value=draft.content;if(validId(draft.identity?.id)&&draft.identity.id!==note.id&&Number.isFinite(Date.parse(draft.identity.created)))identity=draft.identity;}}catch{}editor.oninput=()=>{try{if(key)localStorage.setItem(key,JSON.stringify({created:note.created,content:editor.value,identity}));}catch{}};
-  const controls=card.createDiv({cls:'fomo-inline-actions'}),cancel=controls.createEl('button',{text:'取消'}),save=controls.createEl('button',{text:'记录联想',cls:'mod-cta'});cancel.onclick=()=>{if(editor.value&&!window.confirm('放弃这条未保存的联想？'))return;try{if(key)localStorage.removeItem(key);}catch{}this.editing=false;editor.remove();controls.remove();this.render();};
-  save.onclick=async()=>{if(!editor.value.trim())return;editor.oninput();save.disabled=true;cancel.disabled=true;editor.readOnly=true;try{await this.createReflection(note,folder,editor.value,identity);try{if(key)localStorage.removeItem(key);}catch{}this.editing=false;try{await this.render();}catch{new Notice('联想已保存，列表刷新失败');}}catch(error){new Notice('联想未保存：'+error.message);save.disabled=false;cancel.disabled=false;editor.readOnly=false;}};editor.focus();
- }
- loadComposerDraft(){this.composerFolder=this.plugin.folder();this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()};this.composerPending=null;this.composerKey=composerDraftKey(this.app.vault,this.composerFolder);if(!this.composerKey){new Notice('无法确认知识库位置，草稿不会自动保存');return;}try{const draft=JSON.parse(localStorage.getItem(this.composerKey)||'null');if(draft?.version===1&&typeof draft.content==='string'){this.editor.value=draft.content;if(validId(draft.identity?.id)&&Number.isFinite(Date.parse(draft.identity.created)))this.composerIdentity=draft.identity;if(typeof draft.pending?.content==='string'&&draft.pending.content.trim()&&validId(draft.pending.identity?.id)&&Number.isFinite(Date.parse(draft.pending.identity.created)))this.composerPending=draft.pending;}}catch{}}
- saveComposerDraft(){if(!this.composerKey)return;try{localStorage.setItem(this.composerKey,JSON.stringify({version:1,content:this.editor.value,identity:this.composerIdentity,pending:this.composerPending||null}));}catch{new Notice('草稿暂时无法自动保存，请先复制内容');}}
+ loadComposerDraft(){this.composerFolder=this.plugin.folder();this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()};this.composerPending=null;this.composerKey=composerDraftKey(this.app.vault,this.composerFolder);if(!this.composerKey){new Notice('无法确认知识库位置，草稿不会自动保存');return;}try{const draft=JSON.parse(localStorage.getItem(this.composerKey)||'null');if(draft?.version===1&&typeof draft.content==='string'){this.editor.value=draft.content;this.composerImages=validateImageDescriptors(draft.imageAssets??[]);if(validId(draft.identity?.id)&&Number.isFinite(Date.parse(draft.identity.created)))this.composerIdentity=draft.identity;if(typeof draft.pending?.content==='string'&&(draft.pending.content.trim()||draft.pending.imageAssets?.length)&&validId(draft.pending.identity?.id)&&Number.isFinite(Date.parse(draft.pending.identity.created)))this.composerPending=draft.pending;}}catch{}}
+ saveComposerDraft(){if(!this.composerKey)return;try{localStorage.setItem(this.composerKey,JSON.stringify({version:1,content:this.editor.value,identity:this.composerIdentity,imageAssets:this.composerImages??[],pending:this.composerPending||null}));}catch{new Notice('草稿暂时无法自动保存，请先复制内容');}}
  clearComposerDraft(submitted,identity){if(!this.composerKey)return;try{const draft=JSON.parse(localStorage.getItem(this.composerKey)||'null');if(draft?.version===1&&draft.content===submitted&&draft.identity?.id===identity.id)localStorage.removeItem(this.composerKey);}catch{}}
  async chooseReference(editor=this.editor,excludeId=''){
   if(editor===this.editor&&this.editing){new Notice('请先保存或取消当前编辑');return;}
@@ -175,32 +184,192 @@ class CardsView extends ItemView {
  }
  drawShell(){
   const root=this.contentEl;root.empty();root.addClass('fomo-obsidian');
-  const head=root.createDiv({cls:'fomo-head'});head.createEl('strong',{text:'全部笔记',cls:'fomo-title'});
-  this.search=head.createEl('input',{cls:'fomo-search',attr:{placeholder:'搜索笔记或标签','aria-label':'搜索笔记'}});this.search.oninput=()=>{this.filter=this.search.value.trim().toLowerCase();this.render();};
-  const composer=root.createDiv({cls:'fomo-composer'});this.editor=composer.createEl('textarea',{cls:'fomo-editor',attr:{placeholder:'记录此刻的想法…','aria-label':'新建笔记'}});this.loadComposerDraft();
+  const layout=root.createDiv({cls:'fomo-layout'});
+  const side=layout.createDiv({cls:'fomo-sidebar'});
+  const brand=side.createDiv({cls:'fomo-brand'});brand.innerHTML=FOMO_BRAND_ASSET;
+  const numbers=side.createDiv({cls:'fomo-numbers'});
+  const numberCell=label=>{const cell=numbers.createDiv({cls:'fomo-number'});const value=cell.createEl('strong',{text:'0'});cell.createEl('span',{text:label});return value;};
+  this.noteStat=numberCell('笔记');this.tagStat=numberCell('标签');this.dayStat=numberCell('天');
+  const heatWrap=side.createDiv({cls:'fomo-heat'});
+  const heatHead=heatWrap.createDiv({cls:'fomo-heat-head'});heatHead.createEl('span',{text:'记录足迹'});heatHead.createEl('span',{text:'近 10 周',cls:'fomo-heat-range'});
+  this.heatGrid=heatWrap.createDiv({cls:'fomo-heat-grid',attr:{'aria-label':'记录热力图','role':'group'}});
+  this.heatMonths=heatWrap.createDiv({cls:'fomo-heat-months',attr:{'aria-hidden':'true'}});
+  const heatFoot=heatWrap.createDiv({cls:'fomo-heat-foot'});
+  heatFoot.createEl('span',{text:'少'});for(let level=1;level<=3;level++)heatFoot.createEl('i',{cls:'fomo-heat-sample fomo-heat-level'+level});heatFoot.createEl('span',{text:'多'});
+  this.heatReset=heatFoot.createEl('button',{text:'全部',cls:'fomo-heat-reset',attr:{'aria-label':'清除日期筛选',title:'查看全部记录'}});
+  this.heatReset.onclick=()=>{if(!this.dateFilter)return;this.dateFilter=null;this.render();};
+  const nav=side.createEl('nav',{cls:'fomo-nav',attr:{'aria-label':'笔记导航'}});
+  this.navAll=nav.createEl('button',{cls:'fomo-nav-item',text:'全部笔记',attr:{'aria-pressed':'true'}});this.navAll.onclick=()=>this.setScope('all');
+  this.navStarred=nav.createEl('button',{cls:'fomo-nav-item',text:'只看收藏',attr:{'aria-pressed':'false'}});this.navStarred.onclick=()=>this.setScope('starred');
+  const tagBox=side.createDiv({cls:'fomo-tag-box'});
+  const tagHead=tagBox.createDiv({cls:'fomo-tag-head'});tagHead.createEl('span',{text:'全部标签'});
+  this.tagList=tagBox.createDiv({cls:'fomo-tags',attr:{'aria-label':'标签列表'}});
+  const main=layout.createDiv({cls:'fomo-main'});
+  const head=main.createDiv({cls:'fomo-head'});this.title=head.createEl('strong',{text:'全部笔记',cls:'fomo-title'});
+  const searchWrap=head.createDiv({cls:'fomo-search-wrap'});searchWrap.createEl('span',{cls:'fomo-search-icon',text:'⌕',attr:{'aria-hidden':'true'}});this.search=searchWrap.createEl('input',{cls:'fomo-search',attr:{placeholder:'搜索','aria-label':'搜索笔记'}});const shortcut=searchWrap.createEl('kbd',{text:'Ctrl K',attr:{'aria-hidden':'true'}});this.search.oninput=()=>{this.filter=this.search.value.trim().toLowerCase();searchWrap.classList.toggle('has-value',!!this.filter);this.render();};this.search.onfocus=()=>shortcut.hidden=true;this.search.onblur=()=>shortcut.hidden=!!this.search.value;
+  const composer=main.createDiv({cls:'fomo-composer'});this.editor=composer.createEl('textarea',{cls:'fomo-editor',attr:{placeholder:'记录此刻的想法…','aria-label':'新建笔记'}});this.loadComposerDraft();
   const bar=composer.createDiv({cls:'fomo-bar'}),reference=bar.createEl('button',{text:'@',cls:'fomo-reference-button',attr:{'aria-label':'引用笔记',title:'引用笔记'}});reference.onmousedown=event=>event.preventDefault();reference.onclick=()=>this.chooseReference();
-  const spacer=bar.createSpan({cls:'fomo-bar-spacer'});this.charCount=bar.createSpan({cls:'fomo-char-count'});const updateCount=()=>this.charCount.setText(`${Array.from(this.editor.value).length} 字`);this.editor.oninput=()=>{this.saveComposerDraft();updateCount();};updateCount();
+  const spacer=bar.createSpan({cls:'fomo-bar-spacer'});this.charCount=bar.createSpan({cls:'fomo-char-count'});const updateCount=()=>this.charCount.setText(Array.from(this.editor.value).length+' 字');this.editor.oninput=()=>{this.saveComposerDraft();updateCount();};updateCount();
   const save=bar.createEl('button',{text:'➤',cls:'fomo-save-button',attr:{'aria-label':'记录',title:'记录'}});save.onclick=()=>this.create();
-  const controls=root.createDiv({cls:'fomo-controls'});this.count=controls.createSpan({cls:'fomo-count'});const actions=controls.createDiv({cls:'fomo-controls-actions'});
-  this.reviewButton=actions.createEl('button',{text:'每日回顾',attr:{'aria-pressed':'false'}});this.reviewButton.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.review=!this.review;this.reviewButton.setText(this.review?'返回全部':'每日回顾');this.reviewButton.setAttribute('aria-pressed',String(this.review));this.render();};
-  this.starFilter=actions.createEl('button',{text:'只看收藏',attr:{'aria-pressed':'false'}});this.starFilter.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.starredOnly=!this.starredOnly;this.starFilter.setAttribute('aria-pressed',String(this.starredOnly));this.render();};this.list=root.createDiv({cls:'fomo-list'});
+  addMarkdownTools(bar,this.editor);
+  this.addComposerImagePicker(bar);
+  const controls=main.createDiv({cls:'fomo-controls'});this.count=controls.createSpan({cls:'fomo-count'});
+  this.list=main.createDiv({cls:'fomo-list'});
+ }
+ addInlineImagePicker(container,editor,note,folder,draftKey){
+  let additions=[];
+  try{
+   const draft=draftKey&&JSON.parse(localStorage.getItem(draftKey)||'null');
+   if(draft?.id===note.id&&draft.created===note.created)additions=validateImageDescriptors(draft.addedImages??[]);
+  }catch{}
+  const state={items:[...(note.imageAssets??[]),...additions],additions,busy:false};
+  const status=container.createEl('span',{cls:'fomo-attachment-status',attr:{role:'status'}});
+  const updateStatus=()=>{status.textContent=additions.length?'待保存图片 '+additions.length+' 张':'';};
+  updateStatus();
+  const input=container.createEl('input',{attr:{type:'file',accept:'image/png,image/jpeg,image/gif,image/webp'}});
+  input.hidden=true;
+  const add=container.createEl('button',{text:'添加图片',attr:{type:'button'}});
+  const guard=()=>{
+   if(this.plugin.folder()!==folder||!editor.isConnected||editor.readOnly)throw Error('编辑区或专用文件夹已改变');
+  };
+  add.onclick=()=>{if(!editor.readOnly&&!state.busy)input.click();};
+  input.onchange=async()=>{
+   const file=input.files?.[0];input.value='';
+   if(!file||state.busy)return;
+   state.busy=true;add.disabled=true;
+   try{
+    guard();
+    if(file.size>32*1024*1024)throw Error('图片超过 32 MB');
+    const bytes=Buffer.from(await file.arrayBuffer());
+    const {descriptor}=await ensureImageAsset(this.app.vault,folder,'data:'+file.type+';base64,'+bytes.toString('base64'),guard);
+    guard();
+    state.items.push(descriptor);additions.push(descriptor);updateStatus();editor.dispatchEvent(new Event('input',{bubbles:true}));
+    new Notice('已添加图片，保存后显示');
+   }catch(error){new Notice('未添加图片：'+error.message);}
+   finally{state.busy=false;add.disabled=false;}
+  };
+  return state;
+ }
+ addComposerImagePicker(bar){
+  const input=bar.createEl('input',{attr:{type:'file',accept:'image/png,image/jpeg,image/gif,image/webp'}});
+  input.hidden=true;
+  const button=bar.createEl('button',{text:'图片',cls:'fomo-image-button',attr:{type:'button','aria-label':'添加图片',title:'添加图片'}});
+  const attachments=bar.createDiv({cls:'fomo-composer-images'});
+  this.composerImages??=[];
+  button.onclick=()=>{if(!this.creating&&!this.composerPending)input.click();};
+  input.onchange=async()=>{
+   const file=input.files?.[0];
+   input.value='';
+   if(!file||this.creating||this.composerPending||this.addingImage)return;
+   const folder=this.composerFolder;
+   const guard=()=>{
+    if(this.plugin.folder()!==folder||!this.editor.isConnected)throw Error('编辑区或专用文件夹已改变');
+   };
+   this.addingImage=true;button.disabled=true;
+   try{
+    if(file.size>32*1024*1024)throw Error('图片超过 32 MB');
+    const bytes=Buffer.from(await file.arrayBuffer());
+    const {descriptor}=await ensureImageAsset(this.app.vault,folder,'data:'+file.type+';base64,'+bytes.toString('base64'),guard);
+    guard();
+    this.composerImages.push(descriptor);
+    this.saveComposerDraft();
+    showAttachment(descriptor,file.name);
+   }catch(error){new Notice('未添加图片：'+error.message);}
+   finally{this.addingImage=false;button.disabled=false;}
+  };
+  const showAttachment=(descriptor,name)=>{
+   const remove=attachments.createEl('button',{text:'移除 '+name,attr:{type:'button'}});
+   remove.onclick=()=>{
+    if(this.creating||this.composerPending)return;
+    this.composerImages=this.composerImages.filter(image=>image!==descriptor);
+    this.saveComposerDraft();
+    remove.remove();
+   };
+  };
+  this.composerImages.forEach((descriptor,index)=>showAttachment(descriptor,'图片 '+(index+1)));
+  this.composerAttachments=attachments;
  }
  async create(){
-  if(this.creating)return;if(this.editing){new Notice('请先保存或取消当前编辑');return;}
-  const submitted=this.composerPending?.content??this.editor.value,content=submitted.trim();if(!content)return;
+  if(this.creating||this.addingImage)return;if(this.editing){new Notice('请先保存或取消当前编辑');return;}
+  const submitted=this.composerPending?.content??this.editor.value,content=submitted.trim();
+  const imageAssets=this.composerPending?.imageAssets??this.composerImages??[];
+  if(!content&&!imageAssets.length)return;
   const folder=this.plugin.folder();
   if(this.composerFolder!==undefined&&this.composerFolder!==folder){new Notice('专用文件夹已更改，请重新打开卡片流后再记录');return;}
   if(!validFolder(folder)||!this.app.vault.getAbstractFileByPath(folder)){new Notice('请先在设置中选择已存在的 Fomo 专用文件夹');return;}
   this.creating=true;try{
-   const identity=this.composerPending?.identity||this.composerIdentity||(this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()}),{id,created}=identity,vault=this.app.vault,target=`${folder}/${id}.md`,expected=encode({id,created,content});this.composerPending={identity,content:submitted};this.saveComposerDraft();
+   const identity=this.composerPending?.identity||this.composerIdentity||(this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()}),{id,created}=identity,vault=this.app.vault,target=`${folder}/${id}.md`,expected=encode({id,created,content,imageAssets});this.composerPending={identity,content:submitted,imageAssets};this.saveComposerDraft();
    const existing=async()=>{const item=vault.getAbstractFileByPath(target);if(!item)return false;if(!(item instanceof TFile)||item.path!==target)throw Error('笔记文件位置已被占用，请保留草稿并检查');const actual=await vault.read(item);if(this.plugin.folder()!==folder||item.path!==target||vault.getAbstractFileByPath(target)!==item||actual!==expected)throw Error('同名笔记内容不一致，请保留草稿并检查');return true;};
    try{if(!await existing()){if(this.plugin.folder()!==folder||!vault.getAbstractFileByPath(folder))throw Error('专用文件夹已变化');try{await vault.create(target,expected);}catch(error){if(!await existing())throw error;}}}catch(error){new Notice('保存失败：'+error.message);return;}
-   const changed=this.editor.value!==submitted;this.composerPending=null;this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()};if(!changed){this.editor.value='';this.charCount?.setText('0 字');this.clearComposerDraft(submitted,identity);}else{try{const draft=this.composerKey&&JSON.parse(localStorage.getItem(this.composerKey)||'null');if(draft?.pending?.identity?.id===identity.id&&draft.content===this.editor.value)this.saveComposerDraft();}catch{}}
+   const changed=this.editor.value!==submitted;this.composerImages=[];this.composerAttachments?.empty();this.composerPending=null;this.composerIdentity={id:crypto.randomUUID(),created:new Date().toISOString()};if(!changed){this.editor.value='';this.charCount?.setText('0 字');this.clearComposerDraft(submitted,identity);}else{try{const draft=this.composerKey&&JSON.parse(localStorage.getItem(this.composerKey)||'null');if(draft?.pending?.identity?.id===identity.id&&draft.content===this.editor.value)this.saveComposerDraft();}catch{}}
    try{await this.render();}catch{new Notice('笔记已保存，列表刷新失败');return;}
    new Notice(changed?'已记录提交的内容，编辑框中的后续更改已保留':'已记录');
   }finally{this.creating=false;}
  }
- async render(){if(this.editing)return;for(const observer of this.foldObservers)observer.disconnect();this.foldObservers=[];const version=++this.renderVersion,folder=this.plugin.folder(),reviewDate=new Date(),day=reviewDay(reviewDate);if(!validFolder(folder)){this.count.setText('');this.list.empty();this.list.createDiv({cls:'fomo-empty',text:'请在设置中填写有效的 Fomo 专用文件夹'});return;}const files=this.app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(folder+'/'));const notes=[];for(const file of files){const note=parse(await this.app.vault.cachedRead(file));if(note)notes.push({...note,file});}if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;const cache=this.app.metadataCache,relations=relationsForNotes(notes,cache?(link,source)=>cache.getFirstLinkpathDest(link,source):undefined,cache?file=>cache.getFileCache(file)?.links:undefined),visible=this.review?reviewNotes(notes,reviewDate,this.filter,this.starredOnly,this.plugin.settings?.reviewOptions):filterNotes(notes,this.filter,this.starredOnly);visible.sort((a,b)=>b.created.localeCompare(a.created));const reviewed=this.review?reviewedIds(this.plugin.settings,folder,day):[];this.count.setText(this.review?`${visible.length} 条 · 已回顾 ${visible.filter(note=>reviewed.includes(note.id)).length}（仅 Obsidian）`:`${visible.length} 条`);this.list.empty();if(!visible.length){this.list.createDiv({cls:'fomo-empty',text:this.review?'今日暂无匹配的回顾笔记':'暂无匹配的笔记'});return;}for(const note of visible){if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;const card=this.list.createDiv({cls:'fomo-card'}),top=card.createDiv({cls:'fomo-card-head'});top.createEl('time',{text:new Date(note.created).toLocaleString('zh-CN')});const star=top.createEl('button',{text:note.starred?'取消收藏':'收藏',attr:{'aria-pressed':String(!!note.starred)}});star.onclick=async()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}star.disabled=true;const starPath=note.file.path;try{await this.app.vault.process(note.file,current=>{if(this.plugin.folder()!==folder||note.file.path!==starPath||this.app.vault.getAbstractFileByPath(starPath)!==note.file)throw Error('笔记或专用文件夹已变化');const checked=parse(updateIfUnchanged(current,note,note.content));return encode({...checked,starred:!checked.starred});});await this.render();}catch(error){new Notice('收藏操作失败：'+error.message);star.disabled=false;}};const open=top.createEl('button',{text:'打开'});open.onclick=()=>this.app.workspace.getLeaf(false).openFile(note.file);const copy=top.createEl('button',{text:'复制',attr:{'aria-label':'复制笔记正文'}});copy.onclick=async()=>{try{await navigator.clipboard.writeText(note.content);new Notice('已复制正文');}catch{new Notice('复制失败，请检查剪贴板权限');}};const edit=top.createEl('button',{text:'编辑'});edit.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.editing=true;const editPath=note.file.path,editDraftKey=inlineDraftKey(this.app.vault,folder,note.id),editor=card.createEl('textarea',{cls:'fomo-inline-editor',attr:{'aria-label':'编辑笔记'}});let saved=null,legacy=null;if(!editDraftKey)new Notice('无法确认知识库位置，草稿不会自动保存');try{saved=readInlineDraft(localStorage,editDraftKey,note);legacy=readInlineDraft(localStorage,'fomo-cards-draft:'+note.id,note);}catch{}editor.value=typeof saved==='string'?saved:note.content;const originalHeight=body.getBoundingClientRect?.().height||0;body.hidden=true;const expandControl=card.querySelector?.('.fomo-expand');if(expandControl)expandControl.hidden=true;body.before(editor);const resizeEditor=()=>{if(!editor.style)return;editor.style.height='auto';editor.style.height=Math.max(100,originalHeight,editor.scrollHeight||0)+'px';};resizeEditor();editor.oninput=()=>{resizeEditor();try{if(editDraftKey)localStorage.setItem(editDraftKey,JSON.stringify({id:note.id,created:note.created,content:editor.value}));}catch{new Notice('草稿暂时无法自动保存，请先复制内容');}};const controls=card.createDiv({cls:'fomo-inline-actions'});editor.after(controls);const reference=controls.createEl('button',{text:'@ 引用笔记'}),cancel=controls.createEl('button',{text:'取消'}),save=controls.createEl('button',{text:'保存',cls:'mod-cta'});let recover;if(legacy!==null){recover=controls.createEl('button',{text:'取回旧草稿'});recover.onclick=()=>{if(!window.confirm('旧草稿没有记录所属知识库，确认它属于当前笔记并替换编辑框内容？'))return;editor.value=legacy;editor.oninput();};}reference.onmousedown=event=>event.preventDefault();reference.onclick=()=>this.chooseReference(editor,note.id);cancel.onclick=()=>{if(editor.value!==note.content&&!window.confirm('放弃本条未保存的编辑？'))return;try{clearInlineDraft(localStorage,editDraftKey,note,editor.value);}catch{}this.editing=false;body.hidden=false;editor.remove();controls.remove();this.render();};save.onclick=async()=>{save.disabled=true;cancel.disabled=true;reference.disabled=true;if(recover)recover.disabled=true;editor.readOnly=true;const submitted=editor.value;try{await this.app.vault.process(note.file,current=>{if(this.plugin.folder()!==folder||note.file.path!==editPath||this.app.vault.getAbstractFileByPath(editPath)!==note.file)throw Error('笔记或专用文件夹已变化');return updateIfUnchanged(current,note,submitted);});}catch(error){new Notice('保存失败：'+error.message);save.disabled=false;cancel.disabled=false;reference.disabled=false;if(recover)recover.disabled=false;editor.readOnly=false;return;}try{clearInlineDraft(localStorage,editDraftKey,note,submitted);}catch{}this.editing=false;try{await this.render();}catch{new Notice('笔记已保存，列表刷新失败');}};editor.onkeydown=event=>{if(event.isComposing||event.keyCode===229)return;if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();save.click();}else if(event.key==='Escape'){event.preventDefault();cancel.click();}};editor.focus();};const remove=top.createEl('button',{text:'删除'});remove.onclick=async()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}if(!window.confirm('将这条笔记移入 Obsidian 回收站？'))return;remove.disabled=true;try{await this.plugin.trashWithJournal(note);await this.render();}catch(e){new Notice('删除未完成：'+e.message);remove.disabled=false;}};const body=card.createDiv({cls:'fomo-card-body'});body.ondblclick=event=>{if(this.editing||event.target.closest?.('a,button,input,textarea,select,[contenteditable]'))return;event.preventDefault();edit.onclick();};await MarkdownRenderer.render(this.app,note.content,body,note.file.path,this);if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;renderInlineReferences(body,notes,this.app);if(!this.review)setupBodyFold(card,body,this.foldObservers,this.expandedNotes,note.id);await renderImageAssets(card,note,this.app.vault,folder,()=>version===this.renderVersion&&!this.editing&&folder===this.plugin.folder(),this.app);if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;renderRelations(card,note,relations,this.app);if(this.review)renderReviewAction(card,note,this,day);}}
+ setScope(scope){
+  if(this.editing){new Notice('请先保存或取消当前编辑');return;}
+  if(scope==='all'){this.starredOnly=false;this.tagFilter=null;this.dateFilter=null;}
+  else if(scope==='starred')this.starredOnly=!this.starredOnly;
+  this.render();
+ }
+ scopeTitle(){
+  if(this.tagFilter)return '#'+this.tagFilter;
+  if(this.starredOnly)return '只看收藏';
+  return '全部笔记';
+ }
+ renderSidebar(notes,tags){
+  if(!this.noteStat||!this.heatGrid)return;
+  this.noteStat.setText(String(notes.length));this.tagStat.setText(String(tags.length));this.dayStat.setText(String(noteDayCount(notes)));
+  this.navAll.classList.toggle('is-active',!this.starredOnly&&!this.tagFilter&&!this.dateFilter);
+  this.navAll.setAttribute('aria-pressed',String(!this.starredOnly&&!this.tagFilter&&!this.dateFilter));
+  this.navStarred.classList.toggle('is-active',this.starredOnly);this.navStarred.setAttribute('aria-pressed',String(this.starredOnly));
+  this.heatReset.hidden=!this.dateFilter;
+  const counts=new Map();for(const note of notes){const key=calendarDay(new Date(note.created));counts.set(key,(counts.get(key)||0)+1);}
+  const today=calendarDay(new Date()),end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()+6-(end.getDay()+6)%7);
+  const columns=10,days=columns*7,start=new Date(end);start.setDate(start.getDate()-(days-1));
+  this.heatGrid.empty();this.heatMonths.empty();
+  const months=[];
+  for(let i=0;i<days;i++){
+   const date=new Date(start);date.setDate(date.getDate()+i);
+   const key=calendarDay(date),count=counts.get(key)||0,level=count?(count<5?1:count<10?2:3):0,future=key>today;
+   if(i%7===6&&(!months.length||months.at(-1).month!==date.getMonth()))months.push({index:Math.floor(i/7),month:date.getMonth()});
+   const cell=this.heatGrid.createEl('button',{cls:'fomo-heat-cell fomo-heat-level'+level+(key===today?' is-today':'')+(key===this.dateFilter?' is-selected':''),attr:{'aria-label':key+' '+count+' 条笔记',title:key+' · '+count+' 条笔记','aria-pressed':String(key===this.dateFilter),...(key===today?{'aria-current':'date'}:{})}});
+   if(future||!count){cell.disabled=true;continue;}
+   cell.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.dateFilter=this.dateFilter===key?null:key;this.render();};
+  }
+  const labels=[];for(let i=months.length-1;i>=0;i--)if(!labels.length||labels.at(-1).index-months[i].index>=2)labels.push(months[i]);labels.reverse();
+  for(const month of labels){const label=this.heatMonths.createEl('span',{text:(month.month+1)+'月'});label.style.gridColumnStart=String(month.index+1);}
+  this.tagList.empty();
+  if(!tags.length)this.tagList.createDiv({cls:'fomo-tag-empty',text:'还没有标签'});
+  for(const tag of tags){
+   const item=this.tagList.createEl('button',{cls:'fomo-tag'+(this.tagFilter===tag?' is-active':''),attr:{'aria-pressed':String(this.tagFilter===tag),title:'#'+tag}});
+   item.createEl('span',{cls:'fomo-tag-hash',text:'#'});item.createEl('span',{cls:'fomo-tag-name',text:tag});
+   item.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.tagFilter=this.tagFilter===tag?null:tag;this.render();};
+  }
+ }
+ async render(){
+  if(this.editing)return;
+  for(const observer of this.foldObservers)observer.disconnect();this.foldObservers=[];
+  const version=++this.renderVersion,folder=this.plugin.folder();
+  if(!validFolder(folder)){this.count.setText('');this.list.empty();this.list.createDiv({cls:'fomo-empty',text:'请在设置中填写有效的 Fomo 专用文件夹'});return;}
+  const files=this.app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(folder+'/')),notes=[];
+  for(const file of files){const note=parse(await this.app.vault.cachedRead(file));if(note)notes.push({...note,file});}
+  if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;
+  const cache=this.app.metadataCache,relations=relationsForNotes(notes,cache?(link,source)=>cache.getFirstLinkpathDest(link,source):undefined,cache?file=>cache.getFileCache(file)?.links:undefined);
+  const tags=collectTags(notes);
+  this.renderSidebar(notes,tags);
+  let scoped=notes;
+  if(this.tagFilter)scoped=scoped.filter(note=>noteMatchesTag(note,this.tagFilter));
+  if(this.dateFilter)scoped=scoped.filter(note=>calendarDay(new Date(note.created))===this.dateFilter);
+  if(this.starredOnly)scoped=scoped.filter(note=>note.starred);
+  const visible=filterNotes(scoped,this.filter,false);
+  visible.sort((a,b)=>b.created.localeCompare(a.created));
+  if(this.title)this.title.setText(this.scopeTitle());
+  this.count.setText(visible.length+' 条');
+  this.list.empty();
+  if(!visible.length){this.list.createDiv({cls:'fomo-empty',text:this.tagFilter?'这个标签下还没有笔记':(this.dateFilter?'这一天没有笔记':'暂无匹配的笔记')});return;}
+  for(const note of visible){
+if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;const card=this.list.createDiv({cls:'fomo-card'}),top=card.createDiv({cls:'fomo-card-head'});top.createEl('time',{text:new Date(note.created).toLocaleString('zh-CN')});const star=top.createEl('button',{text:note.starred?'取消收藏':'收藏',attr:{'aria-pressed':String(!!note.starred)}});star.onclick=async()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}star.disabled=true;const starPath=note.file.path;try{await this.app.vault.process(note.file,current=>{if(this.plugin.folder()!==folder||note.file.path!==starPath||this.app.vault.getAbstractFileByPath(starPath)!==note.file)throw Error('笔记或专用文件夹已变化');const checked=parse(updateIfUnchanged(current,note,note.content));return encode({...checked,starred:!checked.starred});});await this.render();}catch(error){new Notice('收藏操作失败：'+error.message);star.disabled=false;}};const open=top.createEl('button',{text:'打开'});open.onclick=()=>this.app.workspace.getLeaf(false).openFile(note.file);const copy=top.createEl('button',{text:'复制',attr:{'aria-label':'复制笔记正文'}});copy.onclick=async()=>{try{await navigator.clipboard.writeText(note.content);new Notice('已复制正文');}catch{new Notice('复制失败，请检查剪贴板权限');}};const edit=top.createEl('button',{text:'编辑'});edit.onclick=()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}this.editing=true;const editPath=note.file.path,editDraftKey=inlineDraftKey(this.app.vault,folder,note.id),editor=card.createEl('textarea',{cls:'fomo-inline-editor',attr:{'aria-label':'编辑笔记'}});let saved=null,legacy=null;if(!editDraftKey)new Notice('无法确认知识库位置，草稿不会自动保存');try{saved=readInlineDraft(localStorage,editDraftKey,note);legacy=readInlineDraft(localStorage,'fomo-cards-draft:'+note.id,note);}catch{}editor.value=typeof saved==='string'?saved:note.content;const originalHeight=body.getBoundingClientRect?.().height||0;body.hidden=true;const expandControl=card.querySelector?.('.fomo-expand');if(expandControl)expandControl.hidden=true;body.before(editor);const resizeEditor=()=>{if(!editor.style)return;editor.style.height='auto';editor.style.height=Math.max(100,originalHeight,editor.scrollHeight||0)+'px';};resizeEditor();editor.oninput=()=>{resizeEditor();try{if(editDraftKey)localStorage.setItem(editDraftKey,JSON.stringify({id:note.id,created:note.created,content:editor.value,addedImages:images.additions}));}catch{new Notice('草稿暂时无法自动保存，请先复制内容');}};const controls=card.createDiv({cls:'fomo-inline-actions'});editor.after(controls);addMarkdownTools(controls,editor);const images=this.addInlineImagePicker(controls,editor,note,folder,editDraftKey);const reference=controls.createEl('button',{text:'@ 引用笔记'}),cancel=controls.createEl('button',{text:'取消'}),save=controls.createEl('button',{text:'保存',cls:'mod-cta'});let recover;if(legacy!==null){recover=controls.createEl('button',{text:'取回旧草稿'});recover.onclick=()=>{if(!window.confirm('旧草稿没有记录所属知识库，确认它属于当前笔记并替换编辑框内容？'))return;editor.value=legacy;editor.oninput();};}reference.onmousedown=event=>event.preventDefault();reference.onclick=()=>this.chooseReference(editor,note.id);cancel.onclick=()=>{if((editor.value!==note.content||images.items.length!==note.imageAssets.length)&&!window.confirm('放弃本条未保存的编辑？'))return;try{clearInlineDraft(localStorage,editDraftKey,note,editor.value,images.additions);}catch{}this.editing=false;body.hidden=false;editor.remove();controls.remove();this.render();};save.onclick=async()=>{if(images.busy)return;save.disabled=true;cancel.disabled=true;reference.disabled=true;if(recover)recover.disabled=true;editor.readOnly=true;const submitted=editor.value;try{await this.app.vault.process(note.file,current=>{if(this.plugin.folder()!==folder||note.file.path!==editPath||this.app.vault.getAbstractFileByPath(editPath)!==note.file)throw Error('笔记或专用文件夹已变化');return updateIfUnchanged(current,note,submitted,images.items);});}catch(error){new Notice('保存失败：'+error.message);save.disabled=false;cancel.disabled=false;reference.disabled=false;if(recover)recover.disabled=false;editor.readOnly=false;return;}try{clearInlineDraft(localStorage,editDraftKey,note,submitted,images.additions);}catch{}this.editing=false;try{await this.render();}catch{new Notice('笔记已保存，列表刷新失败');}};editor.onkeydown=event=>{if(event.isComposing||event.keyCode===229)return;if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();save.click();}else if(event.key==='Escape'){event.preventDefault();cancel.click();}};editor.focus();};const remove=top.createEl('button',{text:'删除'});remove.onclick=async()=>{if(this.editing){new Notice('请先保存或取消当前编辑');return;}if(!window.confirm('将这条笔记移入 Obsidian 回收站？'))return;remove.disabled=true;try{await this.plugin.trashWithJournal(note);await this.render();}catch(e){new Notice('删除未完成：'+e.message);remove.disabled=false;}};const body=card.createDiv({cls:'fomo-card-body'});body.ondblclick=event=>{if(this.editing||event.target.closest?.('a,button,input,textarea,select,[contenteditable]'))return;event.preventDefault();edit.onclick();};await MarkdownRenderer.render(this.app,note.content,body,note.file.path,this);if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;renderInlineReferences(body,notes,this.app);setupBodyFold(card,body,this.foldObservers,this.expandedNotes,note.id);await renderImageAssets(card,note,this.app.vault,folder,()=>version===this.renderVersion&&!this.editing&&folder===this.plugin.folder(),this.app);if(version!==this.renderVersion||this.editing||folder!==this.plugin.folder())return;renderRelations(card,note,relations,this.app);}}
 }
 function showPendingDeletions(container,plugin,refresh){
  const journal=plugin.settings.deletionJournal;if(!Array.isArray(journal))return;
@@ -209,43 +378,13 @@ function showPendingDeletions(container,plugin,refresh){
  for(const record of pending.slice(0,50)){const row=section.createDiv({cls:'fomo-pending-row'});row.createEl('span',{text:typeof record.path==='string'?record.path:'路径无效'});const copies=Array.isArray(record.concurrentTexts)?record.concurrentTexts.filter(text=>typeof text==='string'):typeof record.concurrentText==='string'?[record.concurrentText]:[];if(copies.length){row.createEl('p',{text:'删除期间检测到编辑，以下是各编辑器的保护副本，请检查并复制需要的内容：'});for(const [index,text] of copies.entries()){const copy=row.createEl('textarea',{attr:{readonly:'readonly','aria-label':'删除期间编辑的保护副本 '+(index+1)}});copy.value=text;}}if(record.status==='pending'){const button=row.createEl('button',{text:'确认笔记仍在'});button.onclick=async()=>{if(!window.confirm('确认检查原位置，并取消这条待确认删除？不会删除文件，保护副本会保留。'))return;button.disabled=true;try{await plugin.cancelPendingDeletion(record.id);new Notice('待确认状态已取消，保护副本仍保留');refresh();}catch(error){new Notice('无法确认：'+error.message);button.disabled=false;}};}}
  if(pending.length>50)section.createEl('p',{text:'仅显示前 50 条，请处理后重新打开设置。'});
 }
-function addReviewSettings(container,plugin){
- const current=reviewOptions(plugin.settings.reviewOptions);container.createEl('h3',{text:'每日回顾'});container.createEl('p',{text:'以下范围仅在 Obsidian 中生效，回顾标记可在 Fomo 同步设置中手动合并。'});
- const change=(key,value)=>plugin.updateReviewOption(key,value).catch(error=>new Notice('回顾设置未保存：'+error.message));
- new Setting(container).setName('回顾数量').addDropdown(drop=>{for(const n of [4,8,12,16,20,24])drop.addOption(String(n),String(n)+' 条');drop.setValue(String(current.count)).onChange(value=>change('count',Number(value)));});
- new Setting(container).setName('时间范围').addDropdown(drop=>{for(const [value,label] of [['all','全部时间'],['12','最近 12 个月'],['6','最近 6 个月'],['3','最近 3 个月'],['1','最近 1 个月']])drop.addOption(value,label);drop.setValue(current.period).onChange(value=>change('period',value));});
- new Setting(container).setName('包含标签').setDesc('填写标签名，包含其子标签。').addText(text=>text.setValue(current.include).onChange(value=>change('include',value)));
- new Setting(container).setName('排除标签').setDesc('填写标签名，排除其子标签。').addText(text=>text.setValue(current.exclude).onChange(value=>change('exclude',value)));
- new Setting(container).setName('仅无标签笔记').addToggle(toggle=>toggle.setValue(current.noTags).onChange(value=>change('noTags',value)));
-}
-class Settings extends PluginSettingTab {constructor(app,plugin){super(app,plugin);this.plugin=plugin;}display(){this.containerEl.empty();this.containerEl.createEl('h2',{text:'Fomo Cards'});new Setting(this.containerEl).setName('Fomo 专用文件夹').setDesc('填写库中的相对文件夹路径；请使用已存在的专用文件夹。').addText(t=>t.setValue(this.plugin.settings.folder).onChange(async value=>{await this.plugin.updateSettings(settings=>{settings.folder=value.trim().replace(/^\/+|\/+$/g,'');});this.plugin.refreshViews();}));this.containerEl.createEl('p',{text:'提供卡片流、快速记录、引用关系与每日回顾。桌面端同步仍为实验性功能，部分格式和删除场景尚未完成。'});const bridgeRow=this.containerEl.createDiv({cls:'fomo-bridge'}),bridgeButton=bridgeRow.createEl('button',{text:this.plugin.bridge?'关闭同步连接':'开启同步连接'}),code=bridgeRow.createEl('input',{attr:{type:'text',readonly:'readonly','aria-label':'临时配对码',placeholder:'开启后生成临时配对码'}});if(this.plugin.bridge)code.value=this.plugin.bridge.port+':'+this.plugin.bridge.secret;bridgeButton.onclick=async()=>{bridgeButton.disabled=true;try{if(this.plugin.bridge){await this.plugin.stopSyncBridge();code.value='';bridgeButton.setText('开启同步连接');}else{code.value=await this.plugin.startSyncBridge();bridgeButton.setText('关闭同步连接');} }catch(error){new Notice('同步连接失败：'+error.message);}finally{bridgeButton.disabled=false;}};this.containerEl.createEl('p',{text:'开启后将临时配对码粘贴到 Fomo；关闭 Obsidian 后连接失效。请勿分享配对码。'});addReviewSettings(this.containerEl,this.plugin);showPendingDeletions(this.containerEl,this.plugin,()=>this.display());this.containerEl.createEl('p',{text:'AI 直接使用 Obsidian 中已安装的 Claudian：可在 Claudian 中引用 Fomo 文件夹、单条笔记或当前笔记；Fomo Cards 不重复提供 AI 会话。'});}}
+class Settings extends PluginSettingTab {constructor(app,plugin){super(app,plugin);this.plugin=plugin;}display(){this.containerEl.empty();this.containerEl.createEl('h2',{text:'Fomo Cards'});new Setting(this.containerEl).setName('Fomo 专用文件夹').setDesc('填写库中的相对文件夹路径；请使用已存在的专用文件夹。').addText(t=>t.setValue(this.plugin.settings.folder).onChange(async value=>{await this.plugin.updateSettings(settings=>{settings.folder=value.trim().replace(/^\/+|\/+$/g,'');});this.plugin.refreshViews();}));this.containerEl.createEl('p',{text:'提供卡片流、快速记录与引用关系。桌面端同步仍为实验性功能，部分格式和删除场景尚未完成。'});const bridgeRow=this.containerEl.createDiv({cls:'fomo-bridge'}),bridgeButton=bridgeRow.createEl('button',{text:this.plugin.bridge?'关闭同步连接':'开启同步连接'}),code=bridgeRow.createEl('input',{attr:{type:'text',readonly:'readonly','aria-label':'临时配对码',placeholder:'开启后生成临时配对码'}});if(this.plugin.bridge)code.value=this.plugin.bridge.port+':'+this.plugin.bridge.secret;bridgeButton.onclick=async()=>{bridgeButton.disabled=true;try{if(this.plugin.bridge){await this.plugin.stopSyncBridge();code.value='';bridgeButton.setText('开启同步连接');}else{code.value=await this.plugin.startSyncBridge();bridgeButton.setText('关闭同步连接');} }catch(error){new Notice('同步连接失败：'+error.message);}finally{bridgeButton.disabled=false;}};this.containerEl.createEl('p',{text:'开启后将临时配对码粘贴到 Fomo；关闭 Obsidian 后连接失效。请勿分享配对码。'});showPendingDeletions(this.containerEl,this.plugin,()=>this.display());this.containerEl.createEl('p',{text:'AI 直接使用 Obsidian 中已安装的 Claudian：可在 Claudian 中引用 Fomo 文件夹、单条笔记或当前笔记；Fomo Cards 不重复提供 AI 会话。'});}}
 module.exports=class FomoPlugin extends Plugin {
  async onload(){this.unloaded=false;this.settings=Object.assign({folder:'Fomo'},await this.loadData());this.settingsWrites=Promise.resolve();this.registerView(VIEW,leaf=>new CardsView(leaf,this));this.addRibbonIcon('notebook-pen','打开 Fomo',()=>this.open());this.addCommand({id:'open-fomo',name:'打开 Fomo 卡片流',callback:()=>this.open()});this.addSettingTab(new Settings(this.app,this));const refresh=(file,oldPath)=>this.scheduleRefresh(file,oldPath);for(const event of ['create','modify','delete','rename'])this.registerEvent(this.app.vault.on(event,refresh));if(this.app.metadataCache)this.registerEvent(this.app.metadataCache.on('changed',file=>this.scheduleRefresh(file)));this.app.workspace.onLayoutReady?.(()=>{if(!this.unloaded)this.refreshViews();});}
  refreshViews(){for(const leaf of this.app.workspace?.getLeavesOfType?.(VIEW)||[])Promise.resolve().then(()=>leaf.view.render()).catch(()=>{});}
  scheduleRefresh(file,oldPath){const folder=this.folder();if(this.unloaded||this.app.workspace?.layoutReady===false||!validFolder(folder))return;const inside=value=>typeof value==='string'&&(value===folder||value.startsWith(folder+'/'));if(!inside(file?.path)&&!inside(oldPath))return;clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>{this.refreshTimer=null;if(this.folder()===folder)this.refreshViews();},120);}
  updateSettings(change){const operation=this.settingsWrites.then(async()=>{const next=structuredClone(this.settings);change(next);await this.saveData(next);this.settings=next;});this.settingsWrites=operation.catch(()=>{});return operation;}
- async updateReviewOption(key,value){
-  if(key==='count'&&![4,8,12,16,20,24].includes(value))throw Error('回顾数量无效');if(key==='period'&&!['all','12','6','3','1'].includes(value))throw Error('回顾时间范围无效');if(key==='noTags'&&typeof value!=='boolean')throw Error('回顾筛选无效');
-  if(key==='include'||key==='exclude'){if(typeof value!=='string')throw Error('标签无效');value=value.trim().replace(/^#/,'').replace(/\/+$/g,'').replace(/\/{2,}/g,'/');if(value&&(value.length>200||reviewTags('#'+value)[0]!==value))throw Error('标签无效');}else if(!['count','period','noTags'].includes(key))throw Error('回顾设置无效');
-  await this.updateSettings(settings=>{settings.reviewOptions={...reviewOptions(settings.reviewOptions),[key]:value};});for(const leaf of this.app?.workspace?.getLeavesOfType?.(VIEW)||[])Promise.resolve().then(()=>leaf.view.render()).catch(()=>{});
- }
- async markReviewed(id,folder,day){if(!validId(id)||!validFolder(folder)||day!==reviewDay(new Date()))throw Error('回顾日期或笔记已变化，请重新打开');await this.updateSettings(settings=>{if(settings.folder!==folder||day!==reviewDay(new Date()))throw Error('回顾日期或文件夹已变化，请重新打开');const ids=reviewedIds(settings,folder,day);if(ids.includes(id))return;if(ids.length>=10000)throw Error('今日回顾记录已满');const key=reviewFolderKey(folder);settings.reviewProgress||={};settings.reviewProgress[key]||={};settings.reviewProgress[key][day]=[...ids,id];});}
- async reviewSnapshot(folder,requested){
-  if(!validFolder(folder)||this.folder()!==folder||!Array.isArray(requested)||requested.length>10000||requested.some(n=>!validId(n?.id)||typeof n.created!=='string'||!Number.isFinite(Date.parse(n.created)))||new Set(requested.map(n=>n.id)).size!==requested.length)throw Error('回顾同步身份无效');
-  const vault=this.app.vault,files=vault.getMarkdownFiles().filter(f=>f.path.startsWith(folder+'/'));if(files.length>10000)throw Error('同步文件夹过大');const seen=new Map();
-  for(const file of files){const originalPath=file.path,text=await vault.read(file);if(this.folder()!==folder||file.path!==originalPath||vault.getAbstractFileByPath(originalPath)!==file)throw Error('同步文件夹或笔记已变化');const note=parse(text);if(note){if(seen.has(note.id))seen.set(note.id,null);else seen.set(note.id,note.created);}}
-  if(requested.some(n=>seen.get(n.id)!==n.created))throw Error('回顾同步笔记身份已变化，请重新检查');await this.settingsWrites;if(this.folder()!==folder)throw Error('同步文件夹已改变，请重新连接');
-  const all=this.settings.reviewProgress;if(all!==undefined&&(!all||typeof all!=='object'||Array.isArray(all)))throw Error('回顾进度无法读取');const saved=all?.[reviewFolderKey(folder)],group=saved===undefined?{}:saved;if(!group||typeof group!=='object'||Array.isArray(group)||Object.keys(group).length>10000)throw Error('回顾进度无法读取');const allowed=new Set(requested.map(n=>n.id)),result={};let total=0;
-  for(const day of Object.keys(group).sort()){if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('回顾进度无法读取');const ids=reviewedIds(this.settings,folder,day);total+=ids.length;if(total>100000)throw Error('回顾进度过大');const selected=ids.filter(id=>allowed.has(id));if(selected.length)result[day]=selected;}
-  return result;
- }
- async mergeReviewProgress(folder,requested,progress){
-  if(!progress||typeof progress!=='object'||Array.isArray(progress)||Object.keys(progress).length>10000)throw Error('回顾进度格式无效');
-  if(!Array.isArray(requested))throw Error('回顾同步身份无效');const allowed=new Set(requested.map(n=>n?.id));let total=0;
-  for(const [day,ids] of Object.entries(progress)){if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Array.isArray(ids)||ids.some(id=>!validId(id)||!allowed.has(id))||new Set(ids).size!==ids.length)throw Error('回顾进度格式无效');total+=ids.length;if(total>100000)throw Error('回顾进度过大');}
-  await this.reviewSnapshot(folder,requested);
-  await this.updateSettings(settings=>{if(settings.folder!==folder)throw Error('同步文件夹已改变，请重新连接');const key=reviewFolderKey(folder),all=settings.reviewProgress;if(all!==undefined&&(!all||typeof all!=='object'||Array.isArray(all)))throw Error('回顾进度无法读取');const existing=all?.[key],group=existing===undefined?{}:existing;if(!group||typeof group!=='object'||Array.isArray(group))throw Error('回顾进度无法读取');const days=new Set([...Object.keys(group),...Object.keys(progress)]);if(days.size>10000)throw Error('回顾进度过大');let count=0;const merged={};for(const day of days){if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('回顾进度无法读取');const ids=[...new Set([...reviewedIds(settings,folder,day),...(progress[day]||[])])];count+=ids.length;if(ids.length>10000||count>100000)throw Error('回顾进度过大');merged[day]=ids;}settings.reviewProgress||={};settings.reviewProgress[key]=merged;});for(const leaf of this.app.workspace?.getLeavesOfType?.(VIEW)||[])Promise.resolve().then(()=>leaf.view.render()).catch(()=>{});return true;
- }
+
  async trashWithJournal(note,expectedText){
   const folder=this.folder(),file=note.file,originalPath=file?.path;
   if(!validFolder(folder)||/[\\:]/.test(folder)||!(file instanceof TFile)||!file.path.startsWith(folder+'/')||this.app.vault.getAbstractFileByPath(file.path)!==file)throw Error('笔记已移动或不在专用文件夹中');
@@ -293,7 +432,7 @@ module.exports=class FomoPlugin extends Plugin {
   const getRoot=()=>{const folder=this.folder();if(!validFolder(folder)||/[\\:]/.test(folder)||typeof this.app.vault.adapter.getBasePath!=='function')throw Error('Fomo 专用文件夹无效');return path.join(this.app.vault.adapter.getBasePath(),...folder.split('/'));};
   const guard=()=>{if(this.folder()!==bridgeFolder)throw Error('同步文件夹已改变，请重新连接');};
   let queue=Promise.resolve(),queued=0;const schedule=operation=>{if(queued>=32)throw Error('同步请求过多，请稍后重试');queued++;const task=queue.then(()=>{guard();return operation();});queue=task.catch(()=>{});return task.finally(()=>{queued--;});};
-  this.bridgeStarting=startBridge({getRoot,replaceFile:(relative,expected,replacement)=>schedule(()=>replaceWithinFolder(this.app.vault,bridgeFolder,relative,expected,replacement,guard)),registerFile:(relative,expected,replacement)=>schedule(()=>registerMarkdown(this.app.vault,bridgeFolder,relative,expected,replacement,guard)),trashFile:(relative,expected)=>schedule(()=>this.trashSyncedFile(relative,expected)),putAsset:data=>schedule(()=>ensureImageAsset(this.app.vault,bridgeFolder,data,guard)),getAsset:descriptor=>schedule(()=>readImageAsset(this.app.vault,bridgeFolder,descriptor,guard)),getDeletions:()=>schedule(()=>this.deletionReceipts()),getReviews:notes=>schedule(()=>this.reviewSnapshot(bridgeFolder,notes)),mergeReviews:(notes,progress)=>schedule(()=>this.mergeReviewProgress(bridgeFolder,notes,progress))});
+  this.bridgeStarting=startBridge({getRoot,replaceFile:(relative,expected,replacement)=>schedule(()=>replaceWithinFolder(this.app.vault,bridgeFolder,relative,expected,replacement,guard)),registerFile:(relative,expected,replacement)=>schedule(()=>registerMarkdown(this.app.vault,bridgeFolder,relative,expected,replacement,guard)),trashFile:(relative,expected)=>schedule(()=>this.trashSyncedFile(relative,expected)),putAsset:data=>schedule(()=>ensureImageAsset(this.app.vault,bridgeFolder,data,guard)),getAsset:descriptor=>schedule(()=>readImageAsset(this.app.vault,bridgeFolder,descriptor,guard)),getDeletions:()=>schedule(()=>this.deletionReceipts())});
   try{this.bridge=await this.bridgeStarting;return this.bridge.port+':'+this.bridge.secret;}finally{this.bridgeStarting=null;}
  }
  async stopSyncBridge(){if(this.bridgeStarting)await this.bridgeStarting.catch(()=>{});const bridge=this.bridge;this.bridge=null;if(bridge)await bridge.close();}
@@ -306,7 +445,27 @@ module.exports=class FomoPlugin extends Plugin {
   const note=parse(expected);if(!note)throw Error('同步笔记身份无效');
   await this.trashWithJournal({...note,file},expected);
  }
- async open(){let leaf=this.app.workspace.getLeavesOfType(VIEW)[0];if(!leaf){leaf=this.app.workspace.getLeaf('tab');await leaf.setViewState({type:VIEW,active:true});}this.app.workspace.revealLeaf(leaf);}
+ async open(){
+  if(this.opening)return this.opening;
+  const opening=(async()=>{
+   const workspace=this.app.workspace;
+   const mainLeaf=workspace.getMostRecentLeaf?.()||workspace.activeLeaf;
+   const mainRoot=mainLeaf?.getRoot?.();
+   const fomoLeaves=workspace.getLeavesOfType(VIEW);
+   let leaf=fomoLeaves.find(item=>mainRoot&&item.getRoot?.()===mainRoot);
+   if(!leaf){
+    const mainIsEmpty=mainLeaf?.view?.getViewType?.()==='empty';
+    const emptyMain=workspace.getLeavesOfType?.('empty')?.find(item=>!mainRoot||item.getRoot?.()===mainRoot);
+    leaf=(mainIsEmpty&&mainLeaf)||emptyMain||workspace.getLeaf('tab');
+    if(!leaf)throw Error('无法打开 Fomo 视图');
+    await leaf.setViewState({type:VIEW,active:true});
+   }
+   workspace.revealLeaf(leaf);
+   for(const item of fomoLeaves)if(item!==leaf&&mainRoot&&item.getRoot?.()!==mainRoot)item.detach?.();
+  })();
+  this.opening=opening;
+  try{return await opening;}finally{if(this.opening===opening)this.opening=null;}
+ }
 };
 
-module.exports._test={setupBodyFold,parse,encode,updateIfUnchanged,validFolder,composerDraftKey,inlineDraftKey,readInlineDraft,clearInlineDraft,replaceIfUnchanged,replaceWithinFolder,registerMarkdown,ensureImageAsset,readImageAsset,renderImageAssets,relationsForNotes,renderRelations,referenceLabel,renderInlineReferences,dailyNotes,reviewDay,reviewedIds,renderReviewAction,filterNotes,reviewNotes,reviewOptions,reviewTags,loadReferenceCandidates,insertReference,CardsView};
+module.exports._test={setupBodyFold,parse,encode,updateIfUnchanged,validFolder,composerDraftKey,inlineDraftKey,readInlineDraft,clearInlineDraft,replaceIfUnchanged,replaceWithinFolder,registerMarkdown,ensureImageAsset,readImageAsset,renderImageAssets,relationsForNotes,renderRelations,referenceLabel,renderInlineReferences,filterNotes,extractTags,calendarDay,loadReferenceCandidates,insertReference,CardsView,collectTags,noteMatchesTag,noteDayCount};
