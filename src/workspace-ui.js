@@ -338,7 +338,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     // Legacy callers still use "links"; normalise it before choosing tabs.
     if(tab==='links')tab='quoted';
     document.getElementById('detailDatePicker')?.remove();
-    const m=note(id);if(!m){api.toast('原笔记暂不可用，引用仍然保留');return;}
+    const m=note(id);if(!m){api.toast('原笔记暂不可用，引用仍然保留');return;}id=m.id;
     const previous=captureDetail();
     if(!previous){
       detailTrail.length=0;

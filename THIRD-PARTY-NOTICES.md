@@ -2,6 +2,8 @@
 
 HarmonyOS Sans SC Regular and Bold are unmodified fonts from Huawei’s official HarmonyOS Sans distribution. Copyright 2021 Huawei Device Co., Ltd. They are distributed under the HarmonyOS Sans Fonts License Agreement; see dist/LICENSE-HarmonyOS-Sans.txt.
 
+Source Han Sans CN Regular is an unmodified subset font from Adobe's Source Han Sans project. Copyright 2014-2026 Adobe Systems Incorporated. It is distributed under the SIL Open Font License, Version 1.1; see dist/LICENSE-SourceHanSans.txt.
+
 Lucide 1.8.0 Footprints icon — ISC License.
 Copyright (c) 2026 Lucide Icons and Contributors.
 

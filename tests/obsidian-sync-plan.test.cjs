@@ -3,6 +3,14 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {encode,decode,planSync,contentHash,digest}=require('../desktop/obsidian-sync-plan.cjs');
 const memo=(content='原文',extra={})=>({id:'id-1',content,created:'2026-01-01T00:00:00.000Z',updated:'2026-01-01T00:00:00.000Z',deleted:false,...extra});
 const setup=()=>{const m=memo(),text=encode(m);return {m,text,base:{'id-1':{fomoHash:contentHash(m),fileHash:digest(text),deleted:false}}};};
+test('old vault identities do not import or export duplicate migrated notes',()=>{
+ const {m,text,base}=setup(),migrated={...m,id:'20261202063052-abababababababab',legacyIds:[m.id]};
+ for(const manifest of [{},base]){
+  const plan=planSync({memos:[migrated]},[{path:'old.md',text}],manifest);
+  assert.ok(plan.conflicts.some(c=>c.reason==='identity_migration_required'&&c.oldId===m.id));
+  assert.equal(plan.actions.some(a=>a.id===m.id||a.id===migrated.id),false);
+ }
+});
 test('roundtrips note without altering trailing content',()=>{for(const c of ['简单\n','---\n正文\n\n','']){const m=memo(c);assert.equal(decode(encode(m)).content,c);}});
 test('explicit references roundtrip and changes participate in conflict detection',()=>{
  const m=memo('正文',{references:['target']}),text=encode(m),base={'id-1':{fomoHash:contentHash(m),fileHash:digest(text),deleted:false}};

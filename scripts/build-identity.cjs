@@ -47,9 +47,9 @@ function collectBuildIdentity({ cwd = ROOT, env = process.env, now = new Date() 
   const dirty = dirtyOverride === undefined
     ? Boolean(git(cwd, ['status', '--porcelain', '--untracked-files=no']))
     : /^(1|true|yes)$/i.test(dirtyOverride);
-  const tag = env.MEMOFLOW_RELEASE_TAG
-    || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '')
-    || git(cwd, ['describe', '--tags', '--exact-match', 'HEAD'], true);
+  const explicitTag = env.MEMOFLOW_RELEASE_TAG || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '');
+  const headTag = git(cwd, ['describe', '--tags', '--exact-match', 'HEAD'], true);
+  const tag = explicitTag || (headTag === 'v' + version && !dirty ? headTag : '');
   return createBuildIdentity({
     version,
     commit,

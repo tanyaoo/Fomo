@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
+  if (process.env.MEMOFLOW_TEST_PHASE === 'memo-id-migration') return require('./memo-id-migration-checks.cjs')({app,window,getStore});
+  if (process.env.MEMOFLOW_TEST_PHASE === 'memo-id-personal-copy') return require('./memo-id-personal-copy-checks.cjs')({app,window,getStore});
   if (process.env.MEMOFLOW_TEST_PHASE?.startsWith('lifecycle-')) return require('./lifecycle-checks.cjs')({app,window,getStore,userDirectory,quitApp});
   if (process.env.MEMOFLOW_TEST_PHASE === 'editor-interactions') return require('./editor-interaction-checks.cjs')({app,window,getStore,userDirectory});
   if (process.env.MEMOFLOW_TEST_PHASE === 'editor-detach') return require('./editor-detach-checks.cjs')({app,window,getStore,userDirectory});

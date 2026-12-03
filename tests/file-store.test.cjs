@@ -15,6 +15,58 @@ async function fixture(t, io) {
 }
 const memo = id => ({ id, content: '记录一个想法 #工作/灵感', html: '<b>记录一个想法</b> #工作/灵感', images: [],
   created: '2026-10-11T01:00:00.000Z', updated: '2026-10-11T01:00:00.000Z', deleted: false, starred: false });
+test('ID migration preview does not change saved notes or projections', async t => {
+  const {dir,store}=await fixture(t);const base=await store.init();await store.save(base,{...base,memos:[memo('old')]});
+  const stateBefore=await fs.readFile(path.join(dir,'state.json'),'utf8'),mdBefore=await fs.readFile(path.join(dir,'Memos','old.md'),'utf8');
+  const preview=await store.previewMemoIdMigration();assert.equal(preview.count,1);assert.equal(preview.total,1);assert.match(preview.fingerprint,/^[a-f0-9]{64}$/);
+  assert.equal(await fs.readFile(path.join(dir,'state.json'),'utf8'),stateBefore);assert.equal(await fs.readFile(path.join(dir,'Memos','old.md'),'utf8'),mdBefore);
+});
+test('ID migration requires an unchanged state and verified backup before commit', async t => {
+  const {store}=await fixture(t);const base=await store.init();await store.save(base,{...base,memos:[memo('old')]});
+  const preview=await store.previewMemoIdMigration();await assert.rejects(store.commitMemoIdMigration('stale'),/重新预检/);
+  const backup=store.backups.create;store.backups.create=async()=>{throw Error('backup failed');};
+  await assert.rejects(store.commitMemoIdMigration(preview.fingerprint),/backup failed/);assert.equal((await store.readState()).memos[0].id,'old');
+  store.backups.create=backup;const read=store.backups.read;store.backups.read=async()=>{throw Error('backup corrupt');};
+  await assert.rejects(store.commitMemoIdMigration(preview.fingerprint),/backup corrupt/);assert.equal((await store.readState()).memos[0].id,'old');
+  store.backups.read=read;const result=await store.commitMemoIdMigration(preview.fingerprint);
+  assert.equal(result.count,1);assert.equal(C.resolveRef(result.state.memos,'old').id,result.state.memos[0].id);
+  assert.ok((await store.backupInfo()).snapshots.some(s=>s.kind==='before-restore'));
+});
+test('ID migration retains unfinished drafts and maps them on recovery', async t => {
+  const {store}=await fixture(t);const base=await store.init();await store.save(base,{...base,memos:[memo('old')]});
+  const preview=await store.previewMemoIdMigration();
+  const draft={current:{content:'',images:['data:image/png;base64,YQ==']},inlineDrafts:{old:{base:memo('old'),draft:{content:'修改',images:[]}}},annotationDrafts:{old:{content:'批注',annotationOf:'old',images:[]}}};
+  await store.draft(draft);const migrated=await store.commitMemoIdMigration(preview.fingerprint);
+  assert.deepEqual(await store.readDraft(),draft);const id=migrated.state.memos[0].id,recovered=C.migrateDraftIds(await store.readDraft(),migrated.state.memos);
+  assert.equal(recovered.inlineDrafts[id].draft.content,'修改');assert.equal(recovered.annotationDrafts[id].content,'批注');assert.equal(recovered.current.images[0],draft.current.images[0]);
+});
+test('desktop startup migrates old notes after a verified snapshot and updates projections', async t => {
+  const {dir,store}=await fixture(t);const base=await store.init();
+  await store.save(base,{...base,memos:[memo('old'),{...memo('other'),content:'fomo://note/old'}]});
+  const reopened=new FileStore(dir),state=await reopened.init({migrateMemoIds:true});
+  assert.equal(state.version,5);assert.equal(state.memos.length,2);
+  const migrated=C.resolveRef(state.memos,'old');assert.match(migrated.id,/^\d{14}-[a-f0-9]{16}$/);
+  assert.ok(state.memos.find(m=>m.legacyIds?.includes('other')).content.includes(migrated.id));
+  assert.match(await fs.readFile(path.join(dir,'Memos',migrated.id+'.md'),'utf8'),new RegExp(migrated.id));
+  const safety=(await reopened.backupInfo()).snapshots.find(s=>s.kind==='before-restore');
+  assert.equal((await reopened.backups.read(safety.id)).state.memos[0].id,'old');
+  assert.deepEqual(await new FileStore(dir).init({migrateMemoIds:true}),state);
+});
+test('desktop startup preserves an unfinished draft for recovery after migration', async t => {
+  const {dir,store}=await fixture(t);const base=await store.init();await store.save(base,{...base,memos:[memo('old')]});
+  await store.draft({current:{content:'未完成',images:[]}});
+  const reopened=new FileStore(dir),state=await reopened.init({migrateMemoIds:true});
+  assert.notEqual(state.memos[0].id,'old');assert.equal(C.resolveRef(state.memos,'old').id,state.memos[0].id);
+  assert.equal((await reopened.readDraft()).current.content,'未完成');
+});
+test('composer preserves both legacy and timestamp identifiers', async t => {
+  const {store}=await fixture(t); await store.init();
+  for(const submissionId of ['12345678-1234-1234-1234-123456789abc','20261202063052-abababababababab']) {
+    const draft={submissionId,content:'草稿',html:'<p>草稿</p>',images:[]};
+    await store.composeDraft(draft); assert.deepEqual(await store.readComposeDraft(),draft);
+    assert.deepEqual(await store.ensureComposeDraftId(),draft);
+  }
+});
 test('completed submission clears only its own unchanged composer draft', async t => {
   const {store}=await fixture(t);await store.init();
   const old={submissionId:'12345678-1234-1234-1234-123456789abc',content:'旧草稿',html:'<p>旧草稿</p>',images:[]};
@@ -176,7 +228,7 @@ test('a legacy composer draft receives a stable submission identity without losi
   const {store,dir}=await fixture(t);await store.init();
   await store.composeDraft({content:'原草稿',html:'<p>原草稿</p>',images:[]});
   const first=await store.ensureComposeDraftId(),second=await new FileStore(dir).ensureComposeDraftId();
-  assert.match(first.submissionId,/^[a-f0-9-]{36}$/);assert.deepEqual(second,first);assert.equal(first.content,'原草稿');
+  assert.match(first.submissionId,/^\d{14}-[a-f0-9]{16}$/);assert.deepEqual(second,first);assert.equal(first.content,'原草稿');
 });
 test('independent composer draft rejects malformed attachments without replacing a valid draft', async t => {
   const {store}=await fixture(t);await store.init();

@@ -40,3 +40,12 @@ test('published note windows keep the compose bounds inside the display work are
   assert.equal(windows.safeBounds(null), null);
   assert.equal(windows.safeBounds({ x: NaN, y: 40, width: 500, height: 600 }), null);
 });
+
+test('floating note resolves an old ID before opening', async () => {
+  const NoteWindows=loadNoteWindows();
+  const memo={id:'20261202063052-abababababababab',legacyIds:['old-id'],content:'note',created:'2026-12-02T06:30:52.000Z'};
+  const windows=new NoteWindows({root:path.resolve(__dirname,'..'),getStore:()=>({readState:async()=>({memos:[memo]})})});
+  let opened='';windows.floatTray.add=async id=>{opened=id;return true;};
+  assert.equal(await windows.open('old-id',true),true);
+  assert.equal(opened,memo.id);
+});

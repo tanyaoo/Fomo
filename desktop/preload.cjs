@@ -5,7 +5,7 @@ ipcRenderer.on('desktop:open-memo',(_event,id)=>{if(memoListeners.size){for(cons
 ipcRenderer.on('desktop:open-note-link-error',()=>{if(memoLinkErrors.size){for(const callback of memoLinkErrors)callback();}else pendingLinkErrors.push(true);});
 contextBridge.exposeInMainWorld('memoDesktop', {
   titlebarOverlay: process.platform==='win32',
-  setTitlebarTheme: (dark,dimmed=false) => ipcRenderer.invoke('desktop:set-titlebar-theme',dark,dimmed),
+  setTitlebarTheme: (dark,dimmed=false,imagePreview=false) => ipcRenderer.invoke('desktop:set-titlebar-theme',dark,dimmed,imagePreview),
   init: () => ipcRenderer.invoke('memo:init'),
   save: (base, desired) => ipcRenderer.invoke('memo:save', base, desired),
   readState: () => ipcRenderer.invoke('memo:read'),
@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   attachmentInfo: () => ipcRenderer.invoke('desktop:attachment-info'),
   purge: ids => ipcRenderer.invoke('memo:purge', ids),
   info: () => ipcRenderer.invoke('desktop:info'),
+  fonts: () => ipcRenderer.invoke('desktop:fonts'),
   aiSettings: () => ipcRenderer.invoke('ai:get-settings'),
   readAiConversations: () => ipcRenderer.invoke('ai:read-conversations'),
   saveAiConversations: value => ipcRenderer.invoke('ai:save-conversations', value),

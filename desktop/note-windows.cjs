@@ -41,9 +41,9 @@ class NoteWindows {
     return {width,height,x:Math.min(Math.max(bounds.x,area.x),area.x+area.width-width),y:Math.min(Math.max(bounds.y,area.y),area.y+area.height-height)};
   }
   async open(id,floating=false,bounds=null,onShown=null){
-    if(floating)return this.floatTray.add(id);
     if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(id)||typeof floating!=='boolean')throw Error('笔记窗口参数无效');
-    const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id))throw Error('找不到这条笔记');
+    const state=await this.getStore().readState(),memo=Core.resolveRef(state.memos,id);if(!memo)throw Error('找不到这条笔记');id=memo.id;
+    if(floating)return this.floatTray.add(id);
     const requested=bounds?this.safeBounds(bounds):null;
     const existing=[...this.windows.values()].find(e=>e.id===id);if(existing){if(requested)existing.window.setBounds(requested);existing.window.setAlwaysOnTop(floating);existing.window.webContents.send('note-window:changed');existing.window.show();existing.window.focus();onShown?.(existing.window);return true;}
     const view=new BrowserWindow({...(requested||{width:560,height:720}),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});

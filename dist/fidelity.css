@@ -1,6 +1,12 @@
 @font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 @font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Light.ttf") format("truetype");font-style:normal;font-weight:300;font-display:swap}
 @font-face{font-family:"Fomo HarmonyOS Sans";src:url("HarmonyOS_Sans_SC_Bold.ttf") format("truetype");font-style:normal;font-weight:600 900;font-display:swap}
+@font-face{font-family:"Fomo Source Han Sans";src:url("SourceHanSansCN-Regular.otf") format("opentype");font-style:normal;font-weight:300 700;font-display:swap}
+.fomo-shell .settings-row input[type=color]{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:30px;height:30px;min-width:30px;padding:3px;border:1px solid var(--fl-line);border-radius:8px;background:var(--fl-surface);cursor:pointer}
+.fomo-shell .settings-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.fomo-shell .settings-row input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
+.fomo-shell .settings-row input[type=color]:hover{border-color:var(--fl-green)}
+.fomo-shell .note-window .note-editor{color:var(--memo-font-color,var(--reading-text,var(--text)))}
 /* Fomo fidelity layer. One final source of truth after legacy styles. */
 :root {
   --fl-bg:#f9f9f9;
@@ -27,7 +33,7 @@
   --fl-shadow-menu:0 14px 36px rgba(0,0,0,.14);
   --fl-shadow-sheet:0 8px 24px rgba(0,0,0,.20),0 24px 48px rgba(0,0,0,.30);
   --fl-font-ui:"Fomo HarmonyOS Sans","Noto Sans SC","Microsoft YaHei",sans-serif;
-  --fl-font-memo:"Fomo HarmonyOS Sans","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --fl-font-memo:"PingFang SC","Fomo HarmonyOS Sans","Noto Sans SC","Microsoft YaHei",sans-serif;
   --fl-font-number:"WriteBoom Numbers","Arial Narrow","Segoe UI",sans-serif;
 }
 
@@ -233,7 +239,7 @@ body.compose-window.dark #tagMenu[aria-label="引用建议"] button:is(:hover,.s
 .fomo-shell #dialog .dialog-header {min-height:60px}
 .fomo-shell #dialog .dialog-header h2 {font-size:16px;font-weight:600;line-height:22px}
 .fomo-shell #dialog .dialog-header button {width:36px;height:36px;border-radius:var(--fl-radius-md)}
-.fomo-shell #dialog #closeDialog {border:0;background:transparent;color:var(--fl-subtle)}
+.fomo-shell #dialog #closeDialog {display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--fl-subtle)}
 .fomo-shell #dialog #closeDialog:hover {background:var(--fl-hover);color:var(--fl-text-strong)}
 
 /* Shared icon treatment: filled library paths carry their own optical weight. */
@@ -511,7 +517,7 @@ body.fomo-shell[data-view=review] #reviewNavigation button:focus-visible {outlin
 .fomo-shell .memo-content,.fomo-shell .note-detail .memo-content,
 body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell .detail-relations .relation-body {
-  font-family:var(--memo-font-family,var(--fl-font-memo));font-size:var(--memo-font-size,14px);line-height:var(--memo-line-height,1.8)
+  font-family:var(--memo-font-family,var(--fl-font-memo));font-size:var(--memo-font-size,14px);font-weight:var(--memo-font-weight,400);line-height:var(--memo-line-height,1.8)
 }
 .fomo-shell #editor.structured-editor .editor-tag {font-size:inherit;line-height:inherit;font-family:inherit;background:transparent;padding:0;border-radius:0}
 .fomo-shell.dark #editor.structured-editor .editor-tag {background:transparent}
@@ -922,4 +928,5 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-tools #reviewReviewe
 body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:auto}
 
 /* Use the same translucent green for selected text throughout Fomo. */
-.fomo-shell::selection,.fomo-shell *::selection {background-color:rgba(36, 100, 67, .5)}
+.fomo-shell::selection,.fomo-shell *::selection {background-color:rgba(74,155,105,.16)}
+.fomo-shell.dark::selection,.fomo-shell.dark *::selection {background-color:rgba(103,190,139,.22)}

@@ -73,7 +73,7 @@ window.MemoStore = (() => {
     if (!fallback && !legacy) fallback = await previousState();
     return transaction('data',(store,done,fail) => {
       const request=store.get('state');
-      request.onsuccess=() => { try { const original=request.result || fallback || (legacy ? JSON.parse(legacy) : MemoCore.blank()),value=MemoCore.upgrade(original);if(request.result&&(original.version!==4||original.memos.some(m=>m.annotations?.length&&!m.annotationsMigrated)))store.put(original,'before-v4-'+Date.now());store.put(value,'state');done(value); } catch(e) {fail(e);} };
+      request.onsuccess=() => { try { const original=request.result || fallback || (legacy ? JSON.parse(legacy) : MemoCore.blank()),value=MemoCore.upgrade(original);if(request.result&&(original.version!==value.version||original.memos.some(m=>m.annotations?.length&&!m.annotationsMigrated)))store.put(original,'before-v4-'+Date.now());store.put(value,'state');done(value); } catch(e) {fail(e);} };
     });
   }
   const save = (base,desired) => transaction('data',(store,done,fail) => {

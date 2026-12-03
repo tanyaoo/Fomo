@@ -4,7 +4,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
 const { atomicWrite } = require('./file-store.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const { StorageLocation } = require('./storage-location.cjs');
@@ -26,6 +27,12 @@ const { SCHEMES: NOTE_SCHEMES, parseNoteLink, findNoteLink } = require('./protoc
 // Keep the memo-flow origin for existing localStorage. New note links use fomo://.
 const HOME = 'memo-flow://app/index.html';
 const REPOSITORY = 'https://github.com/tanyaoo/Fomo';
+const execFileAsync=promisify(execFile);
+async function installedFontFamilies(){
+  if(process.platform!=='win32')return [];
+  const script="[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new();Add-Type -AssemblyName System.Drawing;$fonts=[System.Drawing.Text.InstalledFontCollection]::new();$names=@($fonts.Families|ForEach-Object {$_.Name});foreach($key in @('HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts','HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts')){if(Test-Path $key){$names+=@((Get-Item $key).GetValueNames()|Where-Object {$_ -match '^PingFang SC (Thin|Ultralight|Light|Regular|Medium|Semibold) \\(TrueType\\)$'}|ForEach-Object {$_ -replace ' \\(TrueType\\)$',''})}};@($names|Sort-Object -Unique)|ConvertTo-Json -Compress";
+  try{const {stdout}=await execFileAsync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,maxBuffer:1024*1024,timeout:6000});const list=JSON.parse(stdout||'[]');return (Array.isArray(list)?list:[list]).filter(name=>typeof name==='string'&&name.length<=120).slice(0,600);}catch{return [];}
+}
 function readBuildIdentity(){try{return JSON.parse(fsSync.readFileSync(path.join(app.getAppPath(),'dist','build-info.json'),'utf8'));}catch{return null;}}
 protocol.registerSchemesAsPrivileged([{ scheme: 'fomo', privileges: { standard: true, secure: true, supportFetchAPI: true } },{ scheme: 'writeboom', privileges: { standard: true, secure: true, supportFetchAPI: true } },{ scheme: 'memo-flow', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 let window, tray, store, location, noteWindows, changingLocation = false, allowClose = false, closeRequested = false;
@@ -137,7 +144,7 @@ async function start() {
   const serveApp = async request => {
     const url = new URL(request.url);
     const file = decodeURIComponent(url.pathname).slice(1);
-    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js'].includes(file)) return new Response('Not found', { status: 404 });
+    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js'].includes(file)) return new Response('Not found', { status: 404 });
     const response = await net.fetch(pathToFileURL(path.join(app.getAppPath(), 'dist', file)).toString());
     if (!file.endsWith('.html')) return response;
     const version = encodeURIComponent(app.getVersion());
@@ -323,11 +330,11 @@ async function start() {
     allowClose = true; window.close();
   });
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
-  handle('memo:init', () => accessStore(current => current.init()));
+  handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:open-note',(id,floating)=>noteWindows.open(id,floating));
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));
-  handle('desktop:set-titlebar-theme',(dark,dimmed=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
+  handle('desktop:set-titlebar-theme',(dark,dimmed=false,imagePreview=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean'||typeof imagePreview!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:imagePreview?(dark?'#080808':'#6a6967'):dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
   handle('desktop:set-close-to-tray',async value=>{return (await updateClientPreferences({closeToTray:value===true})).closeToTray;});
   handle('desktop:set-tray-action',async value=>{if(!['compose','main','agent','none'].includes(value))throw Error('托盘操作无效');return (await updateClientPreferences({trayAction:value})).trayAction;});
   handle('desktop:set-new-note-close-after-publish',async value=>{if(typeof value!=='boolean')throw Error('新建笔记窗口行为无效');return (await updateClientPreferences({newNoteCloseAfterPublish:value})).newNoteCloseAfterPublish;});
@@ -483,6 +490,7 @@ async function start() {
     try { lastBackup = JSON.parse(await fs.readFile(path.join(userDirectory, 'backup-history.json'), 'utf8')).lastBackup || ''; } catch {}
     return { version: app.getVersion(), build: readBuildIdentity(), directory: store.directory, warning: store.warning, repository: REPOSITORY, lastBackup, closeToTray, trayAction, newNoteCloseAfterPublish, autoLaunchSupported:app.isPackaged&&process.platform==='win32',autoLaunch:app.isPackaged&&process.platform==='win32'?app.getLoginItemSettings({path:process.execPath}).openAtLogin:false };
   });
+  handle('desktop:fonts', installedFontFamilies);
   handle('desktop:open-data', async () => { const error = await shell.openPath(store.directory); if (error) throw Error(error); });
   handle('desktop:releases', () => shell.openExternal(RELEASES));
   handle('desktop:share-image', request => require('./share-images.cjs').shareImage(window,request));

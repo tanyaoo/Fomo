@@ -62,11 +62,12 @@ function fixture(getNewNoteCloseAfterPublish) {
 test('publishing shows the saved note in the same bounds by default', async () => {
   const f = fixture(undefined);
   const id = await f.compose.save({ content: '发布后展示', html: '<p>发布后展示</p>', images: [] });
-  assert.match(id, /^[a-zA-Z0-9-]+$/);
+  assert.match(id, /^\d{14}-[a-f0-9]{16}$/);
   assert.deepEqual(f.shown, [{ id, bounds: { x: 120, y: 80, width: 500, height: 620 } }]);
   assert.equal(f.window.closed, true);
   assert.equal(f.compose.window, null);
   assert.equal(f.state().memos[0].content, '发布后展示');
+  assert.equal(id.slice(0,14),f.state().memos[0].created.slice(0,19).replace(/[-:T]/g,''));
 });
 
 test('publishing closes the compose window when the preference is enabled', async () => {
@@ -148,4 +149,21 @@ test('reopening preserves a changed draft when its earlier submission was alread
   let written;f.store.replaceComposeDraftIfMatches=async (expected,value)=>{assert.deepEqual(expected,draft);written=value;return true;};
   const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents});
   assert.equal(recovered.content,draft.content);assert.notEqual(recovered.submissionId,draft.submissionId);assert.deepEqual(written,recovered);
+});
+test('reopening a changed draft recognizes a migrated old ID', async () => {
+  const f=fixture();f.window.webContents={};
+  const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'继续编辑',html:'<p>继续编辑</p>',images:[]};
+  f.store.ensureComposeDraftId=async()=>draft;
+  f.store.readState=async()=>({...Core.blank(),memos:[{...draft,id:'20261202063052-abababababababab',legacyIds:[draft.submissionId],content:'已保存',created:new Date().toISOString(),updated:new Date().toISOString(),deleted:false,starred:false}]});
+  let saved;f.store.replaceComposeDraftIfMatches=async (_expected,value)=>{saved=value;return true;};
+  const result=await handlers.get('compose:read-draft')({sender:f.window.webContents});
+  assert.equal(result.content,draft.content);assert.match(result.submissionId,/^\d{14}-[a-f0-9]{16}$/);assert.deepEqual(saved,result);
+});
+test('an unsaved legacy composer draft receives a new identity without losing content', async () => {
+  const f=fixture();f.window.webContents={};
+  const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'尚未保存',html:'<p>尚未保存</p>',images:[]};
+  f.store.ensureComposeDraftId=async()=>draft;f.store.readState=async()=>Core.blank();
+  let written;f.store.replaceComposeDraftIfMatches=async(expected,value)=>{assert.deepEqual(expected,draft);written=value;return true;};
+  const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents});
+  assert.match(recovered.submissionId,/^\d{14}-[a-f0-9]{16}$/);assert.equal(recovered.content,draft.content);assert.deepEqual(written,recovered);
 });
