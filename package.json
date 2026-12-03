@@ -81,7 +81,7 @@
   },
   "devDependencies": {
     "bootstrap-icons": "1.13.2",
-    "electron": "45.4.1",
+    "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
@@ -95,7 +95,7 @@
     "prosemirror-schema-list": "1.6.1",
     "prosemirror-state": "1.4.4",
     "prosemirror-transform": "1.12.7",
-    "prosemirror-view": "1.43.0"
+    "prosemirror-view": "1.44.0"
   },
   "build": {
     "publish": [
