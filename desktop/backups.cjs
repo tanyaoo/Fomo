@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path'),{randomUUID,createHash}=require('node:crypto');
 const Core=require('../dist/core.js');
+const {createMemoId}=require('./memo-id.cjs');
 const {validate:validateConversations}=require('./ai-conversations.cjs');
 const fingerprint=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const defaults=()=>({enabled:true,minutes:60,keep:30});
@@ -27,7 +28,7 @@ class Backups {
  async automatic(){try{const policy=await this.policy();if(!policy.enabled)return;const latest=(await this.list()).find(row=>row.kind!=='before-restore');if(latest&&this.store.now()-Date.parse(latest.created)<policy.minutes*60000)return;const state=Core.validate(await this.store.readJSON(this.store.file)),draft=await this.store.readJSON(path.join(this.store.directory,'draft.json'))??null;const conversations=await this.conversations(),composeDraft=await this.composeDraft();if(!state.memos.length&&!draft?.current?.content&&!draft?.current?.images?.length&&!conversations?.sessions?.length&&!composeDraft?.content&&!composeDraft?.images?.length)return;if(latest){try{const previous=await this.read(latest.id);if(previous.version===3&&previous.fingerprint===fingerprint({state,draft,conversations,composeDraft}))return;}catch{ /* Preserve the damaged file and create a fresh verified snapshot. */ }}await this.create('automatic');}catch(e){this.warning='笔记仍已保存，自动备份失败：'+e.message;}}
  async preview(id){const backup=await this.read(id),current=Core.validate(await this.store.readJSON(this.store.file)),byId=new Map(current.memos.map(m=>[m.id,m]));let added=0,changed=0;for(const m of backup.state.memos){if(!byId.has(m.id))added++;else if(fingerprint(m)!==fingerprint(byId.get(m.id)))changed++;}const restoredIds=new Set(backup.state.memos.map(m=>m.id));const conversations=await this.conversations();return {id,created:backup.created,backupFingerprint:backup.fingerprint,currentFingerprint:fingerprint(current),conversationCount:backup.version>=2&&backup.conversations?backup.conversations.sessions.length:null,currentConversationFingerprint:fingerprint(conversations),total:backup.state.memos.length,active:backup.state.memos.filter(m=>!m.deleted).length,images:backup.state.memos.reduce((n,m)=>n+m.images.length,0),added,changed,removed:current.memos.filter(m=>!restoredIds.has(m.id)).length,draftText:typeof backup.draft?.current?.content==='string'?backup.draft.current.content:'',samples:backup.state.memos.filter(m=>!m.deleted).slice(0,5).map(m=>({content:m.content.slice(0,400),created:m.created}))};}
  async remove(id){
-  const match=typeof id==='string'&&pattern.exec(id);if(!match)throw Error('备份标识无效');if(match[1]==='before-restore')throw Error('恢复前保护副本不能单独删除');
+  const match=typeof id==='string'&&pattern.exec(id);if(!match)throw Error('备份标识无效');
   const file=path.join(this.directory,id);let stat;try{stat=await this.io.lstat(file);}catch(e){if(e.code==='ENOENT')throw Error('备份已不存在，请刷新列表');throw e;}if(!stat.isFile()||stat.isSymbolicLink())throw Error('备份文件类型无效');
   await this.io.unlink(file);this.warning='';return this.info();
  }
@@ -39,11 +40,11 @@ class Backups {
   if(backup.fingerprint!==request.backupFingerprint||fingerprint(current)!==request.currentComposeFingerprint)throw Error('草稿或备份已变化，请重新预览');
   if(backup.version!==3||!backup.composeDraft)throw Error('此快照没有新建窗口草稿');
   const state=Core.validate(await this.store.readJSON(this.store.file));
-  const restored=backup.composeDraft.submissionId&&state.memos.some(m=>m.id===backup.composeDraft.submissionId)?{...backup.composeDraft,submissionId:randomUUID()}:backup.composeDraft;
+  const restored=backup.composeDraft.submissionId&&Core.resolveRef(state.memos,backup.composeDraft.submissionId)?{...backup.composeDraft,submissionId:createMemoId()}:backup.composeDraft;
   await this.create('before-restore');
   await this.atomicWrite(path.join(this.store.directory,'compose-draft.json'),JSON.stringify(restored),this.io);
   return true;
  }
- async restore(request){if(!request||typeof request.backupFingerprint!=='string'||typeof request.currentFingerprint!=='string')throw Error('请先预览备份');const backup=await this.read(request.id),current=Core.validate(await this.store.readJSON(this.store.file));if(backup.fingerprint!==request.backupFingerprint||fingerprint(current)!==request.currentFingerprint)throw Error('笔记或备份已改变，请重新预览后恢复');await this.create('before-restore');await this.atomicWrite(this.store.file,JSON.stringify(backup.state,null,2),this.io);await this.store.refreshMarkdown(backup.state,current.memos.map(m=>m.id));return backup.state;}
+ async restore(request){if(!request||typeof request.backupFingerprint!=='string'||typeof request.currentFingerprint!=='string')throw Error('请先预览备份');const backup=await this.read(request.id),current=Core.validate(await this.store.readJSON(this.store.file));if(backup.fingerprint!==request.backupFingerprint||fingerprint(current)!==request.currentFingerprint)throw Error('笔记或备份已改变，请重新预览后恢复');let restored=backup.state;if(current.version>=5){const {planMemoIdMigration}=require('./memo-id-migration.cjs');restored=planMemoIdMigration(restored,(created,memo,attempt)=>{const existing=Core.resolveRef(current.memos,memo.id);return attempt===0&&existing&&/^\d{14}-[a-f0-9]{16}$/.test(existing.id)?existing.id:createMemoId(created);}).state;}await this.create('before-restore');await this.atomicWrite(this.store.file,JSON.stringify(restored,null,2),this.io);await this.store.refreshMarkdown(restored,current.memos.map(m=>m.id));return restored;}
 }
 module.exports={Backups,fingerprint};

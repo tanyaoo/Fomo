@@ -2,9 +2,18 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
+const { createMemoId } = require('./memo-id.cjs');
 const Core = require('../dist/core.js');
 function validComposeDraft(item) {
-  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^[a-f0-9-]{36}$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= 1000000 && typeof item.html === 'string' && item.html.length <= 2000000 && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
+  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= 1000000 && typeof item.html === 'string' && item.html.length <= 2000000 && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
+}
+function validateMigratedDraft(draft) {
+  const valid=value=>value&&typeof value.content==='string'&&Array.isArray(value.images)&&value.images.every(src=>typeof src==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(src));
+  if(!valid(draft.current)||(draft.newDraft!==undefined&&!valid(draft.newDraft))||(draft.editing&&(typeof draft.editing!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(draft.editing))))throw Error('草稿结构无效，无法安全迁移');
+  if(draft.current.audio!==undefined&&draft.current.audio!==''&&(typeof draft.current.audio!=='string'||!/^data:audio\/(?:webm|ogg|mp4|mpeg|wav);base64,[a-zA-Z0-9+/=]+$/.test(draft.current.audio)))throw Error('草稿音频格式无效，无法安全迁移');
+  if(draft.editingBase)Core.validate({memos:[draft.editingBase]});
+  if(draft.inlineDrafts!==undefined){if(!draft.inlineDrafts||typeof draft.inlineDrafts!=='object'||Array.isArray(draft.inlineDrafts))throw Error('原位编辑草稿结构无效');for(const [id,entry] of Object.entries(draft.inlineDrafts)){if(!/^[a-zA-Z0-9-]{1,100}$/.test(id)||id===draft.editing||!entry||!valid(entry.draft)||!entry.base||entry.base.id!==id)throw Error('原位编辑草稿结构无效');Core.validate({memos:[entry.base]});}}
+  if(draft.annotationDrafts&&(typeof draft.annotationDrafts!=='object'||Array.isArray(draft.annotationDrafts)||Object.entries(draft.annotationDrafts).some(([id,value])=>!Core.annotationDraft(id,value))))throw Error('批注草稿结构无效');
 }
 
 async function atomicWrite(file, value, io = fs) {
@@ -50,21 +59,67 @@ class FileStore {
     try { return JSON.parse(await this.io.readFile(file, 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
   }
-  init() {
+  init(options = {}) {
     return this.serialize(async () => {
       const stored = await this.readJSON(this.file);
-      const value = Core.upgrade(stored === undefined ? Core.blank() : stored);
-      const migrating=stored!==undefined&&(stored.version!==4||stored.memos.some(m=>m.annotations?.length&&!m.annotationsMigrated));
+      let value = Core.upgrade(stored === undefined ? Core.blank() : stored);
+      const migrating=stored!==undefined&&(stored.version!==value.version||stored.memos.some(m=>m.annotations?.length&&!m.annotationsMigrated));
       // Commit a complete pre-migration copy before touching the authoritative file.
       if(migrating)await atomicWrite(path.join(this.directory,'backups','before-v4-'+randomUUID()+'.json'),JSON.stringify(stored,null,2),this.io);
       if (stored === undefined || migrating) await atomicWrite(this.file, JSON.stringify(value, null, 2), this.io);
+      let migrationWarning = '';
+      if (options.migrateMemoIds && stored !== undefined) {
+        try {
+          const fingerprint=createHash('sha256').update(JSON.stringify(value)).digest('hex');
+          value=(await this.commitMemoIdMigrationLocked(fingerprint)).state;
+        } catch (error) { migrationWarning='笔记 ID 尚未迁移：'+error.message; }
+      }
       await this.refreshMarkdown(value);
+      if(migrationWarning)this.warning=[this.warning,migrationWarning].filter(Boolean).join('；');
       await this.backups.automatic();
       return value;
     });
   }
   readState() {
     return this.serialize(async () => Core.validate(await this.readJSON(this.file)));
+  }
+  previewMemoIdMigration() {
+    return this.serialize(async () => {
+      const current = Core.validate(await this.readJSON(this.file));
+      const {planMemoIdMigration} = require('./memo-id-migration.cjs');
+      const plan = planMemoIdMigration(current);
+      return {count:Object.keys(plan.mapping).length, total:current.memos.length,
+        fingerprint:createHash('sha256').update(JSON.stringify(current)).digest('hex')};
+    });
+  }
+  commitMemoIdMigration(expectedFingerprint) {
+    return this.serialize(() => this.commitMemoIdMigrationLocked(expectedFingerprint));
+  }
+  async commitMemoIdMigrationLocked(expectedFingerprint) {
+      const current=Core.validate(await this.readJSON(this.file));
+      const fingerprint=createHash('sha256').update(JSON.stringify(current)).digest('hex');
+      if(typeof expectedFingerprint!=='string'||fingerprint!==expectedFingerprint)throw Error('笔记已变化，请重新预检');
+      const {planMemoIdMigration}=require('./memo-id-migration.cjs'),plan=planMemoIdMigration(current);
+      if(!Object.keys(plan.mapping).length)return {count:0,state:current};
+      // Do not migrate while independent drafts may contain unmapped IDs.
+      const draft=await this.readJSON(path.join(this.directory,'draft.json'));
+      const composer=await this.readJSON(path.join(this.directory,'compose-draft.json'));
+      if(draft!==undefined && (!draft || typeof draft.current?.content!=='string'))throw Error('草稿格式无效，原文件仍然保留');
+      if(composer!==undefined && !validComposeDraft(composer))throw Error('新建窗口草稿格式无效，原文件仍然保留');
+      // Keep the original drafts untouched on disk. Check their identity
+      // conversion before committing; recovery converts them when loaded.
+      if(draft!==undefined)validateMigratedDraft(Core.migrateDraftIds(draft,plan.state.memos));
+      // Preserve the exact original file too: validation intentionally ignores
+      // unknown fields, so a normalized snapshot alone is not byte-for-byte recovery.
+      const original=await this.io.readFile(this.file);
+      const rawBackup=path.join(this.directory,'backups','before-memo-id-'+randomUUID()+'.json');
+      await atomicWrite(rawBackup,original,this.io);
+      if(!(await this.io.readFile(rawBackup)).equals(original))throw Error('迁移前原始文件备份校验失败，原数据未修改');
+      const snapshot=await this.backups.create('before-restore');
+      const verified=await this.backups.read(snapshot.id);
+      if(JSON.stringify(verified.state)!==JSON.stringify(current))throw Error('迁移前备份与当前笔记不一致，原数据未修改');
+      await atomicWrite(this.file,JSON.stringify(plan.state,null,2),this.io);
+      return {count:Object.keys(plan.mapping).length,state:plan.state};
   }
   save(base, desired) {
     return this.serialize(async () => {
@@ -137,7 +192,7 @@ class FileStore {
       const existing=await this.readJSON(file);
       if(existing!==undefined&&!validComposeDraft(existing))throw Error('新建窗口草稿格式无效，原文件仍然保留');
       if(existing?.submissionId)return existing;
-      const draft={...(existing||{content:'',html:'',images:[]}),submissionId:randomUUID()};
+      const draft={...(existing||{content:'',html:'',images:[]}),submissionId:createMemoId()};
       await atomicWrite(file,JSON.stringify(draft),this.io);
       return draft;
     });

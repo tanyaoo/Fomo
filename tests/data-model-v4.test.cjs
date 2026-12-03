@@ -11,7 +11,7 @@ test('v4 keeps a stable id, ISO timestamps and semantic source',()=>{
   memo('reflection-note',{relatedTo:'direct-note'})
  ]};
  const state=C.validate(input);
- assert.equal(state.version,4);assert.equal(C.MODEL_VERSION,4);
+ assert.equal(state.version,4);assert.equal(C.MODEL_VERSION,5);
  assert.equal(state.memos[0].created,date);assert.equal(state.memos[0].updated,date);
  assert.equal(C.sourceOf(state.memos[0]),'direct');
  assert.equal(C.sourceOf(state.memos[1]),'annotation');

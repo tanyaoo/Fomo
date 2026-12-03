@@ -1,6 +1,6 @@
 /* Sidebar source of truth: shared states, optical alignment and fixed hit areas. */
 @font-face{font-family:FomoSignatureLatin;src:url('./signature-latin.ttf') format('truetype');font-display:swap}
-@font-face{font-family:FomoSignatureChinese;src:url('./signature-aa-preview.ttf') format('truetype');font-display:swap}
+@font-face{font-family:FomoSignaturePersonal;src:url('./signature-aa-preview.ttf') format('truetype');font-display:swap}
 /* flomo's default UI stack leads with Barlow; the bundled faces preserve its Latin metrics. */
 .fomo-shell #sidebar {--fl-font-sidebar:var(--fl-font-ui);--sidebar-muted:#949494;--sidebar-count:#767b77;--sidebar-tag-text:#121212;--sidebar-tag-hover:#121212;font-family:var(--fl-font-sidebar)}
 .fomo-shell.dark #sidebar {--sidebar-muted:#9d9d9d;--sidebar-count:#b0b8b2;--sidebar-tag-text:#fff;--sidebar-tag-hover:#fff;--green:#397354;color:#fff}
@@ -10,7 +10,7 @@
 .fomo-shell #sidebar .profile .avatar,.fomo-shell #sidebar .profile small {display:none}
 .fomo-shell #sidebar #profileName {max-width:120px;text-overflow:ellipsis;overflow:hidden;font-size:18px;line-height:24px;font-weight:600}
 .fomo-shell #sidebar .brand-name{position:relative;overflow:visible}
-.fomo-shell #sidebar .profile-signature{position:absolute;left:calc(100% - 3px);top:-7px;white-space:nowrap;color:var(--text);font:17px/1.1 FomoSignatureLatin,FomoSignatureChinese,cursive;transform:rotate(-8deg);pointer-events:none}
+.fomo-shell #sidebar .profile-signature{position:absolute;left:calc(100% - 3px);top:-7px;white-space:nowrap;color:var(--text);font:17px/1.1 FomoSignatureLatin,FomoSignaturePersonal,cursive;transform:rotate(-8deg);pointer-events:none}
 .fomo-shell:not(.dark) #sidebar .profile-signature{color:#111}
 .fomo-shell #sidebar .profile-signature[hidden]{display:none}
 .fomo-shell #sidebar .profile .chevron {display:block;position:relative;flex:0 0 12px;width:12px;height:12px;margin-left:4px;font-size:0;color:var(--sidebar-muted);opacity:0;transition:opacity 180ms,color 180ms}
@@ -24,7 +24,7 @@
 .fomo-shell.system-font-sidebar #sidebar {font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif}
 .fomo-shell.system-font-win #sidebar .numbers strong {font-family:"Bahnschrift SemiCondensed","Bahnschrift Condensed",Bahnschrift,"Segoe UI Variable","Segoe UI","Microsoft YaHei",sans-serif;font-stretch:85%}
 .fomo-shell #sidebar .numbers span,.fomo-shell #sidebar .tag-heading,.fomo-shell #sidebar .heat-month {color:var(--sidebar-muted)}
-.fomo-shell #sidebar .numbers button {border-radius:4px;min-width:44px}
+.fomo-shell #sidebar .numbers button {display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:4px;min-width:44px}
 .fomo-shell #sidebar .numbers span {position:relative;width:max-content;margin-top:8px;font-size:12px;font-weight:500;line-height:16px;transition:color 180ms}
 .fomo-shell #sidebar .numbers span::after {content:"";position:absolute;top:50%;left:calc(100% + 4px);width:5px;height:5px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;opacity:0;transform:translate(-2px,-50%) rotate(45deg);transition:opacity 150ms,transform 150ms}
 .fomo-shell #sidebar .numbers button:is(:hover,:focus-visible) :is(strong,span) {color:#696969}
@@ -72,7 +72,7 @@
 .fomo-shell #sidebar .tag-select {display:flex;align-items:center;gap:12px;width:100%;min-height:36px;padding:0 10px!important;font-size:13px;line-height:20px;font-weight:400;border-radius:8px;color:var(--sidebar-tag-text);min-width:0}
 .fomo-shell #sidebar #tags>.tag-row .label {font-weight:400}
 .fomo-shell #sidebar .tag-select>.hash {transition:none}
-.fomo-shell #sidebar .tag-select>.hash svg {width:16px;height:16px;opacity:1}
+.fomo-shell #sidebar .tag-select>.hash svg {width:17px;height:17px;opacity:1}
 .fomo-shell #sidebar .tag-select .label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fomo-shell #sidebar .tag-select .count {flex:0 0 40px;min-width:40px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sidebar-count);margin:0 4px 0 auto;padding:0;opacity:0;transition:opacity 120ms}
 .fomo-shell #sidebar #allTagsSection:hover .count,#pinnedTags:hover .count,.fomo-shell #sidebar .tag-row.active .count {opacity:1}

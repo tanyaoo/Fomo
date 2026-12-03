@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict');
+module.exports=async({app,window,getStore})=>{
+ const until=async predicate=>{for(let i=0;i<150;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,40));}throw Error('ID 迁移界面测试超时');};
+ await until(()=>window.webContents.executeJavaScript('!!document.querySelector("#editor")?.memoEditor'));
+ const store=getStore(),state=await store.readState(),first=state.memos.find(m=>m.legacyIds?.includes('old-a'));
+ assert.ok(first);assert.match(first.id,/^\d{14}-[a-f0-9]{16}$/);
+ await window.loadURL(window.webContents.getURL());
+ await until(()=>window.webContents.executeJavaScript('!!document.querySelector("#editor")?.memoEditor'));
+ await until(()=>window.webContents.executeJavaScript('document.querySelector("#editor").value.includes("未完成草稿")'));
+ const actual=await window.webContents.executeJavaScript(`({text:document.querySelector('#editor').value,recovery:!!document.querySelector('#draftRecoveryNotice'),cards:[...document.querySelectorAll('#memos [data-id]')].map(x=>x.dataset.id)})`);
+ assert.equal(actual.recovery,false);assert.ok(actual.cards.includes(first.id));assert.ok(actual.text.includes(first.id));
+ assert.equal(await window.webContents.executeJavaScript(`document.querySelector('.inactive-inline-card')?.dataset.id`),first.id);
+ await window.webContents.executeJavaScript(`document.querySelector('.inactive-inline-card').click()`);
+ await until(()=>window.webContents.executeJavaScript('document.querySelector("#editor").value.includes("原位编辑草稿")'));
+ await window.webContents.executeJavaScript(`document.querySelector('#cancelEdit').click()`);
+ await until(()=>window.webContents.executeJavaScript('document.querySelector("#editor").value.includes("未完成草稿")'));
+ const snapshot=(await store.backupInfo()).snapshots.find(s=>s.kind==='before-restore');assert.ok(snapshot);assert.equal((await store.backups.read(snapshot.id)).state.memos[0].id,'old-a');
+ console.log('PASS: memo-id-migration — actual Electron draft recovery, migrated cards and safety backup');app.exit(0);
+};

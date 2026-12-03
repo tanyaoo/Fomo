@@ -155,7 +155,7 @@ test('creating a note preserves typing during save and ignores duplicate submiss
  const view=new CardsView({}, {folder:()=> 'Fomo'});view.editor={value:'原稿'};view.render=async()=>{};
  view.app={vault:{getAbstractFileByPath:p=>p==='Fomo'?{}:null,create:async(_path,text)=>{writes++;saved=text;await pending;}}};
  const first=view.create();await Promise.resolve();view.editor.value='原稿 后续输入';await view.create();assert.equal(writes,1);release();await first;
- assert.equal(parse(saved).content,'原稿');assert.equal(view.editor.value,'原稿 后续输入');
+ const note=parse(saved);assert.equal(note.content,'原稿');assert.match(note.id,/^\d{14}-[a-f0-9]{16}$/);assert.equal(note.id.slice(0,14),note.created.slice(0,19).replace(/[-:T]/g,''));assert.equal(view.editor.value,'原稿 后续输入');
 });
 test('composer drafts survive reopening, stay scoped to the vault, and keep typing during save',async t=>{
  const original=globalThis.localStorage,values=new Map();globalThis.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};t.after(()=>{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;});

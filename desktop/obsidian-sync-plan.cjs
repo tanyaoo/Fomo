@@ -44,10 +44,17 @@ function planSync(state,files,manifest={},deletionReceipts=[],consumedDeletions=
  const remoteMetadata=f=>({...metadata(f),...(options.imagesEnabled?{imageAssets:f.imageAssets}: {})});
  const ordinary=[],imageIds=new Set();
  for(const file of files){try{const parsed=decode(file.text);if(byId.has(parsed.id)){conflicts.push({id:parsed.id,reason:'duplicate'});continue;}byId.set(parsed.id,{...file,...parsed});if(parsed.imageAssets.length&&!options.imagesEnabled){imageIds.add(parsed.id);conflicts.push({id:parsed.id,path:file.path,reason:'image_sync_not_ready'});}}catch(error){let document;try{document=parseDocument(file.text);}catch{}if(options.registerPlain===true&&document&&Object.keys(document.fields).length===0&&Number.isFinite(Date.parse(file.created)))ordinary.push({...file,document});else conflicts.push({path:file.path,reason:'invalid',detail:error.message});}}
+ // An old identity still present in a vault or baseline must not become a new
+ // import while its migrated successor is exported as a separate note.
+ const pendingIdentityMigration=new Set();
+ for(const note of state.memos)for(const oldId of note.legacyIds||[])if(byId.has(oldId)||Object.hasOwn(manifest,oldId)){
+  pendingIdentityMigration.add(oldId);pendingIdentityMigration.add(note.id);
+  conflicts.push({id:note.id,oldId,reason:'identity_migration_required'});
+ }
  for(const file of ordinary){const id='obs-'+digest([file.path,file.text]).slice(0,32);if(notes.has(id)||byId.has(id)||Object.hasOwn(manifest,id)){conflicts.push({path:file.path,id,reason:'untracked_collision'});continue;}actions.push({type:'register',id,path:file.path,created:file.created,expected:file.text,content:encode({id,created:file.created,content:file.document.body},file.document)});}
  const duplicateIds=new Set(conflicts.filter(c=>c.reason==='duplicate').map(c=>c.id));
  for(const id of new Set([...notes.keys(),...byId.keys(),...Object.keys(manifest)])){
-  if(duplicateIds.has(id)||imageIds.has(id))continue;
+  if(duplicateIds.has(id)||imageIds.has(id)||pendingIdentityMigration.has(id))continue;
   const n=notes.get(id),f=byId.get(id),base=manifest[id];
   if(!base){if(n&&f){if(!n.deleted&&!unsafe(n)&&n.created===f.created&&n.content===f.content&&sameRefs(n,f,options.imagesEnabled))actions.push({type:'adopt',id,path:f.path});else conflicts.push({id,reason:'untracked_collision'});continue;}if(n&&!n.deleted){if(unsafe(n)){conflicts.push({id,reason:'rich_content_requires_review'});continue;}actions.push({type:'export',id,content:encode(n,undefined,assets(n))});continue;}if(f&&!n){actions.push({type:'import',id,created:f.created,content:f.content,metadata:remoteMetadata(f),path:f.path});}continue;}
   if(!n){conflicts.push({id,reason:'missing_fomo'});continue;}
