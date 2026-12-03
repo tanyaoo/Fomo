@@ -266,8 +266,8 @@ function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)retur
   if(event.button!==0)return;event.preventDefault();dragging=true;clearTimeout(timer);thumb.classList.add('visible','dragging');thumb.setPointerCapture(event.pointerId);
   const startY=event.clientY,start=list.scrollTop;
   const move=e=>{const max=list.scrollHeight-list.clientHeight,travel=list.clientHeight-thumb.offsetHeight;list.scrollTop=Math.max(0,Math.min(max,start+(travel>0?(e.clientY-startY)/travel*max:0)));update();};
-  const end=()=>{dragging=false;thumb.classList.remove('dragging');thumb.removeEventListener('pointermove',move);thumb.removeEventListener('pointerup',end);thumb.removeEventListener('pointercancel',end);thumb.removeEventListener('lostpointercapture',end);hideLater();};
-  thumb.addEventListener('pointermove',move);thumb.addEventListener('pointerup',end);thumb.addEventListener('pointercancel',end);thumb.addEventListener('lostpointercapture',end);
+  const end=()=>{if(!dragging)return;dragging=false;thumb.classList.remove('dragging');thumb.removeEventListener('pointermove',move);thumb.removeEventListener('pointerup',end);thumb.removeEventListener('pointercancel',end);thumb.removeEventListener('lostpointercapture',end);window.removeEventListener('pointerup',end,true);window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end);hideLater();};
+  thumb.addEventListener('pointermove',move);thumb.addEventListener('pointerup',end);thumb.addEventListener('pointercancel',end);thumb.addEventListener('lostpointercapture',end);window.addEventListener('pointerup',end,true);window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
  });
  thumb.addEventListener('keydown',event=>{const delta={ArrowDown:40,ArrowUp:-40,PageDown:list.clientHeight*.9,PageUp:-list.clientHeight*.9};if(event.key==='Home')list.scrollTop=0;else if(event.key==='End')list.scrollTop=list.scrollHeight;else if(event.key in delta)list.scrollTop+=delta[event.key];else return;event.preventDefault();reveal();});
  thumb.addEventListener('focus',reveal);thumb.addEventListener('blur',hideLater);
