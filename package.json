@@ -1,6 +1,6 @@
 {
   "name": "fomo",
-  "version": "1.0.66",
+  "version": "1.0.67",
   "private": true,
   "description": "本地优先的个人卡片笔记桌面应用。",
   "author": "Tyao",
@@ -72,6 +72,7 @@
     "test:share-images": "node scripts/test-share-images.cjs",
     "test:detail-relations": "node scripts/test-detail-relations.cjs",
     "test:note-scrollbar": "node scripts/test-note-scrollbar.cjs",
+    "test:motion-lightbox": "node scripts/test-motion-lightbox.cjs",
     "test:statistics": "node scripts/test-statistics.cjs",
     "test:compose": "node scripts/test-compose-attachments.cjs",
     "test:compose-editor": "node scripts/test-compose-editor.cjs",

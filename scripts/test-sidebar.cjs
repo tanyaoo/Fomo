@@ -12,7 +12,7 @@ if(typeof electron==='string'){
  const {app,BrowserWindow}=electron,Core=require('../dist/core.js');
  fs.mkdirSync(path.join(root,'work'),{recursive:true});
  const directory=fs.mkdtempSync(path.join(root,'work/sidebar-check-'));
- process.env.MEMOFLOW_DATA_DIR=directory;app.setAppPath(root);app.setPath('userData',path.join(directory,'profile'));
+ process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);app.setPath('userData',path.join(directory,'profile'));
  const now=new Date().toISOString(),note=(id,content)=>({id,content,html:'',images:[],created:now,updated:now,deleted:false,starred:false});
  const audio='data:audio/wav;base64,UklGRg==';
  const image='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';

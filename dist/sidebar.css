@@ -51,10 +51,10 @@
 .fomo-shell #sidebar .tag-heading button {display:grid;place-items:center;min-width:28px;width:28px;height:28px;min-height:28px;padding:6px;color:var(--sidebar-muted);border-radius:8px;transform:scale(.96);transition:background-color 180ms,color 180ms,opacity 120ms,transform 120ms}
 .fomo-shell #sidebar .tag-heading :is(#manageTags,#addTag) {display:none}
 .fomo-shell #sidebar #toggleAllTags {opacity:1;display:flex;gap:4px;width:auto;padding:0;font-size:12px;white-space:nowrap}
-.fomo-shell #sidebar .section-chevron {font-size:18px;line-height:1;opacity:0;transform:rotate(0);transition:opacity 120ms,transform 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar .section-chevron {font-size:18px;line-height:1;opacity:0;transform:rotate(0);transition:opacity 120ms,transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar #toggleAllTags[aria-expanded=true] .section-chevron {transform:rotate(90deg)}
 .fomo-shell #sidebar #toggleAllTags:is(:hover,:focus-visible) .section-chevron {opacity:1}
-.fomo-shell #sidebar #allTagsHeading>div {opacity:0;transform:scale(.96);transition:opacity 180ms,transform 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar #allTagsHeading>div {opacity:0;transform:scale(.96);transition:opacity 180ms,transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar #allTagsSection:is(:hover,:focus-within) #allTagsHeading>div {opacity:1;transform:scale(1)}
 .fomo-shell #sidebar .tag-heading #tagSort {width:auto;min-width:28px;height:28px;padding:6px 8px;margin-left:4px;margin-right:2px;font-size:12px;line-height:12px;border-radius:8px}
 .fomo-shell #sidebar .tag-heading button:hover {background:var(--hover);color:var(--text);transform:scale(1)}
@@ -82,8 +82,8 @@
 .fomo-shell #sidebar .tag-row.active .tag-select,.fomo-shell #sidebar .tag-row.active .count {color:white}
 .fomo-shell #sidebar .tag-row.child:before {display:block;left:-14px;background:var(--line);opacity:0;transition:opacity 180ms}
 .fomo-shell #sidebar #allTagsSection:hover .tag-row.child:before {opacity:1}
-.fomo-shell #sidebar .tag-collapse {position:absolute;left:6px;top:50%;bottom:auto;width:24px;min-width:24px;height:24px;min-height:24px;padding:0;display:grid;place-items:center;opacity:0;pointer-events:none;background:transparent;border-radius:4px;color:var(--sidebar-muted);filter:blur(4px);transform:translateY(-50%) scale(.25);transition:opacity 180ms,filter 180ms,transform 180ms cubic-bezier(.2,0,0,1)}
-.fomo-shell #sidebar .tag-collapse svg {width:12px;height:12px;fill:currentColor;stroke:none;transition:transform 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar .tag-collapse {position:absolute;left:6px;top:50%;bottom:auto;width:24px;min-width:24px;height:24px;min-height:24px;padding:0;display:grid;place-items:center;opacity:0;pointer-events:none;background:transparent;border-radius:4px;color:var(--sidebar-muted);filter:blur(4px);transform:translateY(-50%) scale(.25);transition:opacity 180ms,filter 180ms,transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
+.fomo-shell #sidebar .tag-collapse svg {width:12px;height:12px;fill:currentColor;stroke:none;transition:transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar .tag-collapse svg {transform:rotate(90deg)}
 .fomo-shell #sidebar .tag-collapse.is-collapsed svg {transform:rotate(0)}
 .fomo-shell #sidebar .tag-row:is(:hover,:focus-within) .tag-collapse {opacity:1;pointer-events:auto;background:transparent;color:inherit;filter:blur(0);transform:translateY(-50%) scale(1)}
@@ -139,7 +139,7 @@
 .fomo-shell .native-tag-menu [data-tag-command=delete]:after {content:'\203a';margin-left:auto;font-size:20px;color:var(--sidebar-muted,#888)}
 .fomo-shell .native-tag-menu hr {height:1px;background:var(--line);border:0;margin:5px -5px}
 .fomo-shell #tagDeleteMenu.native-tag-menu {min-width:200px}
-.fomo-shell #tagMenu.native-tag-menu:popover-open,.fomo-shell #tagDeleteMenu.native-tag-menu:popover-open {transform-origin:top left;animation:tag-menu-enter 120ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #tagMenu.native-tag-menu:popover-open,.fomo-shell #tagDeleteMenu.native-tag-menu:popover-open {transform-origin:top left;animation:tag-menu-enter var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 @keyframes tag-menu-enter {from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 .fomo-shell #tagSortSheet {box-sizing:border-box;width:720px;height:800px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 64px);padding:0;border:0;border-radius:18px;background:var(--bg);color:var(--text);box-shadow:0 25px 60px #0004;overflow:auto}
 .fomo-shell #tagSortSheet::backdrop {background:#0006;backdrop-filter:blur(5px)}
@@ -179,11 +179,11 @@
 .fomo-shell #sidebar .tag-search-empty {margin:8px 10px 12px;color:var(--sidebar-muted);font-size:12px;line-height:20px}
 .fomo-shell .tag-sort-confirm button:focus-visible {outline:2px solid var(--green-dark);outline-offset:2px}
 /* The sidebar animates the icon swap instead of letting filter and transform jump. */
-.fomo-shell #sidebar .tag-row {transition:background-color 180ms cubic-bezier(.2,0,0,1),color 180ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar .tag-row {transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),transform var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar .tag-row:active {transform:scale(.96)}
-.fomo-shell #sidebar .tag-select>.hash {transition:opacity 180ms cubic-bezier(.2,0,0,1),filter 180ms cubic-bezier(.2,0,0,1),transform 180ms cubic-bezier(.2,0,0,1)}
-.fomo-shell #sidebar .tag-collapse {transition:opacity 180ms cubic-bezier(.2,0,0,1),filter 180ms cubic-bezier(.2,0,0,1),transform 180ms cubic-bezier(.2,0,0,1)}
-.fomo-shell #sidebar .tag-collapse svg {transition:transform 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar .tag-select>.hash {transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),filter var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
+.fomo-shell #sidebar .tag-collapse {transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),filter var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
+.fomo-shell #sidebar .tag-collapse svg {transition:transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 @media(prefers-reduced-motion:reduce){.fomo-shell #sidebar :is(.tag-row,.tag-collapse,.tag-collapse svg,.tag-select>.hash,.tag-heading button){transition:none}.fomo-shell #sidebar .tag-heading button{transform:none}}
 /* Sidebar disclosure and quick filters aligned to the supplied desktop reference. */
 .fomo-shell #sidebar .nav-all-row .nav-item {padding-left:10px;padding-right:10px}
@@ -191,7 +191,7 @@
 .fomo-shell #sidebar .nav-all-row:is(:hover,:focus-within) #toggleQuickFilters {opacity:1;pointer-events:auto}
 .fomo-shell #sidebar .nav-all-row:is(:hover,:focus-within) .nav-item>span:first-child,
 .fomo-shell #sidebar .nav-all-row:is(:hover,:focus-within) .nav-item>span:first-child {opacity:0}
-.fomo-shell #sidebar #toggleQuickFilters svg {width:14px;height:14px;fill:currentColor;stroke:none;transform:rotate(0);transition:transform 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar #toggleQuickFilters svg {width:14px;height:14px;fill:currentColor;stroke:none;transform:rotate(0);transition:transform var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar #toggleQuickFilters[aria-expanded=true] svg {transform:rotate(90deg)}
 .fomo-shell #sidebar #quickFilters {padding:0 0 0 29px;gap:0}
 .fomo-shell #sidebar #quickFilters button {display:flex;align-items:center;gap:12px;min-height:40px;padding:10px;font-size:13px;line-height:20px;color:var(--text);text-align:left}
@@ -294,7 +294,7 @@
 .fomo-shell #sidebar .sidebar-trash{margin:0 0 0 2px}
 .fomo-shell #sidebar .sidebar-bottom{height:30px;min-height:30px;padding:0}
 .fomo-shell #sidebar .sidebar-bottom>a{display:none}
-.fomo-shell #sidebar .tag-row{transition:background-color 180ms cubic-bezier(.2,0,0,1),color 180ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #sidebar .tag-row{transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),transform var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar .tag-row.active .tag-select{font-weight:600}
 .fomo-shell #sidebar .tag-row.active .count{font-weight:400}
 

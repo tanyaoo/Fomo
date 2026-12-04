@@ -333,6 +333,16 @@
     for (const term of terms) counts.set(term, (counts.get(term) || 0) + 1);
     return counts;
   }
+  // Reuse segmentation while a memo's content is unchanged. Weak keys avoid
+  // retaining deleted notes or snapshots after the library is replaced.
+  const relevanceMemoCache = new WeakMap();
+  function relevanceCountsFor(memo) {
+    const content = memo.content || '', cached = relevanceMemoCache.get(memo);
+    if (cached && cached.content === content) return cached.counts;
+    const counts = relevanceVector(relevanceTerms(content));
+    relevanceMemoCache.set(memo, { content, counts });
+    return counts;
+  }
   function tagRelevance(left, right, rarity) {
     const sourceTags = tagsOf(left.content || ''), candidateTags = tagsOf(right.content || '');
     let best = 0;
@@ -354,7 +364,7 @@
     const excluded = new Set([source.id, ...(Array.isArray(options.exclude) ? options.exclude : [])]);
     const candidates = active.filter(memo => !excluded.has(memo.id));
     if (!candidates.length) return [];
-    const documents = [source, ...candidates], termCounts = documents.map(memo => relevanceVector(relevanceTerms(memo.content)));
+    const documents = [source, ...candidates], termCounts = documents.map(relevanceCountsFor);
     const documentFrequency = new Map();
     for (const counts of termCounts) for (const term of counts.keys()) documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
     const tagFrequency = new Map();

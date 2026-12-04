@@ -102,13 +102,13 @@ body.fomo-shell {
 .fomo-shell .filter-bar .querybar-right {display:flex;flex:1;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 .fomo-shell .filter-bar .search-filter-chips {display:flex;flex:1;align-items:center;justify-content:flex-end;gap:8px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .fomo-shell .filter-bar .search-filter-chips::-webkit-scrollbar {display:none}
-.fomo-shell .filter-bar .querybar-chip {display:inline-flex;flex-shrink:0;align-items:center;gap:4px;height:24px;padding:4px;border:0;border-radius:3px;background:rgba(0,0,0,.05);color:#6890f8;font-size:14px;font-weight:400;line-height:16px;white-space:nowrap;transition:background-color 180ms cubic-bezier(.2,0,0,1),color 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell .filter-bar .querybar-chip {display:inline-flex;flex-shrink:0;align-items:center;gap:4px;height:24px;padding:4px;border:0;border-radius:3px;background:rgba(0,0,0,.05);color:#6890f8;font-size:14px;font-weight:400;line-height:16px;white-space:nowrap;transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .filter-bar .querybar-chip:hover {background:rgba(0,0,0,.08)}
 .fomo-shell .filter-bar .querybar-chip-label {max-width:220px;overflow:hidden;text-overflow:ellipsis;color:#949494}
 .fomo-shell .filter-bar .querybar-chip-close {display:inline-flex;flex:0 0 16px;align-items:center;justify-content:center;width:16px;height:16px;color:#949494;cursor:pointer}
 .fomo-shell .filter-bar .querybar-chip-close:hover {color:#2e2e2e}
 .fomo-shell .filter-bar .querybar-chip-close svg {width:16px;height:16px}
-.fomo-shell .filter-bar .querybar-filter-btn {display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;gap:4px;height:24px;padding:4px 8px;border:0;border-radius:3px;background:transparent;color:#949494;font-size:14px;font-weight:400;line-height:16px;white-space:nowrap;transition:background-color 180ms cubic-bezier(.2,0,0,1),color 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell .filter-bar .querybar-filter-btn {display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;gap:4px;height:24px;padding:4px 8px;border:0;border-radius:3px;background:transparent;color:#949494;font-size:14px;font-weight:400;line-height:16px;white-space:nowrap;transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .filter-bar .querybar-filter-btn:hover {color:#2e2e2e;background:rgba(0,0,0,.05)}
 .fomo-shell .filter-bar .querybar-filter-btn.is-icon-only {padding:4px}
 .fomo-shell .filter-bar .querybar-filter-btn svg {width:16px;height:16px}
@@ -125,7 +125,7 @@ body.fomo-shell {
 @media(max-width:600px){.fomo-shell .filter-bar {gap:8px}.fomo-shell .filter-bar .querybar-chip-label {max-width:120px}}
 @media(prefers-reduced-motion:reduce){.fomo-shell .topbar .search-wrap {transition:none}}
 
-.fomo-shell .composer {min-height:100px;padding:16px 16px 8px;border:1px solid var(--fl-editor-border);border-radius:var(--fl-radius-lg);box-shadow:none;transition:min-height 180ms cubic-bezier(.2,0,0,1),border-color .2s ease,box-shadow .2s ease}
+.fomo-shell .composer {min-height:100px;padding:16px 16px 8px;border:1px solid var(--fl-editor-border);border-radius:var(--fl-radius-lg);box-shadow:none;transition:min-height var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),border-color .2s ease,box-shadow .2s ease}
 .fomo-shell .composer:not(.is-expanded) {min-height:100px}
 .fomo-shell .composer.is-expanded {min-height:166px}
 .fomo-shell .composer:hover {border-color:var(--fl-editor-hover-border)}
@@ -166,7 +166,7 @@ body.compose-window.dark #tagMenu[aria-label="引用建议"] {background:var(--r
 body.compose-window.dark #tagMenu[aria-label="引用建议"] button:is(:hover,.selected,[aria-selected=true]) {background:var(--reference-selection);color:var(--reference-text)}
 :is(.fomo-shell #tagSuggestions[data-kind=reference],body.compose-window #tagMenu[aria-label="引用建议"]) button {
  display:block;padding:8px 12px;border:0;border-radius:8px;box-shadow:none;color:var(--reference-text);
- transition:background-color 180ms cubic-bezier(.2,0,0,1),color 180ms cubic-bezier(.2,0,0,1);
+ transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1));
 }
 :is(.fomo-shell #tagSuggestions[data-kind=reference],body.compose-window #tagMenu[aria-label="引用建议"]) button:is(:hover,.selected,[aria-selected=true]) {
  background:var(--reference-selection);color:var(--reference-text);box-shadow:none;
@@ -190,12 +190,12 @@ body.compose-window.dark #tagMenu[aria-label="引用建议"] button:is(:hover,.s
 .fomo-shell #tagSuggestions[data-kind=tag] button[aria-selected=true] {box-shadow:none;color:var(--fl-text-strong)}
 .fomo-shell #tagSuggestions .tag-match {color:var(--fl-blue)}
 .fomo-shell #tagSuggestions .tag-new {flex-shrink:0;padding:1px 6px;border-radius:3px;background:var(--hover);color:var(--muted);font-size:11px}
-.fomo-shell #tagSuggestions.tag-suggestions--animate {animation:tag-popup-in 180ms cubic-bezier(.2,0,0,1)}
+.fomo-shell #tagSuggestions.tag-suggestions--animate {animation:tag-popup-in var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 @keyframes tag-popup-in {from{opacity:0;transform:translateY(-2px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.fomo-shell #tagSuggestions.tag-suggestions--animate{animation:none}}
 .tag-inline-hint {font:inherit;letter-spacing:inherit;line-height:inherit;color:var(--muted,#949494);pointer-events:none;vertical-align:baseline}
 @media(max-height:400px){.fomo-shell #tagSuggestions[data-kind=tag]{max-height:60vh!important}}
-.fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button {box-sizing:border-box;display:grid;place-items:center;flex-shrink:0;transition:background-color 100ms ease,color 100ms ease}
+.fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button {box-sizing:border-box;display:grid;place-items:center;flex-shrink:0;transition:background-color var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button svg {display:block;width:16px;height:16px;margin:0}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button:hover {background:var(--hover);color:var(--text)}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button:focus-visible {outline:2px solid var(--green);outline-offset:1px;background:var(--hover);color:var(--text)}
@@ -543,8 +543,8 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell .settings-row:not(:last-child) {border-bottom:1px solid var(--line-soft)}
 .fomo-shell #settingsAppearance .settings-row label,.fomo-shell #dialog .settings-row label {margin:0;display:block;flex:0 0 auto;white-space:nowrap;color:var(--text);font-size:14px}
 .fomo-shell #dialog .settings-row :is(input:not([type=checkbox]),select) {width:min(180px,50%);height:34px;padding:4px 8px;margin:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
-.fomo-shell #dialog .settings-row input[type=checkbox] {appearance:none;display:block;position:relative;width:38px;min-width:38px;height:24px;padding:0;margin:0;border:0;border-radius:14px;background:var(--line);cursor:pointer}
-.fomo-shell .settings-row input[type=checkbox]::after {content:'';display:block;position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform 140ms ease}
+.fomo-shell #dialog .settings-row input[type=checkbox] {appearance:none;display:block;position:relative;width:38px;min-width:38px;height:24px;padding:0;margin:0;border:0;border-radius:14px;background:var(--line);cursor:pointer;transition:background-color var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
+.fomo-shell .settings-row input[type=checkbox]::after {content:'';display:block;position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #dialog .settings-row input[type=checkbox]:checked {background:var(--green)}
 .fomo-shell .settings-row input[type=checkbox]:checked::after {transform:translateX(14px)}
 .fomo-shell #settingsAppearance .dialog-hint,.fomo-shell #settingsReading .dialog-hint {margin:16px 0;padding:0;background:none;color:var(--muted);font-size:12px;line-height:1.7}
