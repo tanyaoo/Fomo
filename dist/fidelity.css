@@ -212,7 +212,7 @@ body.compose-window.dark #tagMenu[aria-label="引用建议"] button:is(:hover,.s
 .fomo-shell #saveMemo svg {width:16px;height:16px}
 .fomo-shell .composer .bi-send-fill {transform:rotate(45deg);transform-origin:center}
 .fomo-shell .composer:not(.is-expanded):not(.has-draft):not(.is-focused) .format-tools {opacity:.35}
-.fomo-shell .composer .format-tools {transition:opacity 140ms ease}
+.fomo-shell .composer .format-tools {transition:opacity var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .composer .format-tools:focus-within {opacity:1}
 
 .fomo-shell #memos.memo-list {gap:10px}
@@ -741,7 +741,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
 .fomo-shell #dialogBody .tag-merge-consent[hidden] {display:none}
 .fomo-shell #dialogBody .tag-merge-consent input {flex:0 0 auto;width:auto;margin:4px 0 0}
 /* The existing parent opacity (.35) already supplies the native idle toolbar tone. */
-.fomo-shell .composer:not(.is-focused) .send {opacity:.55;transition:opacity 120ms ease}
+.fomo-shell .composer:not(.is-focused) .send {opacity:.55;transition:opacity var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .composer.is-focused .send {opacity:1}
 /* Explicit focus state: no parent idle opacity should survive expansion. */
 .fomo-shell .composer.is-focused .format-tools,

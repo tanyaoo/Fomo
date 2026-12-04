@@ -78,7 +78,7 @@
 .fomo-shell .sidebar .tag-heading {font-family:inherit;font-size:13px;color:#999;line-height:20px;margin:26px 0 10px;min-height:20px}
 .fomo-shell .sidebar .tag-heading>div {display:flex;align-items:center;gap:2px}
 .fomo-shell .sidebar .tag-heading button {width:26px;height:26px;padding:4px;border-radius:6px}
-.fomo-shell .sidebar .tag-heading #toggleTagSearch,.fomo-shell .sidebar .tag-heading #manageTags,.fomo-shell .sidebar .tag-heading #addTag {opacity:0;pointer-events:none;transition:opacity .12s}
+.fomo-shell .sidebar .tag-heading #toggleTagSearch,.fomo-shell .sidebar .tag-heading #manageTags,.fomo-shell .sidebar .tag-heading #addTag {opacity:0;pointer-events:none;transition:opacity var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .sidebar .tag-heading:hover #toggleTagSearch,.fomo-shell .sidebar .tag-heading:hover #manageTags,.fomo-shell .sidebar .tag-heading:hover #addTag,.fomo-shell .sidebar .tag-heading:focus-within #toggleTagSearch,.fomo-shell .sidebar .tag-heading:focus-within #manageTags,.fomo-shell .sidebar .tag-heading:focus-within #addTag {opacity:1;pointer-events:auto}
 .fomo-shell .sidebar .tag-heading button svg {width:15px;height:15px}
 .fomo-shell .sidebar .tag-heading #addTag {color:var(--green)}
@@ -296,7 +296,7 @@
 .fomo-shell #dialogBody #relationSearch:focus-visible {outline:2px solid var(--green-strong);outline-offset:1px;border-color:var(--green-strong)}
 .fomo-shell #relationCount {margin:0 0 8px;font-size:12px;color:var(--muted)}
 .fomo-shell #relationChoices {display:grid;gap:6px;max-height:55dvh;overflow:auto;padding-right:2px}
-.fomo-shell .related-choice {display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);transition:border-color .12s,background .12s}
+.fomo-shell .related-choice {display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);transition:border-color var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),background var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .related-choice:hover {border-color:var(--green-strong);background:var(--green-pale)}
 .fomo-shell .related-choice small {display:block;color:var(--muted);font-size:12px;line-height:1.5}
 .fomo-shell .related-choice span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
@@ -345,7 +345,7 @@
 .fomo-shell .main {position:relative}
 .fomo-shell #memos.memo-list {scrollbar-width:none;padding-right:0}
 .fomo-shell #memos.memo-list::-webkit-scrollbar {display:none}
-.fomo-shell .memo-scroll-thumb{position:absolute;width:5px;border-radius:100px;background:#bfc2c4;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3;touch-action:none;cursor:grab}
+.fomo-shell .memo-scroll-thumb{position:absolute;width:5px;border-radius:100px;background:#bfc2c4;opacity:0;pointer-events:none;transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1));z-index:3;touch-action:none;cursor:grab}
 .fomo-shell .memo-scroll-thumb::after{content:"";position:absolute;inset:0 -4px}
 .fomo-shell .memo-scroll-thumb.visible,.fomo-shell .memo-scroll-thumb:focus-visible{opacity:1;pointer-events:auto}
 .fomo-shell .memo-scroll-thumb:hover,.fomo-shell .memo-scroll-thumb.dragging{background:#9fa3a5}
@@ -617,7 +617,7 @@
 .fomo-shell .sidebar .tag-select>.hash svg {width:17px;height:17px;fill:currentColor;stroke:none}
 .fomo-shell .sidebar .tag-select>.hash {font-size:16px}
 .fomo-shell .sidebar .tag-select .count {opacity:1;color:#999;font-size:12px}
-.fomo-shell .sidebar .tag-heading #manageTags,.fomo-shell .sidebar .tag-heading #addTag {opacity:0;pointer-events:none;transition:opacity .12s}
+.fomo-shell .sidebar .tag-heading #manageTags,.fomo-shell .sidebar .tag-heading #addTag {opacity:0;pointer-events:none;transition:opacity var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .sidebar .tag-heading #toggleTagSearch,.fomo-shell .sidebar .tag-heading #tagSort {opacity:1;pointer-events:auto}
 .fomo-shell .sidebar .tag-heading:hover #manageTags,.fomo-shell .sidebar .tag-heading:hover #addTag,.fomo-shell .sidebar .tag-heading:focus-within #manageTags,.fomo-shell .sidebar .tag-heading:focus-within #addTag {opacity:1;pointer-events:auto}
 .fomo-shell .sidebar .tag-heading #tagSort {width:auto;min-width:28px;height:24px;padding:2px 1px;border-radius:4px;color:#999;font-size:12px;line-height:1}
@@ -963,7 +963,7 @@ body.fomo-shell[data-view=random] .rw-lines {position:absolute;top:0;left:0;widt
 body.fomo-shell[data-view=random] .rw-lines path {fill:none;stroke:#d9d9d9;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-opacity:1;opacity:1;vector-effect:non-scaling-stroke}
 body.fomo-shell[data-view=random] .rw-lines path.hover-line,
 body.fomo-shell[data-view=random] .rw-lines path.on-focus-path {stroke:#b8b8b8;stroke-width:1.25;stroke-opacity:1;opacity:1}
-body.fomo-shell[data-view=random] .rw-node {position:absolute;top:0;left:0;display:block;width:260px;min-height:0;margin:0;padding:14px 16px;border:1px solid #0000000f;border-radius:12px;background:var(--surface);color:var(--text);box-shadow:none;cursor:pointer;user-select:text;will-change:auto;z-index:2;text-align:left;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+body.fomo-shell[data-view=random] .rw-node {position:absolute;top:0;left:0;display:block;width:260px;min-height:0;margin:0;padding:14px 16px;border:1px solid #0000000f;border-radius:12px;background:var(--surface);color:var(--text);box-shadow:none;cursor:pointer;user-select:text;will-change:auto;z-index:2;text-align:left;transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),border-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),box-shadow var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 body.fomo-shell[data-view=random] .rw-node:not(.focused):not(.on-path) {background:#f4f4f4}
 body.fomo-shell[data-view=random] .rw-node.focused {width:340px;padding:16px;border-color:#00000033;background:var(--surface);box-shadow:0 8px 24px #00000014;z-index:10}
 body.fomo-shell[data-view=random] .rw-node:not(.focused):hover {background:var(--surface);box-shadow:0 0 0 1px #0000000f}
@@ -1063,7 +1063,7 @@ body.fomo-shell.dark[data-view=random] .rw-ai-disclaimer {background:#121212;col
 }
 @media(min-width:781px) and (max-width:1190px){body.fomo-shell .app-shell{grid-template-columns:var(--writeboom-sidebar-width,280px) minmax(0,1fr)}}
 .fomo-shell .sidebar-resizer{position:absolute;top:88px;bottom:auto;height:calc(100dvh - 88px);left:calc(var(--writeboom-sidebar-width,280px) - 4px);width:8px;z-index:20;cursor:col-resize;touch-action:none}
-.fomo-shell .sidebar-resizer::after{content:"";position:absolute;top:16px;bottom:16px;left:50%;width:1px;transform:translateX(-50%);background:var(--line);opacity:0;transition:opacity 150ms cubic-bezier(.2,0,0,1)}
+.fomo-shell .sidebar-resizer::after{content:"";position:absolute;top:16px;bottom:16px;left:50%;width:1px;transform:translateX(-50%);background:var(--line);opacity:0;transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell .sidebar-resizer:hover::after,.fomo-shell .sidebar-resizer.is-resizing::after{opacity:1;background:var(--text)}
 .fomo-shell .sidebar-resizer:focus-visible{outline:2px solid var(--tag);outline-offset:-1px;border-radius:4px}
 body.fomo-shell.sidebar-collapsed .sidebar-resizer{display:none}
