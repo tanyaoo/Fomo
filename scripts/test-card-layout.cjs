@@ -81,8 +81,7 @@ if(typeof electron==='string'){
   await check('document.querySelector("[data-id=long] .memo-content").getBoundingClientRect().height===160 && document.querySelector("[data-id=long] [data-action=expand]").getAttribute("aria-expanded")==="false"','long card folds at measured 160 pixels');
   await check('document.querySelector("[data-id=long] .tag-link").tabIndex===-1','clipped tags stay out of keyboard navigation');
   await ev('window.__longCard=document.querySelector("[data-id=long]");window.__otherCard=document.querySelector("[data-id=inline]");window.__longBody=document.querySelector("[data-id=long] .memo-content")');
-  await ev(`document.querySelector('[data-id=long] [data-action=expand]').click()`);
-  const motion=await ev(`(()=>{const a=document.querySelector('[data-id=long] .memo-content').getAnimations()[0];return a?{duration:a.effect.getTiming().duration,easing:a.effect.getTiming().easing,frames:a.effect.getKeyframes().map(f=>f.opacity)}:null;})()`);
+  const motion=await ev(`(async()=>{document.querySelector('[data-id=long] [data-action=expand]').click();await Promise.resolve();await Promise.resolve();const a=document.querySelector('[data-id=long] .memo-content').getAnimations()[0];return a?{duration:a.effect.getTiming().duration,easing:a.effect.getTiming().easing,frames:a.effect.getKeyframes().map(f=>f.opacity)}:null;})()`);
   assert.deepEqual(motion,{duration:250,easing:'cubic-bezier(0.4, 0, 0.2, 1)',frames:[undefined,undefined]},'fold animation retains duration without flashing opacity');
   await ev(`document.querySelector('[data-id=long] [data-action=expand]').click()`);await delay(300);
   await click('[data-id=long] [data-action=expand]');await check('!document.querySelector("[data-id=long] .memo-content").classList.contains("collapsed") && document.querySelector("[data-id=long] .tag-link").tabIndex===0','expand restores full body and interactive tags');
