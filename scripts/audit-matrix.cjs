@@ -8,7 +8,7 @@ const out = path.join(__dirname, '..', 'work', 'matrix-audit-' + stamp);
 fs.mkdirSync(out, { recursive: true });
 app.setPath('userData', path.join(out, 'profile'));
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ width: 1041, height: 900, show: false });
+  const win = new BrowserWindow({ width: 1041, height: 900, show: process.env.FOMO_AUDIT_VISIBLE === '1', webPreferences: {backgroundThrottling:false} });
   const ev = code => win.webContents.executeJavaScript(code);
   const shot = async name => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG());
   const metrics = () => ev(`(() => {
@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   const result = { generatedAt: new Date().toISOString(), viewport: 'window 900px high', runs: [] };
   await win.loadFile(path.join(__dirname, '..', 'fomo.html'));
   await sleep(700);
-  for (const width of [780, 1041, 1440]) {
+  for (const width of [390, 780, 1041, 1440]) {
     win.setContentSize(width, 900); await sleep(350);
     for (const dark of [false, true]) {
       await theme(dark); await ev(`document.querySelector('[data-view=all]')?.click(); document.querySelector('#memos').scrollTop=0`); await sleep(200);

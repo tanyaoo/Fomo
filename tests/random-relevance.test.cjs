@@ -42,3 +42,13 @@ test('recommendations exclude the source and visited nodes without a baseline sc
   assert.equal(C.recommendMemos([memo('source', '交易计划')], 'source').length, 0);
   assert.equal(C.recommendMemos([memo('source', '交易计划'), memo('other', '散步和咖啡')], 'source').length, 0);
 });
+
+test('relevance stays correct when cached note content changes', () => {
+  const list = [memo('source', '交易计划与风险控制'), memo('other', '交易计划和风险控制'), memo('third', '天气与散步')];
+  const scores = rows => rows.map(({memo, similarity, reasons}) => ({id:memo.id, similarity, reasons}));
+  assert.deepEqual(scores(C.recommendMemos(list, 'source')), scores(C.recommendMemos(list, 'source')));
+  list[1].content = '天气与散步，周末喝咖啡';
+  assert.deepEqual(scores(C.recommendMemos(list, 'source')), scores(C.recommendMemos(list.map(item=>({...item})), 'source')));
+  list[0].content = '天气与散步，周末喝咖啡';
+  assert.deepEqual(scores(C.recommendMemos(list, 'source')), scores(C.recommendMemos(list.map(item=>({...item})), 'source')));
+});
