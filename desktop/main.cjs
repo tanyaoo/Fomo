@@ -145,7 +145,7 @@ async function start() {
   const serveApp = async request => {
     const url = new URL(request.url);
     const file = decodeURIComponent(url.pathname).slice(1);
-    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js'].includes(file)) return new Response('Not found', { status: 404 });
+    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js','note-window.css'].includes(file)) return new Response('Not found', { status: 404 });
     const response = await net.fetch(pathToFileURL(path.join(app.getAppPath(), 'dist', file)).toString());
     if (!file.endsWith('.html')) return response;
     const version = encodeURIComponent(app.getVersion());
@@ -235,7 +235,7 @@ async function start() {
   });
   window.webContents.on('will-navigate', (event, url) => { if (url !== HOME) event.preventDefault(); });
   window.webContents.on('will-attach-webview', event => event.preventDefault());
-  noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,onCompose:focusEditor,onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
+  noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,onCompose:bounds=>composeWindow.open(null,bounds),onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
   const composeWindow=new ComposeWindow({root:app.getAppPath(),getStore:()=>{if(changingLocation||closeRequested||updatePreparing||installApproved||allowClose)throw Error('请等待当前操作结束');return store;},canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,boundsFile:path.join(userDirectory,'compose-window.json'),getNewNoteCloseAfterPublish:()=>newNoteCloseAfterPublish,onShowPublished:(id,bounds)=>noteWindows.open(id,false,bounds),onSaved:id=>{noteWindows.notify();if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);}});
   const devWatchers = [];
   if (!app.isPackaged && process.env.WRITEOOM_DEV_PREVIEW === '1') {

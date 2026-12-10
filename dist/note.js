@@ -372,6 +372,25 @@
         $("#noteWindowStatus").textContent = error.message;
       }
     };
+    let longMode = false;
+    $("#noteWritingMode").onclick = async () => {
+      const button = $("#noteWritingMode");
+      if (saving || reading) return;
+      button.disabled = true;
+      try {
+        longMode = await window.memoNote.writingMode(!longMode);
+        document.body.classList.toggle("long-writing", longMode);
+        button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
+        button.title = longMode ? "\u5207\u6362\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u957F\u6587\u7F16\u8F91\u6A21\u5F0F";
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", String(longMode));
+        if (longMode) startEditing();
+      } catch (error) {
+        $("#noteWindowStatus").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
     $("#composeNote").onclick = () => window.memoNote.compose().catch((e) => $("#noteWindowStatus").textContent = e.message);
     $("#closeNote").onclick = () => window.memoNote.close();
     document.addEventListener("keydown", (e) => {

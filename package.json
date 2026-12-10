@@ -72,6 +72,7 @@
     "test:cards": "node scripts/test-card-layout.cjs",
     "test:share-images": "node scripts/test-share-images.cjs",
     "test:detail-relations": "node scripts/test-detail-relations.cjs",
+    "test:note-window": "node scripts/test-note-window-layout.cjs",
     "test:note-scrollbar": "node scripts/test-note-scrollbar.cjs",
     "test:motion-lightbox": "node scripts/test-motion-lightbox.cjs",
     "test:statistics": "node scripts/test-statistics.cjs",

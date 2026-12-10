@@ -89,6 +89,12 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#noteContent').ondblclick=event=>{if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
   $('#noteContent').onclick=event=>{const link=event.target.closest('a[data-memo-id]');if(link){event.preventDefault();open(link.dataset.memoId);}};
   $('#floatNote').onclick=async()=>{try{await window.memoNote.setFloating(!floating);await load();}catch(error){$('#noteWindowStatus').textContent=error.message;}};
+  let longMode=false;
+  $('#noteWritingMode').onclick=async()=>{
+    const button=$('#noteWritingMode');if(saving||reading)return;button.disabled=true;
+    try{longMode=await window.memoNote.writingMode(!longMode);document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换短笔记模式':'切换长文编辑模式';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));if(longMode)startEditing();}
+    catch(error){$('#noteWindowStatus').textContent=error.message;}finally{button.disabled=false;}
+  };
   $('#composeNote').onclick=()=>window.memoNote.compose().catch(e=>$('#noteWindowStatus').textContent=e.message);
   $('#closeNote').onclick=()=>window.memoNote.close();
   document.addEventListener('keydown',e=>{if(e.isComposing)return;if(editing&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();saveEditing();return;}if(editing&&e.key==='Escape'){e.preventDefault();cancelEditing();return;}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('#editNote').click();}});

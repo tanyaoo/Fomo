@@ -50,13 +50,17 @@ class ComposeWindow {
     if(!this.boundsFile||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
     try{fsSync.writeFileSync(this.boundsFile,JSON.stringify(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()));}catch(error){console.error('保存新建窗口位置失败：'+error.message);}
   }
-  async open(draft=null){
+  beside(anchor,bounds){
+    const area=screen.getDisplayMatching(anchor).workArea,width=Math.min(bounds.width,area.width),height=Math.min(bounds.height,area.height);
+    return {width,height,x:Math.min(Math.max(anchor.x+anchor.width+12,area.x),area.x+area.width-width),y:Math.min(Math.max(anchor.y,area.y),area.y+area.height-height)};
+  }
+  async open(draft=null,anchor=null){
     if(!this.canOpen())return false;
-    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();this.window.show();this.window.focus();return true;}
+    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();return true;}
     if(this.opening)return false;
     this.opening=true;
     try{
-    const bounds=await this.readBounds();this.restoring=true;
+    let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
     const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
     this.window=window;installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
