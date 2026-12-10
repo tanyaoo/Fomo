@@ -25,8 +25,10 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     });
     root.querySelectorAll('a[href^="http"]:not([data-memo-id])').forEach(link=>{if(!/^https?:\/\//i.test(link.textContent.trim()))return;try{link.textContent=new URL(link.href).hostname+'...';link.className='blank-memo-link';}catch{}});
   }
-  const memoEditor=window.MemoEditor?.create($('#noteEditor'),{imageSource:index=>editImages[index]||'',onMessage:message=>{$('#noteWindowStatus').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{if(editing){dirty=true;syncNativeState();$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);scheduleDraft();}},onSelection:scheduleDraft});
+  const memoEditor=window.MemoEditor?.create($('#noteEditor'),{imageSource:index=>editImages[index]||'',onMessage:message=>{$('#noteWindowStatus').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{if(editing){if($('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';dirty=true;syncNativeState();$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);scheduleDraft();}},onSelection:scheduleDraft});
   const formatting=MemoEditor.createFormatMenu($('#noteEditor'),memoEditor,{enabled:()=>editing&&!saving&&!reading,onFormat:()=>{$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);}});
+  const fontZoom=MemoEditor.createFontZoom();
+  document.addEventListener('keydown',event=>{if(!memoEditor.isComposing())fontZoom.handle(event);},true);
   const systemTheme=matchMedia('(prefers-color-scheme: dark)');
   const applyTheme=()=>document.body.classList.toggle('dark',activeTheme==='dark'||(activeTheme==='system'&&systemTheme.matches));
   systemTheme.addEventListener('change',()=>{if(activeTheme==='system')applyTheme();});
@@ -34,7 +36,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   async function load(){
     const revision=++loadRevision;
     try{
-      const info=await window.memoNote.read();if(revision!==loadRevision)return;floating=info.floating;activeTheme=info.theme;applyTheme();applyDisplayPreferences(info.display);$('#floatNote').setAttribute('aria-pressed',String(floating));$('#floatNote').title=floating?'取消窗口置顶':'窗口置顶';$('#floatNote').setAttribute('aria-label',$('#floatNote').title);
+      const info=await window.memoNote.read();if(revision!==loadRevision)return;floating=info.floating;activeTheme=info.theme;applyTheme();applyDisplayPreferences(info.display);fontZoom.setBase(MemoCore.displayPreferences(info.display).fontSize);$('#floatNote').setAttribute('aria-pressed',String(floating));$('#floatNote').title=floating?'取消窗口置顶':'窗口置顶';$('#floatNote').setAttribute('aria-label',$('#floatNote').title);
       if(editing)return;
       $('#noteImages').replaceChildren();$('#noteAnnotations').replaceChildren();
       if(!info.memo){$('#noteDate').textContent='';$('#noteContent').textContent='这条笔记暂不可用。';$('#noteWindowStatus').textContent='';$('#editNote').disabled=true;return;}
@@ -91,17 +93,17 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html||MemoEditor.plainHTML(currentMemo.content),editImages));
     dirty=false;draftReady=true;syncNativeState();memoEditor.focusTextBlock((position?.index??0)+sourceLine,position?.offset??0);
   }
-  async function saveEditing(){
+  async function saveEditing({keepEditing=false}={}){
     if(!memoEditor||!currentMemo||!editing||saving||reading)return;
     const content=memoEditor.getText(),document=MemoEditor.imageDocument(memoEditor,editImages),html=document.html;
     if(!content.trim()&&!document.images.length&&!currentMemo.audio&&!currentMemo.video){$('#noteWindowStatus').textContent='这里还没有内容，写下一点再保存。';return;}
     try{
-      saving=true;syncEditControls();memoEditor.setEditable(false);
+      saving=true;syncEditControls();memoEditor.setEditable(false);$('#noteWindowStatus').textContent='正在保存…';
       await flushDraft();const result=await window.memoNote.save({content,html,images:document.images,base:currentMemo,draft:lastDraft});lastDraft=null;
-      showEditing(false);currentMemo=null;await load();
+      if(keepEditing){currentMemo=result.memo;dirty=false;syncNativeState();}else{showEditing(false);currentMemo=null;await load();}
       $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':'已保存';setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
     }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;}
-    finally{saving=false;memoEditor.setEditable(true);syncEditControls();}
+    finally{saving=false;memoEditor.setEditable(true);syncEditControls();if(keepEditing)memoEditor.focus();}
   }
   async function cancelEditing(){if(saving)return;saving=true;memoEditor.setEditable(false);syncEditControls();clearTimeout(draftTimer);try{await draftWrites;if(lastDraft&&!await window.memoNote.discardDraft(lastDraft))throw Error('恢复草稿已变化');lastDraft=null;draftError=null;editRevision++;showEditing(false);currentMemo=null;await load();}catch(error){$('#noteWindowStatus').textContent='未能放弃修改：'+error.message;}finally{saving=false;memoEditor.setEditable(true);syncEditControls();}}
   $('#noteContent').ondblclick=event=>{if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
@@ -120,7 +122,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   window.memoNote.onRequestClose(requestClose);
   document.querySelector('.note-window-content').addEventListener('scroll',scheduleDraft);
   window.addEventListener('blur',()=>{flushDraft().catch(()=>{});});
-  document.addEventListener('keydown',e=>{if(e.isComposing)return;if(editing&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();saveEditing();return;}if(editing&&e.key==='Escape'){e.preventDefault();cancelEditing();return;}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('#editNote').click();}});
+  document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229||memoEditor.isComposing())return;if(editing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveEditing({keepEditing:true});return;}if(editing&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();saveEditing();return;}if(editing&&e.key==='Escape'){e.preventDefault();cancelEditing();return;}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('#editNote').click();}});
   $('#editNote').onclick=async()=>{try{await window.memoNote.edit();}catch(error){$('#noteWindowStatus').textContent=error.message;}};
   $('#saveNote').onclick=saveEditing;
   $('#cancelNote').onclick=cancelEditing;

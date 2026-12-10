@@ -192,6 +192,7 @@
       $("#noteWindowStatus").textContent = message;
     }, onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
+        if ($("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         dirty = true;
         syncNativeState();
         $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
@@ -201,6 +202,10 @@
     const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { enabled: () => editing && !saving && !reading, onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     } });
+    const fontZoom = MemoEditor.createFontZoom();
+    document.addEventListener("keydown", (event) => {
+      if (!memoEditor.isComposing()) fontZoom.handle(event);
+    }, true);
     const systemTheme = matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => document.body.classList.toggle("dark", activeTheme === "dark" || activeTheme === "system" && systemTheme.matches);
     systemTheme.addEventListener("change", () => {
@@ -222,6 +227,7 @@
         activeTheme = info.theme;
         applyTheme();
         applyDisplayPreferences(info.display);
+        fontZoom.setBase(MemoCore.displayPreferences(info.display).fontSize);
         $("#floatNote").setAttribute("aria-pressed", String(floating));
         $("#floatNote").title = floating ? "\u53D6\u6D88\u7A97\u53E3\u7F6E\u9876" : "\u7A97\u53E3\u7F6E\u9876";
         $("#floatNote").setAttribute("aria-label", $("#floatNote").title);
@@ -391,7 +397,7 @@
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
     }
-    async function saveEditing() {
+    async function saveEditing({ keepEditing = false } = {}) {
       if (!memoEditor || !currentMemo || !editing || saving || reading) return;
       const content = memoEditor.getText(), document2 = MemoEditor.imageDocument(memoEditor, editImages), html = document2.html;
       if (!content.trim() && !document2.images.length && !currentMemo.audio && !currentMemo.video) {
@@ -402,12 +408,19 @@
         saving = true;
         syncEditControls();
         memoEditor.setEditable(false);
+        $("#noteWindowStatus").textContent = "\u6B63\u5728\u4FDD\u5B58\u2026";
         await flushDraft();
         const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft });
         lastDraft = null;
-        showEditing(false);
-        currentMemo = null;
-        await load();
+        if (keepEditing) {
+          currentMemo = result.memo;
+          dirty = false;
+          syncNativeState();
+        } else {
+          showEditing(false);
+          currentMemo = null;
+          await load();
+        }
         $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
@@ -418,6 +431,7 @@
         saving = false;
         memoEditor.setEditable(true);
         syncEditControls();
+        if (keepEditing) memoEditor.focus();
       }
     }
     async function cancelEditing() {
@@ -508,7 +522,12 @@
       });
     });
     document.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229 || memoEditor.isComposing()) return;
+      if (editing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveEditing({ keepEditing: true });
+        return;
+      }
       if (editing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         saveEditing();

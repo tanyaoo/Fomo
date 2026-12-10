@@ -29,7 +29,7 @@ class NoteWindows {
       const oldInline=new Set([...Core.memoIds(target.content),...Core.memoIds(target.html)]);
       memo.references=(target.references||[]).filter(id=>!oldInline.has(id));
       memo.content=payload.content;memo.html=payload.html;memo.updated=new Date().toISOString();memo.references=Core.refsOf(memo);
-      await this.getStore().save(state,desired);let draftCleared=true;try{draftCleared=await this.getStore().clearNoteDraftIfMatches(entry.id,payload.draft);}catch{draftCleared=false;}if(draftCleared)entry.lastDraft=null;this.notify();this.floatTray?.notify();this.onSaved?.(entry.id);return {draftCleared};
+      const saved=await this.getStore().save(state,desired);let draftCleared=true;try{draftCleared=await this.getStore().clearNoteDraftIfMatches(entry.id,payload.draft);}catch{draftCleared=false;}if(draftCleared)entry.lastDraft=null;this.notify();this.floatTray?.notify();this.onSaved?.(entry.id);return {draftCleared,memo:saved.memos.find(m=>m.id===entry.id)};
     });
     ipcMain.handle('note-window:open',async(event,id)=>{const entry=authorize(event),state=await this.getStore().readState(),links=Core.relationships(state.memos,entry.id),target=Core.resolveRef(state.memos,id);if(!target||!Object.values(links).flat().some(m=>m.id===target.id&&!m.missing))throw Error('无效的引用');return this.open(target.id,false);});
     ipcMain.handle('note-window:float',(event,value)=>{const entry=authorize(event);if(typeof value!=='boolean')throw Error('浮窗状态无效');entry.window.setAlwaysOnTop(value);entry.window.setSkipTaskbar(value);const actual=entry.window.isAlwaysOnTop();if(actual!==value)throw Error('系统未能更改窗口置顶状态，请稍后重试');return actual;});
