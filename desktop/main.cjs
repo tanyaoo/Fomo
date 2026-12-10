@@ -1,4 +1,5 @@
 'use strict';
+if (process.argv.includes('--fomo-dev-preview')) process.env.WRITEOOM_DEV_PREVIEW = '1';
 const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, ipcMain, protocol, net, shell, dialog, session, screen, Notification } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -238,31 +239,41 @@ async function start() {
   const composeWindow=new ComposeWindow({root:app.getAppPath(),getStore:()=>{if(changingLocation||closeRequested||updatePreparing||installApproved||allowClose)throw Error('请等待当前操作结束');return store;},canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,boundsFile:path.join(userDirectory,'compose-window.json'),getNewNoteCloseAfterPublish:()=>newNoteCloseAfterPublish,onShowPublished:(id,bounds)=>noteWindows.open(id,false,bounds),onSaved:id=>{noteWindows.notify();if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);}});
   const devWatchers = [];
   if (!app.isPackaged && process.env.WRITEOOM_DEV_PREVIEW === '1') {
-    let reloadTimer = null, srcTimer = null, building = false;
+    let reloadTimer = null, srcTimer = null, building = false, rebuildPending = false, previewClosed = false;
     const reload = () => {
       clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {
-        if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache();
+        if (!previewClosed && window && !window.isDestroyed()) window.webContents.reloadIgnoringCache();
       }, 180);
     };
     const rebuild = () => {
       clearTimeout(srcTimer);
       srcTimer = setTimeout(() => {
-        if (building) return;
+        if (previewClosed) return;
+        if (building) { rebuildPending = true; return; }
         building = true;
         const child = spawn(process.execPath, [path.join(app.getAppPath(), 'scripts/build-editor.cjs')], {
           cwd: app.getAppPath(), stdio: 'inherit',
           env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
         });
-        child.on('exit', code => { building = false; if (code === 0) reload(); });
+        const finish = code => {
+          building = false;
+          if (previewClosed) return;
+          if (rebuildPending) { rebuildPending = false; rebuild(); }
+          else if (code === 0) reload();
+          else console.error('开发预览构建失败，请检查上面的错误。');
+        };
+        child.once('error', error => { console.error('开发预览构建无法启动：' + error.message); finish(1); });
+        child.once('exit', finish);
       }, 320);
     };
     try {
-      devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'dist'), { recursive: true }, reload));
+      devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'dist'), { recursive: true }, () => { if (!building) reload(); }));
       devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'src'), { recursive: true }, rebuild));
     } catch (error) {
       console.error('开发预览监听失败：' + error.message);
     }
+    window.once('closed',()=>{previewClosed=true;clearTimeout(reloadTimer);clearTimeout(srcTimer);});
   }
   window.once('closed',()=>{clearTimeout(windowSaveTimer);windowSaveTimer=null;devWatchers.forEach(watcher=>watcher.close());composeWindow.close();noteWindows.close();});
   window.on('close', event => {

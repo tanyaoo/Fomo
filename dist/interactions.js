@@ -1133,6 +1133,8 @@
         menu.append(document.createElement("hr"));
         if (window.memoDesktop) add(menu, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
         add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
+        const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");
+        star.setAttribute("aria-pressed", String(!!m.starred));
         if (window.memoDesktop) add(menu, "float", "\u52A0\u5165\u6D6E\u7A97");
         add(menu, "insight", "AI \u6D1E\u5BDF");
         add(menu, "related", "\u76F8\u5173\u7B14\u8BB0");
@@ -1192,27 +1194,33 @@
     }
     let detailEditSession = null;
     function startDetailEditing(m) {
-      if (detailEditSession) {
+      if (detailEditSession && api.editingId()) {
         api.toast("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u5F53\u524D\u7F16\u8F91");
         return false;
       }
+      detailEditSession = null;
       const section = $2("#dialog .note-detail"), card = section?.dataset.detailId === m.id ? section.querySelector(".detail-current-card") : section?.querySelector(`[data-relation-id="${CSS.escape(m.id)}"]`);
       if (!card) return false;
-      const saved = captureDetail(), slot = document.createElement("div");
+      const saved = captureDetail(), scroller = card.closest(".detail-primary-scroll,#detailTabContent"), scrollTop = scroller?.scrollTop || 0, slot = document.createElement("div");
       slot.id = "detailEditSlot";
       slot.dataset.editSlot = m.id;
       card.append(slot);
-      if (!api.edit(m)) {
+      const hiddenChildren = [...card.children].filter((child) => child !== slot && !child.matches(".detail-card-head,.relation-card-head") && !child.hidden);
+      hiddenChildren.forEach((child) => child.hidden = true);
+      if (!api.edit(m) && !api.isEditingId(m.id)) {
         slot.remove();
+        hiddenChildren.forEach((child) => child.hidden = false);
         return false;
       }
+      if (api.editingId() !== m.id) api.restoreInlineDraft?.(m.id);
       detailEditSession = saved;
-      api.render();
-      for (const child of card.children) if (child !== slot && !child.matches(".detail-card-head,.relation-card-head")) child.hidden = true;
       section.querySelectorAll("button").forEach((button) => {
         if (!button.closest("#composer")) button.disabled = true;
       });
+      if ($2("#composer").parentElement !== slot) slot.append($2("#composer"));
+      $2("#composer").hidden = false;
       $2("#editor").focus({ preventScroll: true });
+      if (scroller) scroller.scrollTop = scrollTop;
       return true;
     }
     function finishDetailEdit() {
@@ -1771,10 +1779,10 @@ ${records.slice(0, 6e4)}`;
       if (incoming.length) tabs.push({ key: "quoted", label: "\u88AB\u5F15\u7528", count: incoming.length, notes: incoming });
       if (!tabs.length) tabs.push({ key: "similar", label: "\u76F8\u5173", count: related.length, notes: related.map((item) => item.memo) });
       if (!tabs.some((item) => item.key === tab)) tab = groups.outgoing.length ? "quote" : incoming.length ? "quoted" : "similar";
-      const relationHeading = "", canRandom = !m.deleted && api.state().memos.filter((item) => !item.deleted).length >= 15;
+      const relationHeading = "";
       api.modal("\u7B14\u8BB0\u8BE6\u60C5", `<section class="note-detail" data-detail-id="${m.id}">
       <div class="detail-primary">
-        <div class="detail-section-row"><h3 class="detail-section-label">\u5F53\u524D\u7B14\u8BB0</h3>${canRandom ? '<button id="detailRandomWalk" type="button">\u968F\u673A\u6F2B\u6B65</button>' : ""}</div>
+        <div class="detail-section-row"><h3 class="detail-section-label">\u5F53\u524D\u7B14\u8BB0</h3></div>
         <div class="detail-primary-scroll" id="detailCurrentScroll" tabindex="0">
         <article class="detail-current-card">
         <div class="detail-card-head"><time class="detail-meta" datetime="${m.created}">${esc(cardDate(m.created))}${m.deleted ? " \xB7 \u5728\u56DE\u6536\u7AD9\u4E2D" : ""}</time><span class="note-origin">${sourceLabel(m)}</span><button id="detailActionsToggle" type="button" aria-label="\u5F53\u524D\u7B14\u8BB0\u64CD\u4F5C" aria-haspopup="menu" aria-controls="detailActions" aria-expanded="false">\xB7\xB7\xB7</button></div>
@@ -2091,7 +2099,6 @@ ${records.slice(0, 6e4)}`;
       });
       $2("#detailFloat")?.addEventListener("click", () => addFloat(id));
       $2("#detailRelated").onclick = () => openDetail(id);
-      $2("#detailRandomWalk")?.addEventListener("click", () => api.startRandomWalk(id));
       $2("#detailCopyLink").onclick = () => copyReference(m);
       document.querySelectorAll("[data-detail-image]").forEach((b) => b.onclick = () => api.image(m.images[Number(b.dataset.detailImage)], m.images, Number(b.dataset.detailImage)));
       const provenance = $2("#detailProvenance");

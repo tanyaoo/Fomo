@@ -24,7 +24,7 @@ test("memo body uses the configured PingFang font stack", () => {
 test("light-mode reading and sidebar text keep their compact metrics", () => {
   assert.match(cardsCss, /body\.fomo-shell:not\(\.dark\) :is\(\.memo-content,\.relation-body,#editor\.structured-editor,\.note-editor\.structured-editor\)\{letter-spacing:\.5px\}/);
   assert.match(cardsCss, /body\.fomo-shell:not\(\.dark\):not\(\[data-view=review\]\):not\(\[data-view=random\]\) #memos>\.memo \.memo-content\{letter-spacing:\.5px\}/);
-  assert.match(sidebarCss, /#sidebar \.nav-item \{[^}]*font-size:13px/);
+  assert.match(sidebarCss, /#sidebar \.nav-item \{[^}]*font-size:14px/);
   assert.match(sidebarCss, /#sidebar \.tag-select \{[^}]*font-size:13px/);
   assert.match(sidebarCss, /#sidebar #quickFilters button \{[^}]*font-size:13px/);
   assert.match(sidebarCss, /#sidebar \.sidebar-bottom>\[data-view\] \{[^}]*font-size:13px/);

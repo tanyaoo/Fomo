@@ -11,6 +11,7 @@ names.insight='record-circle';
 names.chat='chat-left-dots-fill';
 Object.assign(names,{share:'box-arrow-up',window:'window-sidebar',float:'pin-angle',history:'clock-history',more:'three-dots',external:'arrow-up-right-circle-fill',backlink:'arrow-down-right-circle-fill',linkedMemo:'arrow-up-left-circle-fill',backlinkedMemo:'arrow-down-right-circle-fill',back:'chevron-left',next:'chevron-right'});
 names.menuEdit='pencil';names.keyboard='keyboard';
+Object.assign(names,{paragraph:'text-paragraph',heading1:'type-h1',heading2:'type-h2',heading3:'type-h3',italic:'type-italic',strike:'type-strikethrough'});
 const icons = Object.fromEntries(Object.entries(names).map(([key,name]) => [key, fs.readFileSync(path.join(root,'node_modules/bootstrap-icons/icons',name+'.svg'),'utf8').replace('<svg ','<svg aria-hidden="true" ')]));
 // Unmodified Lucide 1.8.0 icon nodes, ISC license in vendor/lucide/LICENSE.
 const footprints=JSON.parse(fs.readFileSync(path.join(root,'vendor/lucide/footprints.json'),'utf8'));

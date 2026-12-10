@@ -16,7 +16,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     });
     root.querySelectorAll('a[href^="http"]:not([data-memo-id])').forEach(link=>{if(!/^https?:\/\//i.test(link.textContent.trim()))return;try{link.textContent=new URL(link.href).hostname+'...';link.className='blank-memo-link';}catch{}});
   }
-  const memoEditor=window.MemoEditor?.create($('#noteEditor'),{onFiles:files=>addImages(files),onChange:()=>{if(editing){dirty=true;syncNativeState();$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);}}});
+  const memoEditor=window.MemoEditor?.create($('#noteEditor'),{imageSource:index=>editImages[index]||'',onFiles:files=>addImages(files),onChange:()=>{if(editing){dirty=true;syncNativeState();$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);}}});
   const systemTheme=matchMedia('(prefers-color-scheme: dark)');
   const applyTheme=()=>document.body.classList.toggle('dark',activeTheme==='dark'||(activeTheme==='system'&&systemTheme.matches));
   systemTheme.addEventListener('change',()=>{if(activeTheme==='system')applyTheme();});
@@ -29,9 +29,8 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       $('#noteImages').replaceChildren();$('#noteAnnotations').replaceChildren();
       if(!info.memo){$('#noteDate').textContent='';$('#noteContent').textContent='这条笔记暂不可用。';$('#noteWindowStatus').textContent='';$('#editNote').disabled=true;return;}
       if(editing)return;
-      const m=MemoCore.validate({memos:[info.memo]}).memos[0];currentMemo=m;$('#noteDate').textContent=absoluteNoteDate(m.created);$('#noteWindowTitle').textContent=absoluteNoteDate(m.created);document.title='Fomo · '+absoluteNoteDate(m.created);$('#noteContent').innerHTML=MemoMarkup.rich(m);compactReferences($('#noteContent'),info.links);
+      const m=MemoCore.validate({memos:[info.memo]}).memos[0];currentMemo=m;$('#noteDate').textContent=absoluteNoteDate(m.created);$('#noteWindowTitle').textContent=absoluteNoteDate(m.created);document.title='Fomo · '+absoluteNoteDate(m.created);const html=MemoEditor.prepareImages(m.html||MemoEditor.plainHTML(m.content),m.images);$('#noteContent').innerHTML=MemoMarkup.rich({...m,html},{images:true});$('#noteContent').querySelectorAll('img[data-image-index]').forEach(image=>{const index=Number(image.dataset.imageIndex),src=m.images[index];if(!src){image.remove();return;}image.src=src;image.alt='笔记图片 '+(index+1);image.className='note-inline-image';});compactReferences($('#noteContent'),info.links);
       document.querySelector('.note-origin')?.remove();const origin=document.createElement('span');origin.className='note-origin';origin.textContent=sourceLabel(m);$('#noteDate').after(origin);
-      m.images.forEach((src,index)=>{const image=document.createElement('img');image.src=src;image.alt='笔记图片 '+(index+1);$('#noteImages').append(image);});
       if(m.audio){const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=m.audio;audio.setAttribute('aria-label','笔记语音');$('#noteImages').append(audio);}
       if(m.video){const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src=m.video;video.setAttribute('aria-label','笔记视频');$('#noteImages').append(video);}
       const groups=relationGroups(info.links);
@@ -71,16 +70,16 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     }
     editRevision++;editImages=[...currentMemo.images];
     showEditing(true);renderEditImages();
-    memoEditor.setHTML(currentMemo.html||MemoEditor.plainHTML(currentMemo.content));
+    memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html||MemoEditor.plainHTML(currentMemo.content),editImages));
     dirty=false;syncNativeState();memoEditor.focusTextBlock((position?.index??0)+sourceLine,position?.offset??0);
   }
   async function saveEditing(){
     if(!memoEditor||!currentMemo||!editing||saving||reading)return;
-    const content=memoEditor.getText(),html=memoEditor.getHTML();
-    if(!content.trim()&&!editImages.length&&!currentMemo.audio&&!currentMemo.video){$('#noteWindowStatus').textContent='这里还没有内容，写下一点再保存。';return;}
+    const content=memoEditor.getText(),document=MemoEditor.imageDocument(memoEditor,editImages),html=document.html;
+    if(!content.trim()&&!document.images.length&&!currentMemo.audio&&!currentMemo.video){$('#noteWindowStatus').textContent='这里还没有内容，写下一点再保存。';return;}
     try{
       saving=true;syncEditControls();memoEditor.setEditable(false);
-      await window.memoNote.save({content,html,images:editImages,base:currentMemo});
+      await window.memoNote.save({content,html,images:document.images,base:currentMemo});
       showEditing(false);currentMemo=null;await load();
       $('#noteWindowStatus').textContent='已保存';setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
     }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;}
@@ -109,7 +108,6 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   }
   function renderEditImages(){
     const root=$('#noteEditImages');root.replaceChildren();root.hidden=!editing;
-    editImages.forEach((src,index)=>{const item=document.createElement('div'),image=document.createElement('img'),remove=document.createElement('button');image.src=src;image.alt='图片 '+(index+1);remove.type='button';remove.textContent='移除';remove.disabled=saving||reading;remove.onclick=()=>{if(saving||reading)return;editImages.splice(index,1);dirty=true;syncNativeState();renderEditImages();};item.append(image,remove);root.append(item);});
   }
   async function addImages(files){
     if(!editing||saving||reading)return;
@@ -120,7 +118,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       if(revision!==editRevision||!editing)break;
       const file=list[i];if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>8*1024*1024){failed++;continue;}
       try{const src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onprogress=e=>{if(revision===editRevision&&editing)status.textContent='图片读取中 '+(i+1)+'/'+list.length+(e.lengthComputable?' · '+Math.round(e.loaded/e.total*100)+'%':'');};reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('图片读取失败'));reader.onabort=()=>reject(Error('图片读取已取消'));reader.readAsDataURL(file);});
-        if(revision!==editRevision||!editing)break;const decoded=new Image();decoded.src=src;await decoded.decode();if(revision!==editRevision||!editing)break;editImages.push(src);dirty=true;syncNativeState();added++;
+        if(revision!==editRevision||!editing)break;const decoded=new Image();decoded.src=src;await decoded.decode();if(revision!==editRevision||!editing)break;editImages.push(src);memoEditor.insertImage(editImages.length-1);dirty=true;syncNativeState();added++;
       }catch{failed++;}
     }
     if(revision===editRevision&&editing)status.textContent=failed?'已添加 '+added+' 张，'+failed+' 张未添加（格式、大小或读取失败）；原内容保留。':'';

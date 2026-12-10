@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('memoCompose',{
   close:hasDraft=>ipcRenderer.invoke('compose:close',hasDraft),
   onRequestClose:callback=>{const listener=()=>callback();ipcRenderer.on('compose:request-close',listener);return ()=>ipcRenderer.removeListener('compose:request-close',listener);},
   pin:value=>ipcRenderer.invoke('compose:pin',value),
+  setWritingMode:value=>ipcRenderer.invoke('compose:writing-mode',value),
   tags:()=>ipcRenderer.invoke('compose:tags'),
   references:query=>ipcRenderer.invoke('compose:references',query),
   preferences:()=>ipcRenderer.invoke('compose:preferences'),

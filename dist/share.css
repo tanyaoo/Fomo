@@ -39,7 +39,7 @@ body.fomo-shell #dialog:has(.share-sheet) #dialogBody{padding:0;overflow:hidden;
 .share-context-menu button{display:block;width:100%;padding:9px 12px;text-align:left;color:#444;font-size:13px;border-radius:4px}
 .share-context-menu button:hover,.share-context-menu button:focus-visible{background:#eee;outline:0}
 .share-render-host{position:fixed;left:-20000px;top:0;pointer-events:none;width:360px;z-index:-1}
-.share-document{width:360px;box-sizing:border-box;padding:24px;background:var(--share-paper);color:var(--share-ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;font-size:var(--share-font-size);line-height:1.7;letter-spacing:0;overflow-wrap:anywhere}
+.share-document{width:360px;box-sizing:border-box;padding:24px;background:var(--share-paper);color:var(--share-ink);font-family:"PingFang SC","Fomo HarmonyOS Sans","Microsoft YaHei",sans-serif;font-size:var(--share-font-size);line-height:1.7;letter-spacing:0;overflow-wrap:anywhere}
 .share-card-header{display:flex;justify-content:space-between;align-items:center;height:22px;color:var(--share-accent);margin-bottom:26px;gap:16px}
 .share-brand{display:flex;align-items:center;gap:7px;font-size:17px;line-height:22px;white-space:nowrap}
 .share-brand b{font-weight:600}

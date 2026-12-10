@@ -31,7 +31,7 @@ module.exports=async({window,getStore,userDirectory})=>{
  await evaluate(`document.querySelector('#sortMenu').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);assert.equal(await evaluate(`document.activeElement.id`),'sortButton');assert.equal(await evaluate(`document.querySelector('#sortMenu').matches(':popover-open')`),false);
  await click('[data-id="direct-fixture"] .memo-menu-button');
  assert.equal(await evaluate(`document.querySelector('.memo-menu .menu-meta span').textContent`),'字数统计: 6','a note without references retains its existing count');
- assert.deepEqual(await evaluate(`[...document.querySelectorAll('.memo-menu>button span')].map(e=>e.textContent)`),['分享','编辑','复制','新窗口打开','置顶','加入浮窗','AI 洞察','相关笔记','复制链接','批注','更多','删除']);
+ assert.deepEqual(await evaluate(`[...document.querySelectorAll('.memo-menu>button span')].map(e=>e.textContent)`),['分享','编辑','复制','新窗口打开','置顶','收藏','加入浮窗','AI 洞察','相关笔记','复制链接','批注','更多','删除']);
  await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);await fs.writeFile(path.join(userDirectory,'note-menu.png'),(await window.webContents.capturePage()).toPNG());
  await click('.memo-menu [data-action="more"]');assert.equal(await evaluate(`document.querySelector('.memo-more-menu').hidden`),false);
  await evaluate(`document.querySelector('.memo-more-menu button').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}))`);assert.equal(await evaluate(`document.querySelector('.memo-more-menu').hidden`),true);

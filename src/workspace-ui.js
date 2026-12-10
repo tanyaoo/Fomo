@@ -68,6 +68,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
       add(menu,'edit','编辑','edit');add(menu,'copy','复制','copy');menu.append(document.createElement('hr'));
       if(window.memoDesktop)add(menu,'window','新窗口打开');
       add(menu,'pin',m.pinned?'取消置顶':'置顶');
+      const star=add(menu,'star',m.starred?'取消收藏':'收藏');star.setAttribute('aria-pressed',String(!!m.starred));
       if(window.memoDesktop)add(menu,'float','加入浮窗');
       add(menu,'insight','AI 洞察');
       add(menu,'related','相关笔记');add(menu,'copy-link','复制链接');add(menu,'annotate','批注');
@@ -96,14 +97,15 @@ window.MemoDisplay={apply:applyDisplayPreferences};
   function emptyNote(root,text){const p=document.createElement('p');p.className='detail-empty';p.textContent=text;root.append(p);}
   let detailEditSession=null;
   function startDetailEditing(m){
-    if(detailEditSession){api.toast('请先保存或取消当前编辑');return false;}
+    if(detailEditSession&&api.editingId()){api.toast('请先保存或取消当前编辑');return false;}
+    detailEditSession=null;
     const section=$('#dialog .note-detail'),card=section?.dataset.detailId===m.id?section.querySelector('.detail-current-card'):section?.querySelector(`[data-relation-id="${CSS.escape(m.id)}"]`);if(!card)return false;
-    const saved=captureDetail(),slot=document.createElement('div');slot.id='detailEditSlot';slot.dataset.editSlot=m.id;card.append(slot);
-    if(!api.edit(m)){slot.remove();return false;}
-    detailEditSession=saved;api.render();
-    for(const child of card.children)if(child!==slot&&!child.matches('.detail-card-head,.relation-card-head'))child.hidden=true;
+    const saved=captureDetail(),scroller=card.closest('.detail-primary-scroll,#detailTabContent'),scrollTop=scroller?.scrollTop||0,slot=document.createElement('div');slot.id='detailEditSlot';slot.dataset.editSlot=m.id;card.append(slot);
+    const hiddenChildren=[...card.children].filter(child=>child!==slot&&!child.matches('.detail-card-head,.relation-card-head')&&!child.hidden);hiddenChildren.forEach(child=>child.hidden=true);
+    if(!api.edit(m)&&!api.isEditingId(m.id)){slot.remove();hiddenChildren.forEach(child=>child.hidden=false);return false;}if(api.editingId()!==m.id)api.restoreInlineDraft?.(m.id);
+    detailEditSession=saved;
     section.querySelectorAll('button').forEach(button=>{if(!button.closest('#composer'))button.disabled=true;});
-    $('#editor').focus({preventScroll:true});return true;
+    if($('#composer').parentElement!==slot)slot.append($('#composer'));$('#composer').hidden=false;$('#editor').focus({preventScroll:true});if(scroller)scroller.scrollTop=scrollTop;return true;
   }
   function finishDetailEdit(){if(!detailEditSession)return;const saved=detailEditSession;detailEditSession=null;openDetail(saved.id,saved.tab,true,saved);}
   function shareFromDetail(m){const saved=captureDetail();if(!saved){openShareImage(m,api);return;}saved.returnContext={origin:detailOrigin,trail:[...detailTrail]};detailOrigin=null;detailTrail.length=0;openShareImage(m,api,{onClose:()=>openDetail(saved.id,saved.tab,true,saved)});}
@@ -355,10 +357,10 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     if(incoming.length)tabs.push({key:'quoted',label:'被引用',count:incoming.length,notes:incoming});
     if(!tabs.length)tabs.push({key:'similar',label:'相关',count:related.length,notes:related.map(item=>item.memo)});
     if(!tabs.some(item=>item.key===tab))tab=groups.outgoing.length?'quote':(incoming.length?'quoted':'similar');
-    const relationHeading='',canRandom=!m.deleted&&api.state().memos.filter(item=>!item.deleted).length>=15;
+    const relationHeading='';
     api.modal('笔记详情',`<section class="note-detail" data-detail-id="${m.id}">
       <div class="detail-primary">
-        <div class="detail-section-row"><h3 class="detail-section-label">当前笔记</h3>${canRandom?'<button id="detailRandomWalk" type="button">随机漫步</button>':''}</div>
+        <div class="detail-section-row"><h3 class="detail-section-label">当前笔记</h3></div>
         <div class="detail-primary-scroll" id="detailCurrentScroll" tabindex="0">
         <article class="detail-current-card">
         <div class="detail-card-head"><time class="detail-meta" datetime="${m.created}">${esc(cardDate(m.created))}${m.deleted?' · 在回收站中':''}</time><span class="note-origin">${sourceLabel(m)}</span><button id="detailActionsToggle" type="button" aria-label="当前笔记操作" aria-haspopup="menu" aria-controls="detailActions" aria-expanded="false">···</button></div>
@@ -426,7 +428,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     $('#detailChangeDate')?.addEventListener('click',()=>openDatePicker(m,actionsToggle));$('#detailDelete')?.addEventListener('click',async()=>{if(api.busy())return;if(api.editingId()===id){api.toast('请先保存或取消这条笔记的编辑');return;}const before=MemoCore.clone(api.state());if(await api.commit(MemoCore.batch(before,[id],'delete'))){const after=MemoCore.clone(api.state());$('#dialog').close();api.toast('已移入回收站',()=>api.undo(before,after));}});$('#detailShare').onclick=()=>shareFromDetail(m);$('#detailInsight')?.addEventListener('click',()=>{$('#dialog').close();openMemoInsight(m);});$('#detailHistory').onclick=()=>showHistory(id);$('#detailCopy').onclick=()=>copyValue(memoCopyText(m),memoCopyHTML(m));
     $('#detailWindow')?.addEventListener('click',()=>openWindow(id,false));
     $('#detailPin')?.addEventListener('click',async()=>{if(api.busy())return;const desired=MemoCore.clone(api.state()),target=desired.memos.find(item=>item.id===id);if(!target||target.deleted)return;target.pinned=!target.pinned;if(await api.commit(desired)){const saved=captureDetail();if(saved)openDetail(saved.id,saved.tab,true,saved);}});
-    $('#detailFloat')?.addEventListener('click',()=>addFloat(id));$('#detailRelated').onclick=()=>openDetail(id);$('#detailRandomWalk')?.addEventListener('click',()=>api.startRandomWalk(id));$('#detailCopyLink').onclick=()=>copyReference(m);
+    $('#detailFloat')?.addEventListener('click',()=>addFloat(id));$('#detailRelated').onclick=()=>openDetail(id);$('#detailCopyLink').onclick=()=>copyReference(m);
     document.querySelectorAll('[data-detail-image]').forEach(b=>b.onclick=()=>api.image(m.images[Number(b.dataset.detailImage)],m.images,Number(b.dataset.detailImage)));
     const provenance=$('#detailProvenance');if(provenance){const parent=note(m.annotationOf),b=document.createElement('button');b.type='button';b.innerHTML='<span class="detail-source-label">关联自：</span><span class="ref-arrow" aria-hidden="true">'+icon('external')+'</span>'+(parent?.deleted?'<span class="source-state">回收站</span>':!parent?'<span class="source-state">原笔记暂不可用</span>':'');b.title=parent?sourceSummary(parent):'本地暂时找不到原笔记，引用关系仍保留。';b.setAttribute('aria-label','查看批注来源：'+b.title);b.disabled=!parent||parent.deleted;b.onclick=()=>openDetail(m.annotationOf,'links');provenance.append(b);}
     document.querySelectorAll('[data-relation-open]').forEach(b=>b.onclick=()=>openDetail(b.dataset.relationOpen,b.matches('.relation-parent,.relation-source')?'quoted':'auto'));

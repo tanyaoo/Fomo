@@ -20,7 +20,7 @@ test("quick format popover omits the duplicated quote action", () => {
   assert.deepEqual(buttons(read("dist/index.html"), "formatPopover"), ["bold", "underline", "highlight"]);
 });
 test("tray quick format popover omits the duplicated quote action", () => {
-  assert.deepEqual(buttons(read("dist/compose.html"), "composeFormatPopover"), ["bold", "underline", "highlight"]);
+  assert.deepEqual(buttons(read("dist/compose.html"), "composeFormatPopover"), ["paragraph", "bold", "italic", "underline", "strike", "highlight"]);
 });
 test("tray composer bubble keeps the same tools", () => {
   assert.deepEqual(buttons(read("dist/compose.html"), "composeSelectionToolbar"), order);
