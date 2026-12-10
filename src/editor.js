@@ -1,5 +1,5 @@
 import {createDocumentTools} from './writing-document-tools.js';
-import {createSearchBar} from './writing-navigation.js';
+import {createSearchBar,createOutline} from './writing-navigation.js';
 import WritingMarkdown from './writing-markdown.cjs';
 import {Schema,Slice,Fragment,DOMParser as Parser,DOMSerializer} from 'prosemirror-model';
 import {EditorState,Plugin,TextSelection,NodeSelection} from 'prosemirror-state';
@@ -337,7 +337,7 @@ function create(element,options={}){
       },
       compositionend:()=>{setTimeout(()=>{if(!view.isDestroyed)options.onSelection?.();},0);return false;}
     },
-    dispatchTransaction:transaction=>{const result=view.state.applyTransaction(transaction);view.updateState(result.state);syncEmpty();if(result.transactions.some(tr=>tr.docChanged)||transaction.getMeta(searchPlugin)!==undefined)element.dispatchEvent(new CustomEvent('writing-search-change'));if(!ready||transaction.getMeta(hintPlugin)!==undefined||transaction.getMeta(searchPlugin)!==undefined&&!transaction.docChanged)return;if(result.transactions.some(tr=>tr.docChanged))options.onChange?.();else options.onSelection?.();}
+    dispatchTransaction:transaction=>{const result=view.state.applyTransaction(transaction);view.updateState(result.state);syncEmpty();if(result.transactions.some(tr=>tr.docChanged))element.dispatchEvent(new CustomEvent('writing-document-change'));if(result.transactions.some(tr=>tr.docChanged)||transaction.getMeta(searchPlugin)!==undefined)element.dispatchEvent(new CustomEvent('writing-search-change'));if(!ready||transaction.getMeta(hintPlugin)!==undefined||transaction.getMeta(searchPlugin)!==undefined&&!transaction.docChanged)return;if(result.transactions.some(tr=>tr.docChanged))options.onChange?.();else options.onSelection?.();}
   });
   ready=true;element.classList.add('structured-editor');element.setAttribute('data-structured-editor','true');syncEmpty();
   function runHeading(level){
@@ -356,6 +356,9 @@ function create(element,options={}){
     if(!tr.docChanged)return false;view.focus();view.dispatch(tr.scrollIntoView());return true;
   }
   const api={
+    headings(){const headings=[];view.state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.heading)headings.push({level:node.attrs.level,text:node.textContent,pos});});return headings;},
+    goToHeading(pos){if(!Number.isInteger(pos)||view.state.doc.nodeAt(pos)?.type!==schema.nodes.heading)return false;view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos+1))).setMeta('addToHistory',false).scrollIntoView());view.focus();return true;},
+    visiblePosition(){const box=(element.closest('.note-window-content')||element).getBoundingClientRect(),rect=element.getBoundingClientRect();return view.posAtCoords({left:rect.left+8,top:Math.max(48,box.top+12,rect.top+8)})?.pos??view.state.selection.from;},
     selectedText(){const {from,to}=view.state.selection;return view.state.doc.textBetween(from,to,'\n','\ufffc');},
     searchState(){const found=searchPlugin.getState(view.state);return {query:found.query,caseSensitive:found.caseSensitive,count:found.matches.length,active:found.active,truncated:found.truncated};},
     setSearch(query,caseSensitive=false){view.dispatch(view.state.tr.setMeta(searchPlugin,{query:String(query).slice(0,2000),caseSensitive,active:0}).setMeta('addToHistory',false));return this.searchState();},
@@ -373,7 +376,7 @@ function create(element,options={}){
     insertImage(index){if(!editable||!Number.isInteger(index)||index<0)return;view.focus();const node=schema.nodes.memo_image.create({index}),paragraph=schema.nodes.paragraph,tr=view.state.tr;const {$from}=tr.selection;if($from.parent.type===paragraph){const pos=$from.before(),block=paragraph.create(null,node);if($from.parent.content.size===0)tr.replaceWith(pos,pos+$from.parent.nodeSize,block);else{tr.replaceSelection(new Slice(Fragment.from(block),0,0));}}else tr.replaceSelectionWith(node);view.dispatch(tr.scrollIntoView());this.ensureCaretParagraph();},
     ensureCaretParagraph(){const doc=view.state.doc,last=doc.lastChild;if(!last||last.type!==schema.nodes.paragraph||last.content.size===0||last.lastChild?.type!==schema.nodes.memo_image)return;const tr=view.state.tr.insert(doc.content.size,schema.nodes.paragraph.create());tr.setSelection(TextSelection.near(tr.doc.resolve(tr.doc.content.size-1),-1));view.dispatch(tr.scrollIntoView());},
     insertSoftBreak(){if(!editable)return;view.focus();view.dispatch(view.state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());},
-    setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();options.onChange?.();}},
+    setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();element.dispatchEvent(new CustomEvent('writing-document-change'));options.onChange?.();}},
     setText(text,settings){this.setHTML(plainHTML(text),settings);},
     canInsertHTML(html){return pasteFits(insertHTMLTransaction(html));},
     insertHTML(html){if(!editable)return false;view.dispatch(closeHistory(insertHTMLTransaction(html)).scrollIntoView());view.focus();return true;},
@@ -438,6 +441,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   linkDialog.querySelector('[data-remove]').onclick=()=>{editor.restoreSelection(linkSelection);editor.setLink('');linkDialog.close();onFormat();};
   element.addEventListener('keydown',e=>{if(enabled()&&!e.isComposing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openLink();}});
   createSearchBar(element,editor,{menu,enabled});
+  createOutline(element,editor,{enabled});
   if(onMarkdown&&getDocument)createDocumentTools(element,editor,{menu,enabled,onMarkdown,getDocument});
   menu.classList.add('writing-context-menu');menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','文字格式');
   for(const b of menu.querySelectorAll('[data-format]'))b.innerHTML=formatIcon(b.dataset.format);

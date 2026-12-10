@@ -17,3 +17,21 @@ export function createSearchBar(element,editor,{menu,enabled}){
  for(const [action,label,replace]of [['find','查找（Ctrl+F）',false],['replace','替换（Ctrl+H）',true]]){const b=document.createElement('button');b.type='button';b.dataset.writingAction=action;b.title=label;b.setAttribute('aria-label',label);b.innerHTML=window.memoIcons.search;b.onclick=e=>{e.stopPropagation();open(replace);};menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
  return {open,close};
 }
+
+export function createOutline(element,editor,{enabled}){
+ const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文章大纲';toggle.setAttribute('aria-label','文章大纲');toggle.setAttribute('aria-expanded','false');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
+ const panel=document.createElement('aside');panel.className='writing-outline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
+ const nav=panel.querySelector('nav'),scroller=element.closest('.note-window-content')||element;let headings=[],signature='',timer,frame;
+ const mark=()=>{if(panel.hidden)return;const position=editor.visiblePosition();let active=-1;headings.forEach((heading,i)=>{if(heading.pos<=position)active=i;});for(const [i,b]of [...nav.children].entries()){if(i===active)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');}};
+ const refresh=()=>{if(panel.hidden)return;headings=editor.headings();const next=JSON.stringify(headings);if(next!==signature){signature=next;const selected=[...nav.children].indexOf(document.activeElement);nav.replaceChildren();for(const heading of headings){const b=document.createElement('button');b.type='button';b.textContent=heading.text||'未命名标题';b.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';b.dataset.position=String(heading.pos);b.onclick=()=>{editor.goToHeading(heading.pos);mark();if(innerWidth<1200)close();};nav.append(b);}if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();}panel.querySelector('p').hidden=headings.length>0;mark();};
+ const close=()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');editor.focus();};
+ const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden)panel.hidden=true;if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
+ toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}panel.hidden=false;toggle.setAttribute('aria-expanded','true');refresh();};panel.querySelector('button').onclick=close;
+ nav.onkeydown=e=>{const buttons=[...nav.children],index=buttons.indexOf(document.activeElement);let next;if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
+ element.addEventListener('writing-document-change',()=>{clearTimeout(timer);if(!panel.hidden)timer=setTimeout(refresh,120);});
+ scroller.addEventListener('scroll',()=>{if(panel.hidden||frame)return;frame=requestAnimationFrame(()=>{frame=null;mark();});},{passive:true});
+ new MutationObserver(syncMode).observe(document.body,{attributes:true,attributeFilter:['class']});syncMode();
+ return {toggle,close,refresh};
+}

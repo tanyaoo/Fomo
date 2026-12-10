@@ -26,8 +26,17 @@ if(typeof electron==='string'){
    assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.setSearch('左'+String.fromCharCode(0xfffc)+'右').count`),0);
    await press(win,'Escape');assert.ok(await ev(win,`document.querySelector('.writing-search-bar').hidden&&document.activeElement===document.querySelector('${selector}')`));
    await ev(win,`document.querySelector('${selector}').dispatchEvent(new KeyboardEvent('keydown',{key:'h',ctrlKey:true,isComposing:true,bubbles:true,cancelable:true}))`);assert.ok(await ev(win,'document.querySelector(".writing-search-bar").hidden'));
+   const outlineHtml='<h1>文章标题</h1><p>'+('正文内容。'.repeat(100))+'</p><h2>第一节</h2><p>论点</p><h3>补充材料</h3><p>材料</p><h2>第二节</h2><p>结论</p>';
+   await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(outlineHtml)})`);assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
+   win.setContentSize(1360,800);await ev(win,'document.querySelector(".writing-outline-toggle").click()');await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===4'));
+   await ev(win,`document.querySelector('${selector}').memoEditor.focusTextBlock(0,4);document.querySelector('${selector}').memoEditor.insertText('已改')`);await wait(()=>ev(win,'document.querySelector(".writing-outline nav button").textContent.includes("已改")'));
+   await ev(win,'document.querySelector(".writing-outline nav button:last-child").click()');assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.getSelection().anchor>10`));
+   await ev(win,`document.querySelector('${selector}').memoEditor.command('undo')`);assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),outlineHtml);
+   for(const width of [380,1360])for(const dark of [false,true]){win.setContentSize(width,800);await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,viewport:innerWidth};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width===1360)assert.ok(geometry.width<=680.1);}
+   fs.writeFileSync(path.join(directory,selector.slice(1)+'-outline.png'),(await win.webContents.capturePage()).toPNG());
+   await ev(win,'document.querySelector(".writing-outline>div button").click()');assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
-  console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME');console.log('Evidence: '+directory);app.exit(0);
+  console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at 380/1360px in both themes');console.log('Evidence: '+directory);app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});require('../desktop/main.cjs');
 }
