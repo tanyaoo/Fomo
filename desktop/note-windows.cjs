@@ -50,7 +50,7 @@ class NoteWindows {
     const requested=bounds?this.safeBounds(bounds):null;
     const existing=[...this.windows.values()].find(e=>e.id===id);if(existing){if(requested)existing.window.setBounds(requested);existing.window.setAlwaysOnTop(floating);existing.window.webContents.send('note-window:changed');existing.window.show();existing.window.focus();onShown?.(existing.window);return true;}
     const view=new BrowserWindow({...(requested||{width:560,height:720}),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.windows.set(view.webContents.id,{window:view,id});installEditContextMenu(view);
+    this.windows.set(view.webContents.id,{window:view,id});view.__fomoCustomContextMenu=true;installEditContextMenu(view);
     view.on('close',event=>{
       const entry=this.windows.get(view.webContents.id);if(!entry||entry.allowClose)return;
       if(entry.saving){event.preventDefault();return;}

@@ -198,6 +198,9 @@
         scheduleDraft();
       }
     }, onSelection: scheduleDraft });
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { enabled: () => editing && !saving && !reading, onFormat: () => {
+      $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
+    } });
     const systemTheme = matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => document.body.classList.toggle("dark", activeTheme === "dark" || activeTheme === "system" && systemTheme.matches);
     systemTheme.addEventListener("change", () => {
@@ -338,6 +341,7 @@
       $("#noteFormatBar").hidden = !on;
       $("#editNote").hidden = on;
       document.body.classList.toggle("note-editing", on);
+      placeSaveActions();
       if (on) $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }
     function textblockPosition(event, content) {
@@ -459,7 +463,19 @@
       }
     };
     let longMode = false;
+    function placeSaveActions() {
+      const actions = $("#noteSaveActions");
+      if (longMode) {
+        document.querySelector(".note-window-toolbar>div").prepend(actions);
+        actions.hidden = !editing;
+        formatting.hide();
+      } else {
+        $("#noteFormatBar").append(actions);
+        actions.hidden = false;
+      }
+    }
     function updateWritingMode() {
+      placeSaveActions();
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
       button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
@@ -518,7 +534,12 @@
     $("#saveNote").onclick = saveEditing;
     $("#cancelNote").onclick = cancelEditing;
     $("#noteTag").onclick = () => memoEditor.insertText("#");
-    $("#noteBold").onclick = () => memoEditor.command("bold");
+    $("#noteBold").setAttribute("aria-label", "\u6587\u5B57\u683C\u5F0F");
+    $("#noteBold").title = "\u6587\u5B57\u683C\u5F0F";
+    $("#noteBold").onclick = () => {
+      const r = $("#noteBold").getBoundingClientRect();
+      formatting.show(r.left, r.top - 130);
+    };
     $("#noteList").onclick = () => memoEditor.command("list");
     $("#noteNumber").onclick = () => memoEditor.command("number");
     function syncNativeState() {

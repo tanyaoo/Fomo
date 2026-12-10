@@ -26,6 +26,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     root.querySelectorAll('a[href^="http"]:not([data-memo-id])').forEach(link=>{if(!/^https?:\/\//i.test(link.textContent.trim()))return;try{link.textContent=new URL(link.href).hostname+'...';link.className='blank-memo-link';}catch{}});
   }
   const memoEditor=window.MemoEditor?.create($('#noteEditor'),{imageSource:index=>editImages[index]||'',onMessage:message=>{$('#noteWindowStatus').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{if(editing){dirty=true;syncNativeState();$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);scheduleDraft();}},onSelection:scheduleDraft});
+  const formatting=MemoEditor.createFormatMenu($('#noteEditor'),memoEditor,{enabled:()=>editing&&!saving&&!reading,onFormat:()=>{$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);}});
   const systemTheme=matchMedia('(prefers-color-scheme: dark)');
   const applyTheme=()=>document.body.classList.toggle('dark',activeTheme==='dark'||(activeTheme==='system'&&systemTheme.matches));
   systemTheme.addEventListener('change',()=>{if(activeTheme==='system')applyTheme();});
@@ -64,7 +65,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     editing=on;if(!on){dirty=false;draftReady=false;clearTimeout(draftTimer);}syncNativeState();
     $('#noteContent').hidden=on;$('#noteImages').hidden=on;$('#noteAnnotations').hidden=on;
     $('#noteEditor').hidden=!on;$('#noteEditImages').hidden=!on;$('#noteFormatBar').hidden=!on;$('#editNote').hidden=on;
-    document.body.classList.toggle('note-editing',on);
+    document.body.classList.toggle('note-editing',on);placeSaveActions();
     if(on)$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);
   }
   function textblockPosition(event,content){
@@ -107,7 +108,8 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#noteContent').onclick=event=>{const link=event.target.closest('a[data-memo-id]');if(link){event.preventDefault();open(link.dataset.memoId);}};
   $('#floatNote').onclick=async()=>{try{await window.memoNote.setFloating(!floating);await load();}catch(error){$('#noteWindowStatus').textContent=error.message;}};
   let longMode=false;
-  function updateWritingMode(){const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换短笔记模式':'切换长文编辑模式';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));}
+  function placeSaveActions(){const actions=$('#noteSaveActions');if(longMode){document.querySelector('.note-window-toolbar>div').prepend(actions);actions.hidden=!editing;formatting.hide();}else{$('#noteFormatBar').append(actions);actions.hidden=false;}}
+  function updateWritingMode(){placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换短笔记模式':'切换长文编辑模式';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));}
   $('#noteWritingMode').onclick=async()=>{
     const button=$('#noteWritingMode');if(saving||reading)return;button.disabled=true;
     try{longMode=await window.memoNote.writingMode(!longMode);updateWritingMode();if(longMode)startEditing();memoEditor.focus();scheduleDraft();}
@@ -123,7 +125,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#saveNote').onclick=saveEditing;
   $('#cancelNote').onclick=cancelEditing;
   $('#noteTag').onclick=()=>memoEditor.insertText('#');
-  $('#noteBold').onclick=()=>memoEditor.command('bold');
+  $('#noteBold').setAttribute('aria-label','文字格式');$('#noteBold').title='文字格式';$('#noteBold').onclick=()=>{const r=$('#noteBold').getBoundingClientRect();formatting.show(r.left,r.top-130);};
   $('#noteList').onclick=()=>memoEditor.command('list');
   $('#noteNumber').onclick=()=>memoEditor.command('number');
   function syncNativeState(){window.memoNote.editState({dirty:editing&&(dirty||reading),saving:saving||reading}).catch(()=>{});}

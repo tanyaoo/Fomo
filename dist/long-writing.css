@@ -1,0 +1,39 @@
+/* Shared long-form rhythm; compact composer geometry remains unchanged. */
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent){line-height:var(--writing-line-height,var(--memo-line-height,1.8));letter-spacing:.5px}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) p{margin:0 0 .5em}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent)>:first-child{margin-top:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) :is(h1,h2,h3,h4,h5,h6){margin:.8em 0 .35em;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h1{font-size:1.4em}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h2{font-size:1.25em}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h3{font-size:1.125em}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) :is(h4,h5,h6){font-size:1em}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) :is(ul,ol){margin:0 0 .5em;padding-left:var(--memo-ul-padding-left,22px)}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li{margin:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li p{margin:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) blockquote{margin:0 0 .5em;padding:0 0 0 10px;border-left:2px solid #efefef;color:inherit;background:none}
+body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-left-color:#9d9d9d}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) blockquote :is(p,li){line-height:1.5!important}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) code{font-family:Consolas,"SFMono-Regular",monospace;font-size:.9em;background:#f3f3f3;padding:2px 5px;border-radius:3px}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) pre{margin:.75em 0;padding:10px 12px;background:#f6f6f6;border-radius:6px;font-size:.9em;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) pre code{font-size:1em;background:none;padding:0}
+body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#noteEditor,#noteContent) :is(code,pre){background:#2b2b2b}
+body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#noteEditor,#noteContent) pre code{background:none}
+body.fomo-shell.note-window #noteSaveActions{display:flex;align-items:center;gap:6px;flex:none}
+body.fomo-shell.note-window #noteSaveActions[hidden]{display:none}
+body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote{width:34px;min-width:34px;height:22px;min-height:22px;padding:0;margin:0;border-radius:5px;background:var(--green);color:#fff}
+body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote svg{width:11px;height:11px;margin:0;transform:rotate(45deg)}
+body.fomo-shell.note-window.long-writing .note-window-toolbar #cancelNote{width:auto;min-width:0;height:22px;min-height:22px;padding:2px 4px;font-size:12px}
+body.fomo-shell.note-window.long-writing.note-editing #noteFormatBar{display:none!important}
+body.fomo-shell.note-window.long-writing.note-editing .note-window-content{margin-bottom:16px;border-radius:12px}
+body.fomo-shell.note-window #noteWindowStatus{flex:none;margin:0 16px 8px;font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+body.fomo-shell.note-window #noteWindowStatus:empty{display:none}
+.writing-context-menu{position:fixed;z-index:60;display:grid;grid-template-columns:repeat(5,30px);gap:2px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);box-shadow:0 6px 22px #0002;color:var(--muted,#666)}
+.writing-context-menu[hidden]{display:none!important}
+.writing-context-menu button{display:grid;place-items:center;width:30px;min-width:30px;height:30px;min-height:30px;padding:3px;border:0;border-radius:4px;background:none;color:inherit;cursor:pointer}
+.writing-context-menu button:hover,.writing-context-menu button[aria-pressed=true]{background:var(--hover)}
+.writing-context-menu button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.writing-context-menu svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+body.fomo-shell.note-window .note-window-toolbar #saveNote:focus-visible,body.fomo-shell.note-window #noteBold:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+/* Keep the effective writing column 680px, excluding surrounding window whitespace. */
+body.compose-window.long-writing #trayComposer{top:44px}
+body.compose-window.long-writing #composeEditor{padding:16px 0}
