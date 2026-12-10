@@ -6,8 +6,8 @@ const {FloatTray}=require('./float-tray.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const VIEW='fomo://app/note.html';
 class NoteWindows {
-  constructor({root,getStore,onEdit,onCompose,onSaved}){
-    this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
+  constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds}){
+    this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.getComposeBounds=getComposeBounds;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
     const authorize=event=>{const entry=this.windows.get(event.sender.id);if(!entry||event.senderFrame!==entry.window.webContents.mainFrame||event.senderFrame.url!==VIEW)throw Error('拒绝非笔记窗口请求');return entry;};
     ipcMain.handle('note-window:edit-state',(event,value)=>{const entry=authorize(event);entry.dirty=value?.dirty===true;entry.saving=value?.saving===true;return true;});
     ipcMain.handle('note-window:write-draft',async(event,value)=>{const entry=authorize(event);entry.lastDraft=await this.getStore().writeNoteDraft(entry.id,value);return entry.lastDraft;});
@@ -48,8 +48,9 @@ class NoteWindows {
     const state=await this.getStore().readState(),memo=Core.resolveRef(state.memos,id);if(!memo)throw Error('找不到这条笔记');id=memo.id;
     if(floating)return this.floatTray.add(id);
     const requested=bounds?this.safeBounds(bounds):null;
+    const composeBounds=!requested&&this.getComposeBounds?await this.getComposeBounds():null;
     const existing=[...this.windows.values()].find(e=>e.id===id);if(existing){if(requested)existing.window.setBounds(requested);existing.window.setAlwaysOnTop(floating);existing.window.webContents.send('note-window:changed');existing.window.show();existing.window.focus();onShown?.(existing.window);return true;}
-    const view=new BrowserWindow({...(requested||{width:560,height:720}),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+    const view=new BrowserWindow({...(requested||(composeBounds?{width:composeBounds.width,height:composeBounds.height}:{width:544,height:774})),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
     this.windows.set(view.webContents.id,{window:view,id});view.__fomoCustomContextMenu=true;installEditContextMenu(view);
     view.on('close',event=>{
       const entry=this.windows.get(view.webContents.id);if(!entry||entry.allowClose)return;
