@@ -942,3 +942,6 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 /* Use the same translucent green for selected text throughout Fomo. */
 .fomo-shell::selection,.fomo-shell *::selection {background-color:rgba(74,155,105,.16)}
 .fomo-shell.dark::selection,.fomo-shell.dark *::selection {background-color:rgba(103,190,139,.22)}
+
+/* Shared, quiet link editing in long writing windows. */
+.writing-link-dialog{width:min(380px,calc(100vw - 32px));border:1px solid var(--line,#ddd);border-radius:12px;background:var(--surface,#fff);color:var(--text,#333);padding:20px;font:inherit;box-shadow:0 12px 40px #0003}.writing-link-dialog::backdrop{background:#0003}.writing-link-dialog label{display:grid;gap:10px}.writing-link-dialog input{width:100%;padding:8px;border:1px solid var(--line,#ddd);border-radius:6px;background:transparent;color:inherit;font:inherit}.writing-link-dialog form>div{display:flex;justify-content:flex-end;gap:8px}.writing-link-dialog button{font:inherit;padding:6px 10px;border:0;border-radius:6px;background:var(--hover,#eee);color:inherit}.writing-link-dialog .primary-button{background:var(--green,#4d9169);color:#fff}.writing-link-dialog [role=status]{color:var(--muted,#888);font-size:12px}
