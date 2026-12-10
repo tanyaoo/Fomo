@@ -72,6 +72,7 @@
     "test:cards": "node scripts/test-card-layout.cjs",
     "test:share-images": "node scripts/test-share-images.cjs",
     "test:detail-relations": "node scripts/test-detail-relations.cjs",
+    "test:writing-structures": "node scripts/test-writing-structures.cjs",
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",
     "test:writing-links": "node scripts/test-writing-links.cjs",

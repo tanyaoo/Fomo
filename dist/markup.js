@@ -44,7 +44,7 @@
       }
       walk(child);
       if(!allowed.has(child.tagName)){child.replaceWith(...child.childNodes);continue;}
-      const id=child.getAttribute('data-memo-id'),href=child.getAttribute('href'),imageIndex=child.getAttribute('data-image-index');
+      const id=child.getAttribute('data-memo-id'),href=child.getAttribute('href'),imageIndex=child.getAttribute('data-image-index'),language=child.getAttribute('data-language')||(/^language-([a-zA-Z0-9_+-]{1,40})$/.exec(child.className||'')||[])[1];
       if(child.tagName==='IMG'){
         if(!images||!/^\d{1,6}$/.test(imageIndex||'')){child.remove();continue;}
         for(const a of [...child.attributes])child.removeAttribute(a.name);
@@ -53,6 +53,7 @@
       const reference=child.tagName==='A'&&typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);
       const link=child.tagName==='A'&&typeof href==='string'&&/^(https?:\/\/|mailto:)/i.test(href);
       for(const a of [...child.attributes])if(!(child.tagName==='OL'&&a.name==='start'&&/^\d{1,6}$/.test(a.value)))child.removeAttribute(a.name);
+      if(['PRE','CODE'].includes(child.tagName)&&language&&/^[a-zA-Z0-9_+-]{1,40}$/.test(language))child.setAttribute('data-language',language);
       if(reference){child.setAttribute('data-memo-id',id);child.setAttribute('href','fomo://note/'+id);child.className='memo-reference';}
       else if(link){child.setAttribute('href',href);child.setAttribute('target','_blank');child.setAttribute('rel','noopener noreferrer');}
       else if(child.tagName==='A')child.replaceWith(...child.childNodes);

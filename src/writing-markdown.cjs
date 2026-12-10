@@ -28,7 +28,8 @@ function fromMarkdown(source,{images=[],tables=false}={}){
    const ref=/^fomo:\/\/note\/([a-zA-Z0-9-]{1,100})$/.exec(href);
    return '<a href="'+escapeHTML(href)+'"'+(ref?' data-memo-id="'+ref[1]+'"':'')+'>'+children+'</a>';
   }
-  const attributes=name==='ol'&&/^\d+$/.test(attrs.start||'')?' start="'+attrs.start+'"':name==='code'&&/^language-[a-zA-Z0-9_+-]{1,40}$/.test(attrs.class||'')?' data-language="'+attrs.class.slice(9)+'"':'';
+  const codeLanguage=attrs['data-language']||(/^language-([a-zA-Z0-9_+-]{1,40})$/.exec(attrs.class||'')||[])[1]||'';
+  const attributes=name==='ol'&&/^\d+$/.test(attrs.start||'')?' start="'+attrs.start+'"':['pre','code'].includes(name)&&/^[a-zA-Z0-9_+-]{1,40}$/.test(codeLanguage)?' data-language="'+codeLanguage+'"':'';
   return '<'+name+attributes+'>'+children+(name==='br'||name==='hr'?'':'</'+name+'>');
  };
  const html=parseDocument(parser.render(source)).children.map(sanitize).join('');

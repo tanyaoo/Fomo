@@ -1,5 +1,5 @@
 'use strict';
-const {dialog}=require('electron');
+const {dialog,clipboard}=require('electron');
 const {atomicWrite}=require('./file-store.cjs');
 async function exportMarkdown(window,payload){
  if(!payload||typeof payload.content!=='string'||payload.content.length>48000000||typeof payload.name!=='string')throw Error('Markdown 导出内容无效');
@@ -8,4 +8,5 @@ async function exportMarkdown(window,payload){
  if(result.canceled||!result.filePath)return false;
  await atomicWrite(result.filePath,payload.content);return true;
 }
-module.exports={exportMarkdown};
+function copyText(value){if(typeof value!=='string'||value.length>1000000)throw Error('复制内容过长');clipboard.writeText(value);return true;}
+module.exports={exportMarkdown,copyText};
