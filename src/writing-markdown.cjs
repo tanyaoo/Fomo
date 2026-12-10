@@ -49,7 +49,7 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
   if(name==='s'||name==='del')return wrap(value,'~~');
   if(name==='u'||name==='mark')return '<'+name+'>'+value+'</'+name+'>';
   if(name==='code'){const raw=text(node),fence='`'.repeat(Math.max(1,...Array.from(raw.matchAll(/`+/g),m=>m[0].length+1)));return fence+' '+raw+' '+fence;}
-  if(name==='br')return '  \n';
+  if(name==='br')return String.fromCharCode(32,32,10);
   if(name==='a'&&safeURL(attrs.href))return '['+value+'](<'+attrs.href.replace(/>/g,'%3E')+'>)';
   if(name==='img'){
    const index=Number(attrs['data-image-index']);if(!Number.isInteger(index)||index<0||!imageURL(index))return '';

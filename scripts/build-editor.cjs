@@ -26,6 +26,6 @@ for(const directory of [...packages].sort()){
   const info=JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'));
   const license=['LICENSE','LICENSE.md','LICENSE.txt','LICENSE-MIT.txt','license'].map(name=>path.join(directory,name)).find(file=>fs.existsSync(file));
   if(!license&&info.name!=='lazy-val')throw Error('缺少依赖许可：'+info.name);
-  text+='\n## '+info.name+' '+info.version+'\n\n'+(license?fs.readFileSync(license,'utf8').trim():'Package metadata declares MIT; author: Vladimir Krivosheev. The published package omits a LICENSE file. Source: https://github.com/develar/lazy-val.\n\n'+fs.readFileSync(path.join(root,'node_modules/electron-updater/LICENSE'),'utf8').trim())+'\n';
+  text+='\n## '+info.name+' '+info.version+'\n\n'+(license?fs.readFileSync(license,'utf8').trim().split('\n').map(line=>line.trimEnd()).join('\n'):'Package metadata declares MIT; author: Vladimir Krivosheev. The published package omits a LICENSE file. Source: https://github.com/develar/lazy-val.\n\n'+fs.readFileSync(path.join(root,'node_modules/electron-updater/LICENSE'),'utf8').trim())+'\n';
 }
 fs.writeFileSync(notice,text);
