@@ -157,6 +157,26 @@ class FileStore {
     });
   }
   readDraft() { return this.serialize(async () => {const value=await this.readJSON(path.join(this.directory,'draft.json'));if(value!==undefined&&(!value||typeof value.current?.content!=='string'))throw Error('草稿格式无效，原文件仍然保留');return value;}); }
+  noteDraftFile(id) {
+    if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(id))throw Error('恢复草稿标识无效');
+    return path.join(this.directory,'note-drafts',id+'.json');
+  }
+  validateNoteDraft(id,value) {
+    if(!validComposeDraft(value)||!value.base||value.base.id!==id)throw Error('笔记恢复草稿无效，原文件已保留');
+    Core.validate({memos:[value.base]});
+    if(value.selection&&(!Number.isInteger(value.selection.anchor)||!Number.isInteger(value.selection.head)))throw Error('恢复草稿选区无效');
+    if(value.scrollTop!==undefined&&(!Number.isFinite(value.scrollTop)||value.scrollTop<0))throw Error('恢复草稿位置无效');
+    return value;
+  }
+  readNoteDraft(id) {
+    return this.serialize(async()=>{const value=await this.readJSON(this.noteDraftFile(id));return value===undefined?null:this.validateNoteDraft(id,value);});
+  }
+  writeNoteDraft(id,value) {
+    return this.serialize(async()=>{const file=this.noteDraftFile(id);this.validateNoteDraft(id,value);const existing=await this.readJSON(file);if(existing!==undefined)this.validateNoteDraft(id,existing);await atomicWrite(file,JSON.stringify(value),this.io);return value;});
+  }
+  clearNoteDraftIfMatches(id,expected) {
+    return this.serialize(async()=>{const file=this.noteDraftFile(id),current=await this.readJSON(file);if(current===undefined)return true;this.validateNoteDraft(id,current);if(JSON.stringify(current)!==JSON.stringify(expected))return false;await this.io.unlink(file);return true;});
+  }
   composeDraft(value) {
     return this.serialize(async () => {
       if (!validComposeDraft(value)) throw Error('新建窗口草稿格式无效');

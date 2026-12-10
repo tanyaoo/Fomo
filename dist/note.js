@@ -134,6 +134,39 @@
     });
     const $ = (selector) => document.querySelector(selector);
     let floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
+    let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null;
+    function queueDraft() {
+      clearTimeout(draftTimer);
+      draftTimer = null;
+      if (!editing || !dirty || !draftReady) return;
+      const doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: document.querySelector(".note-window-content").scrollTop, longMode };
+      draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
+        lastDraft = saved;
+        draftError = null;
+      }).catch((error) => {
+        draftError = error;
+        $("#noteWindowStatus").textContent = "\u6062\u590D\u8349\u7A3F\u4FDD\u5B58\u5931\u8D25\uFF1A" + error.message;
+      });
+    }
+    function scheduleDraft() {
+      if (!editing || !dirty || !draftReady) return;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(queueDraft, 300);
+    }
+    async function flushDraft() {
+      queueDraft();
+      await draftWrites;
+      if (draftError) throw draftError;
+    }
+    async function requestClose() {
+      if (saving || reading) return;
+      try {
+        await flushDraft();
+        await window.memoNote.close();
+      } catch (error) {
+        $("#noteWindowStatus").textContent = "\u5173\u95ED\u5931\u8D25\uFF0C\u5185\u5BB9\u4ECD\u4FDD\u7559\uFF1A" + error.message;
+      }
+    }
     function compactReferences(root, links) {
       const rows = Object.values(links || {}).flat(), map = new Map(rows.flatMap((item) => [[item.id, item], ...item.sourceSlug ? [[item.sourceSlug, item]] : []]));
       root.querySelectorAll("a[data-memo-id]").forEach((link) => {
@@ -160,8 +193,9 @@
         dirty = true;
         syncNativeState();
         $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
+        scheduleDraft();
       }
-    } });
+    }, onSelection: scheduleDraft });
     const systemTheme = matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => document.body.classList.toggle("dark", activeTheme === "dark" || activeTheme === "system" && systemTheme.matches);
     systemTheme.addEventListener("change", () => {
@@ -255,14 +289,44 @@
           }
         }
         $("#editNote").disabled = m.deleted;
-        $("#noteWindowStatus").textContent = m.deleted ? "\u539F\u7B14\u8BB0\u5728\u56DE\u6536\u7AD9\u4E2D\uFF0C\u53EF\u56DE\u4E3B\u7A97\u53E3\u6062\u590D\u3002" : "";
+        $("#noteWindowStatus").textContent = m.deleted ? "\u539F\u7B14\u8BB0\u5728\u56DE\u6536\u7AD9\u4E2D\uFF0C\u53EF\u56DE\u4E3B\u7A97\u53E3\u6062\u590D\u3002" : info.draftError ? "\u6062\u590D\u8349\u7A3F\u8BFB\u53D6\u5931\u8D25\uFF0C\u539F\u6587\u4EF6\u5DF2\u4FDD\u7559\uFF1A" + info.draftError : "";
+        if (info.draft && !m.deleted) {
+          const recovered = info.draft;
+          if (recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images)) {
+            await window.memoNote.discardDraft(recovered);
+            return;
+          }
+          currentMemo = recovered.base;
+          lastDraft = recovered;
+          draftReady = false;
+          editImages = [...recovered.images];
+          showEditing(true);
+          memoEditor.setHTML(MemoEditor.prepareImages(recovered.html || MemoEditor.plainHTML(recovered.content), editImages));
+          memoEditor.restoreSelection(recovered.selection);
+          memoEditor.focus();
+          dirty = true;
+          draftReady = true;
+          syncNativeState();
+          if (recovered.longMode) {
+            longMode = await window.memoNote.writingMode(true);
+            updateWritingMode();
+          }
+          requestAnimationFrame(() => {
+            document.querySelector(".note-window-content").scrollTop = recovered.scrollTop || 0;
+          });
+          $("#noteWindowStatus").textContent = JSON.stringify(recovered.base) === JSON.stringify(m) ? "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539" : "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539\uFF1B\u539F\u7B14\u8BB0\u5DF2\u66F4\u65B0\uFF0C\u63D0\u4EA4\u65F6\u5C06\u68C0\u67E5\u51B2\u7A81";
+        }
       } catch (error) {
         if (revision === loadRevision) $("#noteWindowStatus").textContent = "\u65E0\u6CD5\u8BFB\u53D6\uFF1A" + error.message;
       }
     }
     function showEditing(on) {
       editing = on;
-      if (!on) dirty = false;
+      if (!on) {
+        dirty = false;
+        draftReady = false;
+        clearTimeout(draftTimer);
+      }
       syncNativeState();
       $("#noteContent").hidden = on;
       $("#noteImages").hidden = on;
@@ -310,12 +374,14 @@
           }
         }
       }
+      draftReady = false;
       editRevision++;
       editImages = [...currentMemo.images];
       showEditing(true);
       renderEditImages();
       memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
       dirty = false;
+      draftReady = true;
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
     }
@@ -330,11 +396,13 @@
         saving = true;
         syncEditControls();
         memoEditor.setEditable(false);
-        await window.memoNote.save({ content, html, images: document2.images, base: currentMemo });
+        await flushDraft();
+        const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft });
+        lastDraft = null;
         showEditing(false);
         currentMemo = null;
         await load();
-        $("#noteWindowStatus").textContent = "\u5DF2\u4FDD\u5B58";
+        $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         }, 1800);
@@ -346,12 +414,28 @@
         syncEditControls();
       }
     }
-    function cancelEditing() {
+    async function cancelEditing() {
       if (saving) return;
-      editRevision++;
-      showEditing(false);
-      currentMemo = null;
-      load();
+      saving = true;
+      memoEditor.setEditable(false);
+      syncEditControls();
+      clearTimeout(draftTimer);
+      try {
+        await draftWrites;
+        if (lastDraft && !await window.memoNote.discardDraft(lastDraft)) throw Error("\u6062\u590D\u8349\u7A3F\u5DF2\u53D8\u5316");
+        lastDraft = null;
+        draftError = null;
+        editRevision++;
+        showEditing(false);
+        currentMemo = null;
+        await load();
+      } catch (error) {
+        $("#noteWindowStatus").textContent = "\u672A\u80FD\u653E\u5F03\u4FEE\u6539\uFF1A" + error.message;
+      } finally {
+        saving = false;
+        memoEditor.setEditable(true);
+        syncEditControls();
+      }
     }
     $("#noteContent").ondblclick = (event) => {
       if (event.target.closest("a,button,input,textarea")) return;
@@ -373,18 +457,24 @@
       }
     };
     let longMode = false;
+    function updateWritingMode() {
+      const button = $("#noteWritingMode");
+      document.body.classList.toggle("long-writing", longMode);
+      button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
+      button.title = longMode ? "\u5207\u6362\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u957F\u6587\u7F16\u8F91\u6A21\u5F0F";
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", String(longMode));
+    }
     $("#noteWritingMode").onclick = async () => {
       const button = $("#noteWritingMode");
       if (saving || reading) return;
       button.disabled = true;
       try {
         longMode = await window.memoNote.writingMode(!longMode);
-        document.body.classList.toggle("long-writing", longMode);
-        button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
-        button.title = longMode ? "\u5207\u6362\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u957F\u6587\u7F16\u8F91\u6A21\u5F0F";
-        button.setAttribute("aria-label", button.title);
-        button.setAttribute("aria-pressed", String(longMode));
+        updateWritingMode();
         if (longMode) startEditing();
+        memoEditor.focus();
+        scheduleDraft();
       } catch (error) {
         $("#noteWindowStatus").textContent = error.message;
       } finally {
@@ -392,7 +482,13 @@
       }
     };
     $("#composeNote").onclick = () => window.memoNote.compose().catch((e) => $("#noteWindowStatus").textContent = e.message);
-    $("#closeNote").onclick = () => window.memoNote.close();
+    $("#closeNote").onclick = requestClose;
+    window.memoNote.onRequestClose(requestClose);
+    document.querySelector(".note-window-content").addEventListener("scroll", scheduleDraft);
+    window.addEventListener("blur", () => {
+      flushDraft().catch(() => {
+      });
+    });
     document.addEventListener("keydown", (e) => {
       if (e.isComposing) return;
       if (editing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
