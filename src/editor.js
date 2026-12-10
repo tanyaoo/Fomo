@@ -1,5 +1,5 @@
-import {Schema,Slice,DOMParser as Parser,DOMSerializer} from 'prosemirror-model';
-import {EditorState,Plugin,TextSelection} from 'prosemirror-state';
+import {Schema,Slice,Fragment,DOMParser as Parser,DOMSerializer} from 'prosemirror-model';
+import {EditorState,Plugin,TextSelection,NodeSelection} from 'prosemirror-state';
 import {EditorView,Decoration,DecorationSet} from 'prosemirror-view';
 import {schema as basic} from 'prosemirror-schema-basic';
 import {addListNodes,wrapInList,splitListItem,liftListItem,sinkListItem} from 'prosemirror-schema-list';
@@ -13,11 +13,13 @@ const referenceURL=id=>'fomo://note/'+id;
 const marks=basic.spec.marks.remove('link')
   .addToEnd('underline',{parseDOM:[{tag:'u'},{style:'text-decoration=underline'}],toDOM:()=>['u',0]})
   .addToEnd('highlight',{parseDOM:[{tag:'mark'}],toDOM:()=>['mark',0]})
+  .addToEnd('strike',{parseDOM:[{tag:'s'},{tag:'del'},{style:'text-decoration=line-through'}],toDOM:()=>['s',0]})
   ;
 const referenceNode={inline:true,group:'inline',atom:true,selectable:true,attrs:{id:{},label:{default:''}},
   parseDOM:[{tag:'a[data-memo-id]',getAttrs:dom=>{const id=dom.getAttribute('data-memo-id'),text=dom.textContent||'';return validId(id)&&text.startsWith('↗ ')?{id,label:text.slice(2)}:false;}}],
   toDOM:node=>['a',{'data-memo-id':node.attrs.id,href:referenceURL(node.attrs.id)},'↗ '+node.attrs.label]};
-const nodes=addListNodes(basic.spec.nodes.remove('image').addBefore('text','memo_reference',referenceNode),'paragraph block*','block');
+const imageNode={inline:true,group:'inline',atom:true,selectable:true,draggable:true,attrs:{index:{}},parseDOM:[{tag:'img[data-image-index]',getAttrs:dom=>{const value=dom.getAttribute('data-image-index');return /^\d{1,6}$/.test(value||'')?{index:Number(value)}:false;}}],toDOM:node=>['img',{'data-image-index':String(node.attrs.index)}]};
+const nodes=addListNodes(basic.spec.nodes.remove('image').addBefore('text','memo_reference',referenceNode).addBefore('text','memo_image',imageNode),'paragraph block*','block');
 function referenceLabel(memo){
  const date=new Date(memo.created),stamp=Number.isNaN(date.valueOf())?'日期未知':date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
  const content=String(memo.content||''),body=content.replace(/(^|\s)#[^\s#]+/g,' ').replace(/\s+/g,' ').trim();
@@ -31,6 +33,17 @@ const highlightInputRule=new InputRule(highlightPattern, (state,match,start,end)
   const tr=state.tr.replaceWith(start,end,state.schema.text(content,[schema.marks.highlight.create()]));
   return tr.setSelection(TextSelection.create(tr.doc,start+content.length));
 });
+// Turn the Markdown wrapper into a marked run of text. The typed characters
+// may already be in the document (normal typing) or not yet (bulk insert), so
+// both the replace and insert paths are needed.
+const inlineMark=mark=>(state,match,start,end)=>{
+  const content=match[1];
+  if(!content)return null;
+  const tr=state.tr;
+  if(end>start)tr.replaceWith(start,end,schema.text(content,[schema.marks[mark].create()]));
+  else tr.insert(start,schema.text(content,[schema.marks[mark].create()]));
+  return tr.setSelection(TextSelection.create(tr.doc,start+content.length));
+};
 const escape=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const memoTokenRE=/(?:https?:\/\/[^/\s]+\/mine\/\?(?:[^\s<>]*&)?memo_id=[a-zA-Z0-9_-]{1,100}|(?:fomo|writeboom|memo-flow):\/\/note\/[a-zA-Z0-9-]{1,100})/g;
 // The editor shows a memo reference as link text, not as a chip.
@@ -59,6 +72,7 @@ function textOf(doc,display=false){
   const block=(node,depth=0)=>{
     if(node.isText)return node.text;
     if(node.type.name==='memo_reference')return display?'↗ '+node.attrs.label:referenceURL(node.attrs.id);
+    if(node.type.name==='memo_image')return '';
     if(node.type.name==='hard_break')return '\n';
     // Legacy contenteditable used <p><br></p> for a blank paragraph.
     // The block separator already accounts for that line; do not count it twice.
@@ -169,7 +183,7 @@ function tagDecorations(doc){
 }
 function parseDocument(html,resolveReference){
   const holder=document.createElement('div');
-  holder.innerHTML=window.MemoMarkup.clean(html||'<p></p>');
+  holder.innerHTML=window.MemoMarkup.clean(html||'<p></p>',{images:true});
   // The editor keeps memo URLs as ordinary text. Canonical legacy anchors
   // are flattened so cursor movement, selection and undo follow text rules.
   holder.querySelectorAll('a[href]').forEach(link=>{
@@ -189,6 +203,7 @@ function create(element,options={}){
   const syncEmpty=()=>element.dataset.empty=String(view.state.doc.childCount===1&&view.state.doc.firstChild.type===schema.nodes.paragraph&&view.state.doc.firstChild.content.size===0);
   const parse=parseDocument;
   const decorations=new Plugin({state:{init:(_,state)=>tagDecorations(state.doc),apply:(tr,previous)=>tr.docChanged?tagDecorations(tr.doc):previous.map(tr.mapping,tr.doc)},props:{decorations:state=>decorations.getState(state)}});
+  const imageParagraphs=new Plugin({props:{decorations:state=>{const items=[];state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.paragraph&&node.childCount===1&&node.firstChild.type===schema.nodes.memo_image)items.push(Decoration.node(pos,pos+node.nodeSize,{class:'image-paragraph'}));});return DecorationSet.create(state.doc,items);}}});
   const hintPlugin=new Plugin({state:{init:()=>null,apply:(tr,previous)=>{const update=tr.getMeta(hintPlugin);if(update!==undefined)return update;if(previous===null)return null;const pos=tr.docChanged?tr.mapping.map(previous.pos,1):previous.pos;return pos<0||pos>tr.doc.content.size?null:{...previous,pos};}},props:{decorations:state=>{const hint=hintPlugin.getState(state);if(!hint||hint.pos>state.doc.content.size)return null;return DecorationSet.create(state.doc,[Decoration.widget(hint.pos,()=>{const span=document.createElement('span');span.className='tag-inline-hint';span.textContent=hint.text;span.contentEditable='false';span.setAttribute('aria-hidden','true');return span;},{side:1,key:'inline-hint-'+hint.text})]);}}});
   const run=command=>{if(!editable)return false;view.focus();return command(view.state,view.dispatch,view);};
   const listAncestor=()=>{const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--){const node=$from.node(depth);if(node.type===schema.nodes.bullet_list||node.type===schema.nodes.ordered_list)return {node,pos:$from.before(depth)};}return null;};
@@ -198,18 +213,58 @@ function create(element,options={}){
     const marks=(transaction.storedMarks||state.storedMarks||state.selection.$from.marks()).filter(mark=>mark.type!==schema.marks.strong&&mark.type!==schema.marks.underline);
     dispatch(transaction.setStoredMarks(marks));
   },view);
+  // Remove text on one side of the caret while stepping over inline images.
+  // Images are only removed when they are explicitly selected (NodeSelection).
+  const deleteTextAroundImages=direction=>(state,dispatch)=>{
+    const {selection}=state;if(!selection.empty||!(selection instanceof TextSelection))return false;
+    const {$from}=selection,parent=$from.parent;if(!parent.isTextblock)return false;
+    const adjacent=direction<0?$from.nodeBefore:$from.nodeAfter;
+    if(adjacent?.type!==schema.nodes.memo_image)return false;
+    const {tr}=state;
+    const start=$from.start(),index=$from.index(),child=parent.child(index);
+    let target=null;
+    if(direction<0){
+      for(let i=index-1;i>=0;i--){const node=parent.child(i);if(!node.isText||!node.text.length)continue;let offset=start;for(let j=0;j<i;j++)offset+=parent.child(j).nodeSize;target={from:offset+node.text.length-1,to:offset+node.text.length};break;}
+    }else{
+      for(let i=index;i<parent.childCount;i++){const node=parent.child(i);if(node.isText&&node.text.length){let offset=start;for(let j=0;j<i;j++)offset+=parent.child(j).nodeSize;target={from:offset,to:offset+1};break;}}
+    }
+    if(!target)return false;
+    if(dispatch){tr.delete(target.from,target.to);tr.setSelection(TextSelection.create(tr.doc,target.from));dispatch(tr.scrollIntoView());}
+    return true;
+  };
+  const deleteEmptyLineNearImage=direction=>(state,dispatch)=>{
+    const {selection}=state;if(!selection.empty||!(selection instanceof TextSelection))return false;
+    const {$from}=selection,parent=$from.parent;
+    if(!parent.isTextblock||parent.content.size||$from.depth<1)return false;
+    const container=$from.node(-1),index=$from.index(-1),neighborIndex=direction<0?index-1:index+1;
+    if(neighborIndex<0||neighborIndex>=container.childCount)return false;
+    const neighbor=container.child(neighborIndex);let hasImage=false;
+    neighbor.descendants(node=>{if(node.type===schema.nodes.memo_image)hasImage=true;});
+    if(!hasImage)return false;
+    if(dispatch){const before=$from.before(),tr=state.tr.delete(before,$from.after());tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(before,tr.doc.content.size)),direction));dispatch(tr.scrollIntoView());}
+    return true;
+  };
+  // With no deletable text beside an inline image, let the selection land on the
+  // image first. The next press deletes it, so the image stays reachable.
+  const selectImageWhenNothingDeletable=direction=>(state,dispatch)=>{
+    const {selection}=state;if(!selection.empty||!(selection instanceof TextSelection))return false;
+    const {$from}=selection,parent=$from.parent,adjacent=direction<0?$from.nodeBefore:$from.nodeAfter;
+    if(adjacent?.type!==schema.nodes.memo_image)return false;
+    if(dispatch)dispatch(state.tr.setSelection(NodeSelection.create(state.doc,parent.content.size?$from.pos:direction<0?$from.pos-adjacent.nodeSize:$from.pos)).scrollIntoView());
+    return true;
+  };
   const bindings={
     'Mod-z':undo,'Mod-y':redo,'Mod-Shift-z':redo,
     'Mod-b':toggleMark(schema.marks.strong),'Mod-B':toggleMark(schema.marks.strong),'Mod-u':toggleMark(schema.marks.underline),'Mod-U':toggleMark(schema.marks.underline),'Mod-i':toggleMark(schema.marks.em),'Mod-Shift-h':toggleMark(schema.marks.highlight),
     'Mod-Shift-7':()=>api.command('number'),'Mod-Shift-8':()=>api.command('list'),
-    Enter:clearBoldAndUnderlineOnEnter,Tab:sinkListItem(schema.nodes.list_item),'Shift-Tab':liftListItem(schema.nodes.list_item)
+    Enter:clearBoldAndUnderlineOnEnter,Backspace:chainCommands(deleteEmptyLineNearImage(-1),deleteTextAroundImages(-1),selectImageWhenNothingDeletable(-1)),Delete:chainCommands(deleteEmptyLineNearImage(1),deleteTextAroundImages(1),selectImageWhenNothingDeletable(1)),Tab:sinkListItem(schema.nodes.list_item),'Shift-Tab':liftListItem(schema.nodes.list_item)
   };
   view=new EditorView({mount:element},{
-    state:EditorState.create({schema,plugins:[history(),keymap(bindings),inputRules({rules:[highlightInputRule,wrappingInputRule(/^\s*([-+*])\s$/,schema.nodes.bullet_list),wrappingInputRule(/^(\d+)\.\s$/,schema.nodes.ordered_list,match=>({order:+match[1]})),wrappingInputRule(/^>\s$/,schema.nodes.blockquote),textblockTypeInputRule(/^```\s$/,schema.nodes.code_block)]}),keymap(baseKeymap),decorations,hintPlugin]}),
+    state:EditorState.create({schema,plugins:[history(),keymap(bindings),inputRules({rules:[highlightInputRule,new InputRule(/\*\*([^*\s][^*]*)\*\*$/,inlineMark('strong')),new InputRule(/~~([^~]+)~~$/,inlineMark('strike')),textblockTypeInputRule(/^(#{1,3})\s$/,schema.nodes.heading,match=>({level:match[1].length})),wrappingInputRule(/^\s*([-+*])\s$/,schema.nodes.bullet_list),wrappingInputRule(/^(\d+)\.\s$/,schema.nodes.ordered_list,match=>({order:+match[1]})),wrappingInputRule(/^>\s$/,schema.nodes.blockquote),textblockTypeInputRule(/^```\s$/,schema.nodes.code_block)]}),keymap(baseKeymap),decorations,imageParagraphs,hintPlugin]}),
     attributes:{role:'textbox','aria-label':'记录想法','aria-multiline':'true',spellcheck:'false'},
-    nodeViews:{memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.setAttribute('aria-label','引用笔记 '+node.attrs.id);const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};}},
+    nodeViews:{memo_image:node=>{const dom=document.createElement('img');dom.className='editor-inline-image';dom.src=options.imageSource?.(node.attrs.index)||'';dom.alt='笔记图片';dom.draggable=true;return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.setAttribute('aria-label','引用笔记 '+node.attrs.id);const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};}},
     editable:()=>editable,
-    transformPastedHTML:html=>window.MemoMarkup.clean(html),
+    transformPastedHTML:html=>window.MemoMarkup.clean(html,{images:true}),
     handlePaste:(_view,event)=>{
       const data=event.clipboardData;if(!data)return false;
       const files=[...data.files],text=data.getData('text/plain'),html=data.getData('text/html'),isWord=/microsoft-com:office/i.test(html),asPlain=plainPaste;plainPaste=false;
@@ -260,15 +315,34 @@ function create(element,options={}){
     dispatchTransaction:transaction=>{const result=view.state.applyTransaction(transaction);view.updateState(result.state);syncEmpty();if(!ready||transaction.getMeta(hintPlugin)!==undefined)return;if(result.transactions.some(tr=>tr.docChanged))options.onChange?.();else options.onSelection?.();}
   });
   ready=true;element.classList.add('structured-editor');element.setAttribute('data-structured-editor','true');syncEmpty();
+  function runHeading(level){
+    const {state}=view,selection=state.selection,blocks=[];
+    if(selection.empty){const $pos=selection.$from;if($pos.parent.isTextblock)blocks.push({node:$pos.parent,pos:$pos.before()});}
+    else state.doc.nodesBetween(selection.from,selection.to,(node,pos)=>{if(node.isTextblock){blocks.push({node,pos});return false;}});
+    const mixed=blocks.filter(({node})=>{let image=false,other=false;node.forEach(child=>{if(child.type===schema.nodes.memo_image)image=true;else other=true;});return image&&other;});
+    const tr=state.tr,splitPositions=[];
+    for(const {node,pos} of mixed)node.forEach((child,offset)=>{if(child.type!==schema.nodes.memo_image)return;if(offset>0)splitPositions.push(pos+1+offset);if(offset+child.nodeSize<node.content.size)splitPositions.push(pos+1+offset+child.nodeSize);});
+    for(const pos of [...new Set(splitPositions)].sort((a,b)=>b-a))tr.split(pos);
+    for(const {node,pos} of mixed){const start=tr.mapping.map(pos,1),end=tr.mapping.map(pos+node.nodeSize,-1);tr.setBlockType(start,end,schema.nodes.paragraph);}
+    const targets=[],current=tr.selection;
+    if(current.empty){if(current.$from.parent.isTextblock)targets.push({node:current.$from.parent,pos:current.$from.before()});}
+    else tr.doc.nodesBetween(current.from,current.to,(node,pos)=>{if(node.isTextblock){if(node.textContent.trim())targets.push({node,pos});return false;}});
+    for(const {node,pos} of targets){if(node.childCount&&node.firstChild.type===schema.nodes.memo_image&&!node.textContent.trim())continue;tr.setBlockType(pos,pos+node.nodeSize,schema.nodes.heading,{level});}
+    if(!tr.docChanged)return false;view.focus();view.dispatch(tr.scrollIntoView());return true;
+  }
   const api={
     getText:()=>textOf(view.state.doc),
     getDisplayText:()=>textOf(view.state.doc,true),
     getHTML:()=>{const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.doc.content));return holder.innerHTML;},
+    getImageIndexes(){const indexes=[];view.state.doc.descendants(node=>{if(node.type.name==='memo_image')indexes.push(node.attrs.index);});return indexes;},
+    insertImage(index){if(!editable||!Number.isInteger(index)||index<0)return;view.focus();const node=schema.nodes.memo_image.create({index}),paragraph=schema.nodes.paragraph,tr=view.state.tr;const {$from}=tr.selection;if($from.parent.type===paragraph){const pos=$from.before(),block=paragraph.create(null,node);if($from.parent.content.size===0)tr.replaceWith(pos,pos+$from.parent.nodeSize,block);else{tr.replaceSelection(new Slice(Fragment.from(block),0,0));}}else tr.replaceSelectionWith(node);view.dispatch(tr.scrollIntoView());this.ensureCaretParagraph();},
+    ensureCaretParagraph(){const doc=view.state.doc,last=doc.lastChild;if(!last||last.type!==schema.nodes.paragraph||last.content.size===0||last.lastChild?.type!==schema.nodes.memo_image)return;const tr=view.state.tr.insert(doc.content.size,schema.nodes.paragraph.create());tr.setSelection(TextSelection.near(tr.doc.resolve(tr.doc.content.size-1),-1));view.dispatch(tr.scrollIntoView());},
+    insertSoftBreak(){if(!editable)return;view.focus();view.dispatch(view.state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());},
     setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();options.onChange?.();}},
     setText(text,settings){this.setHTML(plainHTML(text),settings);},
     insertText(text,range){if(!editable)return;view.focus();const tr=view.state.tr;if(range)tr.insertText(text,range.from,range.to);else tr.insertText(text);view.dispatch(tr.scrollIntoView());},
-    command(name){if(!editable)return false;const mark={bold:'strong',underline:'underline',highlight:'highlight',italic:'em'}[name];if(mark)return run(toggleMark(schema.marks[mark]));if(name==='quote'){const quote=schema.nodes.blockquote;const {$from}=view.state.selection;let active=false;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===quote){active=true;break;}}return run(active?lift:wrapIn(quote));}if(name==='list'||name==='number'){view.focus();const type=schema.nodes[name==='list'?'bullet_list':'ordered_list'],active=listAncestor();if(active?.node.type===type)return run(liftListItem(schema.nodes.list_item));if(active){view.dispatch(view.state.tr.setNodeMarkup(active.pos,type).scrollIntoView());return true;}return run(wrapInList(type));}if(name==='undo')return run(undo);if(name==='redo')return run(redo);if(name==='paragraph')return run(setBlockType(schema.nodes.paragraph));return false;},
-    isActive(name){const mark=schema.marks[{bold:'strong',underline:'underline',highlight:'highlight',italic:'em'}[name]];if(mark){const {empty,from,to,$from}=view.state.selection;return empty?!!mark.isInSet(view.state.storedMarks||$from.marks()):view.state.doc.rangeHasMark(from,to,mark);}if(name==='quote'){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===schema.nodes.blockquote)return true;}return false;}if(name==='list'||name==='number')return listAncestor()?.node.type===schema.nodes[name==='list'?'bullet_list':'ordered_list'];return false;},
+    command(name){if(!editable)return false;const mark={bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike'}[name];if(mark)return run(toggleMark(schema.marks[mark]));const heading=/^heading([1-3])$/.exec(name);if(heading)return runHeading(Number(heading[1]));if(name==='quote'){const quote=schema.nodes.blockquote;const {$from}=view.state.selection;let active=false;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===quote){active=true;break;}}return run(active?lift:wrapIn(quote));}if(name==='list'||name==='number'){view.focus();const type=schema.nodes[name==='list'?'bullet_list':'ordered_list'],active=listAncestor();if(active?.node.type===type)return run(liftListItem(schema.nodes.list_item));if(active){view.dispatch(view.state.tr.setNodeMarkup(active.pos,type).scrollIntoView());return true;}return run(wrapInList(type));}if(name==='undo')return run(undo);if(name==='redo')return run(redo);if(name==='paragraph')return run(setBlockType(schema.nodes.paragraph));return false;},
+    isActive(name){const mark=schema.marks[{bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike'}[name]];if(mark){const {empty,from,to,$from}=view.state.selection;return empty?!!mark.isInSet(view.state.storedMarks||$from.marks()):view.state.doc.rangeHasMark(from,to,mark);}const heading=/^heading([1-3])$/.exec(name);if(heading||name==='paragraph'){const parent=view.state.selection.$from.parent;return heading?parent.type===schema.nodes.heading&&parent.attrs.level===Number(heading[1]):parent.type===schema.nodes.paragraph;}if(name==='quote'){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===schema.nodes.blockquote)return true;}return false;}if(name==='list'||name==='number')return listAncestor()?.node.type===schema.nodes[name==='list'?'bullet_list':'ordered_list'];return false;},
     setEditable(value){editable=!!value;view.setProps({editable:()=>editable});},
     setSpellcheck(value){const enabled=String(!!value);view.dom.setAttribute('spellcheck',enabled);element.setAttribute('spellcheck',enabled);},
     focus:()=>view.focus(),
@@ -298,4 +372,6 @@ function create(element,options={}){
   element.memoEditor=api;
   return api;
 }
-window.MemoEditor={create,plainHTML,copyHTML,copyPlainText,referenceLabel,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+function prepareImages(html,images){const holder=document.createElement('div');holder.innerHTML=window.MemoMarkup.clean(html||'<p></p>',{images:true});const used=new Set();holder.querySelectorAll('img[data-image-index]').forEach(image=>{const index=Number(image.dataset.imageIndex);if(index>=images.length||used.has(index)){image.remove();return;}used.add(index);});images.forEach((_,index)=>{if(used.has(index))return;const p=document.createElement('p'),image=document.createElement('img');image.dataset.imageIndex=String(index);p.append(image);holder.append(p);});return holder.innerHTML;}
+function imageDocument(editor,images){const holder=document.createElement('div');holder.innerHTML=editor.getHTML();const result=[];holder.querySelectorAll('img[data-image-index]').forEach(image=>{const index=Number(image.dataset.imageIndex),src=images[index];if(!src){image.remove();return;}image.dataset.imageIndex=String(result.length);result.push(src);});return {html:holder.innerHTML,images:result};}
+window.MemoEditor={create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

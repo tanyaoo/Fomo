@@ -32,9 +32,9 @@
   --fl-shadow-card:0 0 4px rgba(0,0,0,.05);
   --fl-shadow-menu:0 14px 36px rgba(0,0,0,.14);
   --fl-shadow-sheet:0 8px 24px rgba(0,0,0,.20),0 24px 48px rgba(0,0,0,.30);
-  --fl-font-ui:"Fomo HarmonyOS Sans","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --fl-font-ui:"Fomo HarmonyOS Sans","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   --fl-font-memo:"PingFang SC","Fomo HarmonyOS Sans","Noto Sans SC","Microsoft YaHei",sans-serif;
-  --fl-font-number:"WriteBoom Numbers","Arial Narrow","Segoe UI",sans-serif;
+  --fl-font-number:"PingFang SC","Fomo HarmonyOS Sans","Arial Narrow","Segoe UI",sans-serif;
 }
 
 body.fomo-shell {
@@ -526,7 +526,7 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell.heatmap-hidden .activity-panel {display:none}
 
 /* The settings sheet has independent category navigation and content scrolling. */
-.fomo-shell #dialog:has(.settings-layout) {width:min(880px,calc(100vw - 32px));height:min(800px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);background:var(--bg)}
+.fomo-shell #dialog:has(.settings-layout) {width:min(780px,calc(100vw - 32px));height:min(700px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);background:var(--bg)}
 .fomo-shell #dialog:has(.settings-layout) .dialog-header {min-height:54px;padding:12px 24px;justify-content:flex-start;background:var(--bg)}
 .fomo-shell #dialog:has(.settings-layout) #dialogBody {padding:0;overflow:hidden}
 .fomo-shell .settings-layout {display:grid;grid-template-columns:190px minmax(0,1fr);height:100%;min-height:0}
@@ -763,18 +763,25 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
 .fomo-shell #dialog:has(.settings-layout) #closeDialog {top:14px;right:14px;width:32px;height:32px;pointer-events:auto;border-radius:6px}
 .fomo-shell #dialog:has(.settings-layout) #closeDialog:hover {background:var(--hover)}
 .fomo-shell #dialog:has(.settings-layout) #dialogBody {height:100%;flex:1 1 100%;min-height:0}
-.fomo-shell .settings-layout {grid-template-columns:200px minmax(0,1fr)}
-.fomo-shell .settings-tabs {padding:60px 12px 16px;gap:2px;background:var(--hover);overflow-y:auto}
-.fomo-shell #dialog .settings-tabs button {min-height:36px;padding:8px 12px;gap:10px}
+.fomo-shell .settings-layout {grid-template-columns:180px minmax(0,1fr)}
+.fomo-shell .settings-tabs {padding:54px 10px 14px;gap:2px;background:var(--hover);overflow-y:auto}
+.fomo-shell #dialog .settings-tabs button {min-height:34px;padding:6px 10px;gap:10px}
 .fomo-shell #dialog .settings-tabs #tabShortcuts,.fomo-shell #dialog .settings-tabs #tabStorage {margin-top:22px}
 .fomo-shell .settings-tabs button:focus-visible {outline:2px solid var(--green);outline-offset:2px}
-.fomo-shell .settings-content {padding:0 24px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
-.fomo-shell #dialog .settings-content>section>h3:first-child {position:sticky;top:0;z-index:2;margin:0 0 16px;padding:20px 40px 12px 0;background:var(--bg);font-size:17px;line-height:24px;font-weight:600}
-.fomo-shell #dialog .settings-caption {margin:0 16px 12px;font-size:12px;line-height:20px}
-.fomo-shell .settings-group {padding:0 16px;border-radius:12px}
-.fomo-shell .settings-row {min-height:48px;padding:8px 0;box-sizing:border-box}
+.fomo-shell .settings-content {padding:0 20px 20px;overscroll-behavior:contain;scrollbar-gutter:stable}
+.fomo-shell #dialog .settings-content>section>h3:first-child {position:sticky;top:0;z-index:2;margin:0 0 10px;padding:18px 40px 10px 0;background:var(--bg);font-size:17px;line-height:24px;font-weight:600}
+.fomo-shell #dialog .settings-caption {margin:0 14px 8px;font-size:12px;line-height:20px}
+.fomo-shell .settings-group {padding:0 14px;border-radius:12px}
+.fomo-shell .settings-row {min-height:42px;padding:5px 0;box-sizing:border-box}
 .fomo-shell .settings-row:not(:last-child) {border-bottom:0}
 .fomo-shell #dialog .settings-row label {flex:1 1 auto;min-width:0;white-space:normal;line-height:22px}
+.fomo-shell #dialog .settings-tabs button,
+.fomo-shell #dialog .settings-row label {color:#444; font-weight:400}
+.fomo-shell #dialog .settings-tabs button[aria-selected=true] {color:var(--green-dark);font-weight:500}
+.fomo-shell #dialog .settings-content>section>h3:first-child {font-weight:500}
+.fomo-shell.dark #dialog .settings-tabs button,
+.fomo-shell.dark #dialog .settings-row label {color:#d0d0d0}
+.fomo-shell.dark #dialog .settings-tabs button[aria-selected=true] {color:var(--green-dark)}
 .fomo-shell #dialog #dialogBody .settings-row select {width:auto;max-width:50%;height:32px;padding:4px 22px 4px 8px;border:0;border-radius:5px;background-color:transparent;color:var(--muted);text-align:right;cursor:pointer}
 .fomo-shell #dialog #dialogBody .settings-row select:hover {background-color:var(--hover);color:var(--text)}
 .fomo-shell #dialog .settings-row :is(select,input):focus-visible {outline:2px solid var(--green);outline-offset:2px}
@@ -789,7 +796,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
  .fomo-shell #dialog .settings-caption {margin-left:10px}
 }
 
-.fomo-shell #dialog .settings-group+.settings-caption {margin-top:28px}
+.fomo-shell #dialog .settings-group+.settings-caption {margin-top:20px}
 
 .fomo-shell .settings-row-note {display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:18px}
 .fomo-shell #dialog .settings-row input[type=checkbox]:disabled {opacity:.45;cursor:not-allowed}
@@ -919,6 +926,11 @@ body.fomo-shell[data-view=review] #reviewPage {min-width:42px;text-align:center}
 .structured-editor .editor-reference-arrow svg {display:block;width:12px;height:12px;fill:currentColor}
 .structured-editor .editor-reference-label {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .structured-editor .editor-reference-label.is-truncated {-webkit-mask-image:linear-gradient(to right,#000 78%,transparent 100%);mask-image:linear-gradient(to right,#000 78%,transparent 100%)}
+.structured-editor .editor-inline-image,.note-window .note-inline-image {display:block;max-width:100%;max-height:520px;width:auto;height:auto;object-fit:contain;border-radius:6px;margin:8px 0;cursor:default}
+.structured-editor p.image-paragraph{line-height:0!important;margin:0 0 calc(var(--memo-font-size, 14px) * .5)}
+.structured-editor p.image-paragraph>:is(.ProseMirror-separator,.ProseMirror-trailingBreak,br){display:none!important}
+.structured-editor p.image-paragraph>.editor-inline-image{display:block!important;margin:0;line-height:normal}
+.structured-editor .editor-inline-image.ProseMirror-selectednode {outline:2px solid var(--fl-accent,#508d6c);outline-offset:2px}
 .structured-editor .editor-reference-preview.ProseMirror-selectednode {outline:2px solid var(--tag,#5783f7);outline-offset:2px;border-radius:3px}
 
 body.fomo-shell[data-view=review] #reviewStage #memos .memo :is(.memo-head-right,.review-actions,.memo-footer){display:none}

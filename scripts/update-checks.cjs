@@ -9,7 +9,7 @@ module.exports=async({app,window,getStore,userDirectory})=>{
    await until(`document.querySelector('#dialog').open && !!document.querySelector('#referenceComposerSlot #editor')`);
    const expected=JSON.parse(await fs.readFile(path.join(userDirectory,'expected-update.json'),'utf8'));
    assert.equal(getStore().directory,expected.directory);assert.deepEqual(await getStore().readState(),expected.state);
-   assert.equal(await evaluate(`window.MemoShell.pinned('阅读')`),true);assert.equal(await evaluate(`document.querySelector('#editor').value`),expected.draft.current.content);assert.equal(await evaluate(`document.querySelectorAll('#attachments img').length`),1);
+   assert.equal(await evaluate(`window.MemoShell.pinned('阅读')`),true);assert.equal(await evaluate(`document.querySelector('#editor').value`),expected.draft.current.content);assert.equal(await evaluate(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
    await evaluate(`document.querySelector('#cancelEdit').click()`);assert.equal(await evaluate(`document.querySelector('#editor').value`),'顶部未提交的原草稿');
    await evaluate(`window.MemoInteractions.action('annotate',{id:'b'})`);await until(`document.querySelector('#dialog').open && !!document.querySelector('#referenceComposerSlot #editor')`);assert.equal(await evaluate(`document.querySelector('#editor').value`),'另一份独立批注');
    assert.equal((await getStore().readDraft()).newDraft.content,'顶部未提交的原草稿');
@@ -34,7 +34,7 @@ module.exports=async({app,window,getStore,userDirectory})=>{
  const store=getStore(),originalDraft=store.draft.bind(store);store.draft=async()=>{throw Error('Synthetic disk full');};
  await evaluate(`window.memoDesktop.installUpdate()`);await until(`window.__updateIds.length===1`);
  assert.equal((await evaluate('window.memoDesktop.updateStatus()')).phase,'preparing');assert.equal(await evaluate(`window.memoDesktop.updatePrepared(true,'stale-attempt')`),false);await assert.rejects(fs.access(path.join(userDirectory,'install-request.json')));
- await evaluate(`window.__releaseImage()`);await until(`document.querySelector('#toast').textContent.includes('更新已暂停') && document.querySelector('#editor').isContentEditable`);await assert.rejects(fs.access(path.join(userDirectory,'install-request.json')));assert.equal(await evaluate(`document.querySelectorAll('#attachments img').length`),1);
+ await evaluate(`window.__releaseImage()`);await until(`document.querySelector('#toast').textContent.includes('更新已暂停') && document.querySelector('#editor').isContentEditable`);await assert.rejects(fs.access(path.join(userDirectory,'install-request.json')));assert.equal(await evaluate(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
  // Cancel an attempt with a delayed write, edit again, and retry. Its late acknowledgement must not approve the new attempt.
  let release;store.draft=async value=>{await new Promise(resolve=>release=resolve);return originalDraft(value);};
  await evaluate(`window.memoDesktop.installUpdate()`);await until(`window.__updateIds.length===2 && !document.querySelector('#editor').isContentEditable`);

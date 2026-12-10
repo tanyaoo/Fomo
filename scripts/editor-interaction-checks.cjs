@@ -110,30 +110,32 @@ module.exports=async({window,getStore})=>{
   const expansion=await ev(`(()=>{const editor=document.querySelector('#editor'),composer=document.querySelector('#composer'),before=getComputedStyle(editor).transitionDuration;editor.style.transition='none';composer.classList.add('is-editor-expanded');const style=getComputedStyle(editor),result={before,beforeHeight:parseFloat(style.minHeight),beforeMax:parseFloat(style.maxHeight),expected:Math.min(innerHeight*.9-120,680),duration:style.transitionDuration,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches};composer.classList.remove('is-editor-expanded');editor.style.removeProperty('transition');return result;})()`);assert.ok(expansion.reduced?expansion.before==='0s':/0\.3s/.test(expansion.before),'expanded editor uses the reference transition unless reduced motion is requested');assert.ok(Math.abs(expansion.beforeHeight-expansion.expected)<=1,'expanded editor uses reference viewport height');assert.ok(Math.abs(expansion.beforeMax-expansion.expected)<=1,'expanded editor cap matches reference');console.log('PASS: expanded editor height and transition match the reference');
  // reference prioritizes an image file and does not insert accompanying text.
  await text('');await ev(`(()=>{const bytes=Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='),c=>c.charCodeAt(0)),data=new DataTransfer();data.items.add(new File([bytes],'fixture.gif',{type:'image/gif'}));data.setData('text/plain','图文一起粘贴');data.setData('text/html','<p><strong>图文一起粘贴</strong></p>');document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
- await until('document.querySelectorAll("#attachments img").length===1 && !document.querySelector("#saveMemo").disabled');
-  assert.equal(await ev(`getComputedStyle(document.querySelector('#attachments img')).borderRadius`),'8px','editor image attachment uses the reference thumbnail radius');
-  const imageRemove=await ev(`(()=>{const s=getComputedStyle(document.querySelector('#attachments [data-remove-image]'));return {width:s.width,height:s.height,top:s.top,right:s.right,background:s.backgroundColor};})()`);assert.deepEqual(imageRemove,{width:'16px',height:'16px',top:'2px',right:'2px',background:'rgba(0, 0, 0, 0.45)'},'editor image remove control matches reference');
- assert.equal(await ev('document.querySelector("#editor").value'),'');assert.equal(await ev('document.querySelector("#editor").memoEditor.getHTML()'),'<p></p>');
- await ev(`(()=>{const data=new DataTransfer();data.setData('text/plain','第一行\\n第二行');data.setData('text/html','<html xmlns:m="urn:schemas-microsoft-com:office:office"><body>第一行<br>第二行</body></html>');document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);await until('document.querySelector("#editor").memoEditor.getHTML()==="<p>第一行<br>第二行</p>"');assert.equal(await ev('document.querySelectorAll("#editor p").length'),1);console.log('PASS: Word paste keeps hard line breaks in one paragraph');
+  await until('document.querySelectorAll("#editor .editor-inline-image").length===1 && !document.querySelector("#saveMemo").disabled');
+  assert.equal((await ev('document.querySelector("#editor").value')).trim(),'');
+  // An image at the end keeps one trailing paragraph so typing can continue; no blank paragraph is added above it.
+  assert.equal(await ev('document.querySelector("#editor").memoEditor.getHTML()'),'<p><img data-image-index="0"></p><p></p>');
+  assert.ok(await ev('!!document.querySelector("#editor p.image-paragraph")'),'an image pasted into an empty composer uses the image paragraph');
+  assert.ok(await ev(`Math.abs(document.querySelector('#editor p.image-paragraph').getBoundingClientRect().height-document.querySelector('#editor .editor-inline-image').getBoundingClientRect().height)<=2`),'the image paragraph adds no blank-line height');
+ await ev(`(()=>{const data=new DataTransfer();data.setData('text/plain','第一行\\n第二行');data.setData('text/html','<html xmlns:m="urn:schemas-microsoft-com:office:office"><body>第一行<br>第二行</body></html>');document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);await until('document.querySelector("#editor").memoEditor.getHTML().includes("<p>第一行<br>第二行</p>")');assert.equal((await ev('document.querySelector("#editor").memoEditor.getText()')).trim(),'第一行\n第二行');console.log('PASS: Word paste keeps hard line breaks in one paragraph');
  await text('');
  await ev(`(()=>{const data=new DataTransfer();data.setData('text/plain','- 纯文本一\\n- 纯文本二');data.setData('text/html','<ul><li><p>富文本一</p></li></ul>');document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);await until('document.querySelectorAll("#editor ul li").length===2');assert.equal(await ev('document.querySelector("#editor").value'),'- 纯文本一\n- 纯文本二');
  console.log('PASS: list paste prefers parsed plaintext when it has more list lines than the HTML');
  await text('');
  // A wide original must retain exact file bytes rather than being resized/re-encoded.
  await ev(`(()=>{const canvas=document.createElement('canvas');canvas.width=3000;canvas.height=12;const context=canvas.getContext('2d');context.fillStyle='#37a780';context.fillRect(0,0,3000,12);window.__originalPng=canvas.toDataURL('image/png');const bytes=Uint8Array.from(atob(window.__originalPng.split(',')[1]),c=>c.charCodeAt(0)),data=new DataTransfer();data.items.add(new File([bytes],'original-wide.png',{type:'image/png'}));document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
- await until('document.querySelectorAll("#attachments img").length===2&&!document.querySelector("#saveMemo").disabled');
- assert.equal(await ev('document.querySelectorAll("#attachments img")[1].getAttribute("src")===window.__originalPng'),true);
- await until('document.querySelectorAll("#attachments img")[1].naturalWidth===3000');
- await ev(`document.querySelector('[data-remove-image="1"]').click()`);
+ await until('document.querySelectorAll("#editor .editor-inline-image").length===1&&!document.querySelector("#saveMemo").disabled');
+ assert.equal(await ev('document.querySelectorAll("#editor .editor-inline-image")[0].getAttribute("src")===window.__originalPng'),true);
+ await until('document.querySelectorAll("#editor .editor-inline-image")[0].naturalWidth===3000');
+
  console.log('PASS: 3000px PNG preserves exact original bytes, MIME and dimensions');
  // Rejected/failed files keep existing text and attachments; use synthetic sizes rather than allocating big buffers.
  await ev(`(()=>{window.__NativeReader=FileReader;window.FileReader=class extends window.__NativeReader{readAsDataURL(file){if(file.name==='failed.gif'){queueMicrotask(()=>this.dispatchEvent(new ProgressEvent('error')));return;}if(file.name==='delayed.gif'){window.__delayedRead={reader:this,file};this.dispatchEvent(new ProgressEvent('progress',{lengthComputable:true,loaded:50,total:100}));return;}if(file.name==='delayed.wav'){window.__delayedAudio={reader:this,file};return;}super.readAsDataURL(file);}};const data=new DataTransfer(),file=new File(['x'],'oversize.gif',{type:'image/gif'});Object.defineProperty(file,'size',{value:9*1024*1024});data.items.add(file);document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  await until(`!document.querySelector('#saveMemo').disabled`);
- assert.equal(await ev(`document.querySelectorAll('#attachments img').length`),1);
+ assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
  await ev(`(()=>{const data=new DataTransfer();data.items.add(new File(['x'],'failed.gif',{type:'image/gif'}));document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  await until(`!document.querySelector('#saveMemo').disabled && document.querySelector('#toast').textContent.includes('未添加')`);
- assert.equal(await ev(`document.querySelectorAll('#attachments img').length`),1);
- assert.equal(await ev(`document.querySelector('#editor').value`),'');
+ assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
+ assert.equal((await ev(`document.querySelector('#editor').value`)).trim(),'');
  await ev(`document.querySelector('#addAudio').click();(()=>{const data=new DataTransfer(),file=new File(['x'],'oversize.wav',{type:'audio/wav'});Object.defineProperty(file,'size',{value:13*1024*1024});data.items.add(file);document.querySelector('#audioFile').files=data.files;document.querySelector('#audioFile').dispatchEvent(new Event('change'));})()`);
  assert.ok(await ev(`document.querySelector('#audioStatus').textContent.includes('12 MB')`));
  await ev(`document.querySelector('#cancelAudio').click()`);
@@ -149,8 +151,8 @@ module.exports=async({window,getStore})=>{
  await ev(`document.querySelector('#cancelAudio').click()`);
  await ev(`(()=>{const data=new DataTransfer(),file=new File(['x'],'batch.gif',{type:'image/gif'});Object.defineProperty(file,'size',{value:33*1024*1024});data.items.add(file);document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  assert.ok(await ev(`document.querySelector('#toast').textContent.includes('32 MB')`));
- assert.equal(await ev(`document.querySelectorAll('#attachments img').length`),1);
- await ev(`document.querySelector('#attachments [data-remove-image]').click();document.querySelector('#editor').memoEditor.setText('顶部保留的草稿');document.querySelector('#editor').memoEditor.restoreSelection({anchor:3,head:3});document.querySelector('[data-id="a"] [data-action="edit"]').click()`);
+ assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
+ await ev(`(()=>{const e=document.querySelector('#editor').memoEditor;e.setHTML(e.getHTML().replace(/<p><img[^>]*><[\/]p>/g,''),{history:true})})();document.querySelector('#editor').memoEditor.setText('顶部保留的草稿');document.querySelector('#editor').memoEditor.restoreSelection({anchor:3,head:3});document.querySelector('[data-id="a"] [data-action="edit"]').click()`);
  await until('document.querySelector("#composer").closest(".memo")?.dataset.id==="a"');
  await ev(`document.querySelector('#editor').memoEditor.insertText('临时修改');document.querySelector('#cancelEdit').click()`);
  assert.equal(await ev('document.querySelector("#editor").value'),'顶部保留的草稿');assert.deepEqual(await ev('document.querySelector("#editor").memoEditor.getSelection()'),{anchor:3,head:3});assert.deepEqual(await getStore().readState(),original);
@@ -160,7 +162,7 @@ module.exports=async({window,getStore})=>{
  assert.ok(await ev(`document.querySelector('#charCount').textContent.includes('50%')`));
  await ev(`document.querySelector('#cancelCompose').click();document.querySelector('#editor').memoEditor.setText('新的草稿');window.__NativeReader.prototype.readAsDataURL.call(window.__delayedRead.reader,window.__delayedRead.file)`);
  await until(`!document.querySelector('#saveMemo').disabled && document.querySelector('#composer').getAttribute('aria-busy')==='false'`);
- assert.equal(await ev(`document.querySelectorAll('#attachments img').length`),0,'late image cannot leak into a replacement draft');
+ assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),0,'late image cannot leak into a replacement draft');
  assert.equal(await ev(`document.querySelector('#editor').value`),'新的草稿');
  await ev(`window.FileReader=window.__NativeReader;void 0`);
  assert.deepEqual(await getStore().readState(),original);

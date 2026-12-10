@@ -9,7 +9,7 @@ const {randomUUID}=require('node:crypto');
 const {createMemoId,memoIdCreated}=require('./memo-id.cjs');
 class ComposeWindow {
   constructor({root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen}){
-    this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;
+    this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;this.longMode=false;this.shortBounds=null;
     this.canOpen=canOpen||(()=>true);this.detaching=false;
     const authorize=event=>{if(!this.window||event.sender!==this.window.webContents)throw Error('拒绝非新建窗口请求');};
     ipcMain.handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
@@ -17,6 +17,7 @@ class ComposeWindow {
     ipcMain.handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
     ipcMain.handle('compose:close',event=>{authorize(event);this.close();return true;});
     ipcMain.handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;this.window.setAlwaysOnTop(value===true,'floating');return this.window.isAlwaysOnTop();});
+    ipcMain.handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
     ipcMain.handle('compose:tags',async event=>{
       authorize(event);const state=await this.getStore().readState(),tags=new Set(state.extraTags||[]),recent=Core.recentTagSuggestions(state.memos);
       for(const memo of state.memos){if(memo.deleted)continue;for(const tag of Core.tagsOf(memo.content))tags.add(tag);}
@@ -42,12 +43,12 @@ class ComposeWindow {
     return {width,height,x:Math.min(Math.max(saved.x,work.x),work.x+work.width-width),y:Math.min(Math.max(saved.y,work.y),work.y+work.height-height)};
   }
   scheduleBounds(){
-    if(this.restoring||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
+    if(this.restoring||this.longMode||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
     clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.writeBounds(),250);
   }
   writeBounds(){
     if(!this.boundsFile||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
-    try{fsSync.writeFileSync(this.boundsFile,JSON.stringify(this.window.getBounds()));}catch(error){console.error('保存新建窗口位置失败：'+error.message);}
+    try{fsSync.writeFileSync(this.boundsFile,JSON.stringify(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()));}catch(error){console.error('保存新建窗口位置失败：'+error.message);}
   }
   async open(draft=null){
     if(!this.canOpen())return false;
@@ -60,7 +61,7 @@ class ComposeWindow {
     this.window=window;installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
-    window.once('closed',()=>{if(this.window!==window)return;this.window=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
+    window.once('closed',()=>{if(this.window!==window)return;this.window=null;this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
     await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();return true;
     }finally{this.opening=false;this.restoring=false;}
   }

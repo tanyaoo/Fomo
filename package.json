@@ -1,6 +1,6 @@
 {
   "name": "fomo",
-  "version": "1.0.70",
+  "version": "1.0.71",
   "private": true,
   "description": "本地优先的个人卡片笔记桌面应用。",
   "author": "Tyao",
@@ -15,6 +15,7 @@
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
     "start": "electron .",
+    "predev": "node scripts/check-env.cjs && node scripts/build-icons.cjs && node scripts/build-editor.cjs",
     "dev": "node scripts/dev-preview.cjs",
     "pretest": "node scripts/check-env.cjs",
     "test": "node --test tests/*.test.cjs",

@@ -7,6 +7,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
   if (process.env.MEMOFLOW_TEST_PHASE === 'memo-id-personal-copy') return require('./memo-id-personal-copy-checks.cjs')({app,window,getStore});
   if (process.env.MEMOFLOW_TEST_PHASE?.startsWith('lifecycle-')) return require('./lifecycle-checks.cjs')({app,window,getStore,userDirectory,quitApp});
   if (process.env.MEMOFLOW_TEST_PHASE === 'editor-interactions') return require('./editor-interaction-checks.cjs')({app,window,getStore,userDirectory});
+  if (process.env.MEMOFLOW_TEST_PHASE === 'inline-images') return require('./inline-image-flow-checks.cjs')({app,window,getStore});
   if (process.env.MEMOFLOW_TEST_PHASE === 'editor-detach') return require('./editor-detach-checks.cjs')({app,window,getStore,userDirectory});
   if (process.env.MEMOFLOW_TEST_PHASE === 'history-alignment') return require('./history-alignment-checks.cjs')({app,window,getStore,userDirectory});
   if (process.env.MEMOFLOW_TEST_PHASE === 'reference-navigation') return require('./reference-navigation-checks.cjs')({app,window,getStore,userDirectory});

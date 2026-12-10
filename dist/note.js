@@ -155,7 +155,7 @@
         }
       });
     }
-    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { onFiles: (files) => addImages(files), onChange: () => {
+    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { imageSource: (index) => editImages[index] || "", onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
         dirty = true;
         syncNativeState();
@@ -202,19 +202,24 @@
         $("#noteDate").textContent = absoluteNoteDate(m.created);
         $("#noteWindowTitle").textContent = absoluteNoteDate(m.created);
         document.title = "Fomo \xB7 " + absoluteNoteDate(m.created);
-        $("#noteContent").innerHTML = MemoMarkup.rich(m);
+        const html = MemoEditor.prepareImages(m.html || MemoEditor.plainHTML(m.content), m.images);
+        $("#noteContent").innerHTML = MemoMarkup.rich({ ...m, html }, { images: true });
+        $("#noteContent").querySelectorAll("img[data-image-index]").forEach((image) => {
+          const index = Number(image.dataset.imageIndex), src = m.images[index];
+          if (!src) {
+            image.remove();
+            return;
+          }
+          image.src = src;
+          image.alt = "\u7B14\u8BB0\u56FE\u7247 " + (index + 1);
+          image.className = "note-inline-image";
+        });
         compactReferences($("#noteContent"), info.links);
         document.querySelector(".note-origin")?.remove();
         const origin = document.createElement("span");
         origin.className = "note-origin";
         origin.textContent = sourceLabel(m);
         $("#noteDate").after(origin);
-        m.images.forEach((src, index) => {
-          const image = document.createElement("img");
-          image.src = src;
-          image.alt = "\u7B14\u8BB0\u56FE\u7247 " + (index + 1);
-          $("#noteImages").append(image);
-        });
         if (m.audio) {
           const audio = document.createElement("audio");
           audio.controls = true;
@@ -309,15 +314,15 @@
       editImages = [...currentMemo.images];
       showEditing(true);
       renderEditImages();
-      memoEditor.setHTML(currentMemo.html || MemoEditor.plainHTML(currentMemo.content));
+      memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
       dirty = false;
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
     }
     async function saveEditing() {
       if (!memoEditor || !currentMemo || !editing || saving || reading) return;
-      const content = memoEditor.getText(), html = memoEditor.getHTML();
-      if (!content.trim() && !editImages.length && !currentMemo.audio && !currentMemo.video) {
+      const content = memoEditor.getText(), document2 = MemoEditor.imageDocument(memoEditor, editImages), html = document2.html;
+      if (!content.trim() && !document2.images.length && !currentMemo.audio && !currentMemo.video) {
         $("#noteWindowStatus").textContent = "\u8FD9\u91CC\u8FD8\u6CA1\u6709\u5185\u5BB9\uFF0C\u5199\u4E0B\u4E00\u70B9\u518D\u4FDD\u5B58\u3002";
         return;
       }
@@ -325,7 +330,7 @@
         saving = true;
         syncEditControls();
         memoEditor.setEditable(false);
-        await window.memoNote.save({ content, html, images: editImages, base: currentMemo });
+        await window.memoNote.save({ content, html, images: document2.images, base: currentMemo });
         showEditing(false);
         currentMemo = null;
         await load();
@@ -415,23 +420,6 @@
       const root = $("#noteEditImages");
       root.replaceChildren();
       root.hidden = !editing;
-      editImages.forEach((src, index) => {
-        const item = document.createElement("div"), image = document.createElement("img"), remove = document.createElement("button");
-        image.src = src;
-        image.alt = "\u56FE\u7247 " + (index + 1);
-        remove.type = "button";
-        remove.textContent = "\u79FB\u9664";
-        remove.disabled = saving || reading;
-        remove.onclick = () => {
-          if (saving || reading) return;
-          editImages.splice(index, 1);
-          dirty = true;
-          syncNativeState();
-          renderEditImages();
-        };
-        item.append(image, remove);
-        root.append(item);
-      });
     }
     async function addImages(files) {
       if (!editing || saving || reading) return;
@@ -469,6 +457,7 @@
             await decoded.decode();
             if (revision !== editRevision || !editing) break;
             editImages.push(src);
+            memoEditor.insertImage(editImages.length - 1);
             dirty = true;
             syncNativeState();
             added++;

@@ -106,6 +106,8 @@ body.fomo-shell.dark {--reading-text:#d9d9d9;--reading-meta:hsla(0,0%,100%,.52);
 /* Optional provenance and independently expandable reference groups. */
 .fomo-shell .note-origin {display:none;color:var(--muted);font-size:12px;font-weight:400;white-space:nowrap}
 .fomo-shell.note-sources-visible .note-origin {display:inline-block}
+.fomo-shell.note-sources-visible .note-detail .detail-card-head .note-origin {display:none}
+.fomo-shell .note-detail .detail-card-head .detail-meta {margin:0;line-height:20px}
 .fomo-shell.note-window .note-origin {margin-left:12px}
 .fomo-shell .reference-fold {min-width:0;margin:6px 0;color:var(--muted);font-size:12px}
 .fomo-shell .reference-fold>summary {cursor:pointer;min-height:26px;line-height:26px;list-style-position:inside;border-radius:4px}
@@ -357,6 +359,10 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) blockquote{border-left-color:#9d9d9d}
 .fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) blockquote :is(p,li){line-height:1.5!important}
 .fomo-shell #editor a:not(.memo-reference){color:var(--tag);text-decoration:none}
+.fomo-shell .structured-editor p.image-paragraph>.editor-inline-image{display:block!important}
+.fomo-shell #editor.structured-editor p.image-paragraph{min-height:0}
+.fomo-shell #noteEditor.structured-editor p.image-paragraph{min-height:0}
+.fomo-shell #editor.structured-editor p.image-paragraph>:is(.ProseMirror-separator,.ProseMirror-trailingBreak,br),.fomo-shell #noteEditor.structured-editor p.image-paragraph>:is(.ProseMirror-separator,.ProseMirror-trailingBreak,br),.fomo-shell #composeEditor p.image-paragraph>:is(.ProseMirror-separator,.ProseMirror-trailingBreak,br){display:none!important}
 .fomo-shell #editor a:not(.memo-reference):hover{text-decoration:underline;text-underline-offset:2px}
 .fomo-shell .note-editor.structured-editor :is(p,ul,ol){margin-top:0;margin-bottom:.5em;line-height:inherit}
 .fomo-shell .note-editor.structured-editor :is(ul,ol){padding-left:var(--memo-ul-padding-left,22px)}
@@ -1073,8 +1079,12 @@ body.fomo-shell :not(#memos){scrollbar-width:none!important;scrollbar-gutter:aut
 body.fomo-shell :not(#memos)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 body.fomo-shell[data-view=review] #memos{scrollbar-width:none!important}
 body.fomo-shell[data-view=review] #memos::-webkit-scrollbar{display:none!important}
-.fomo-shell #detailEditSlot .composer-bottom{min-width:0;flex-wrap:wrap;height:auto}
-.fomo-shell #detailEditSlot .format-tools{min-width:0;flex-wrap:wrap}
+.fomo-shell #detailEditSlot .composer-bottom{min-width:0;flex-wrap:nowrap;gap:2px;height:auto}
+.fomo-shell #detailEditSlot .format-tools{min-width:0;flex-wrap:nowrap;gap:0}
+.fomo-shell #detailEditSlot .format-tools button{width:26px;min-width:26px;padding:4px}
+.fomo-shell #detailEditSlot .format-tools :is(#linkMemo,#formatToggle){width:30px;min-width:30px;margin-left:1px;padding-left:5px}
+.fomo-shell #detailEditSlot .send-wrap{gap:3px}
+.fomo-shell #detailEditSlot #editor.structured-editor{height:auto;max-height:none;overflow-y:visible}
 body.fomo-shell:not(.dark) :is(.memo-content,.relation-body,#editor.structured-editor,.note-editor.structured-editor){letter-spacing:.2px}
 body.fomo-shell:not(.dark):not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content{letter-spacing:.5px}
 body.fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor,.note-editor.structured-editor){letter-spacing:.5px}
@@ -1087,6 +1097,14 @@ body.fomo-shell:not(.dark) #sidebar .nav-item.active{background:#dceee0;color:#2
 body.fomo-shell:not(.dark) #sidebar .nav-all-row:has(.active) #toggleQuickFilters{color:#244b30}
 body.fomo-shell:not(.dark) #sidebar .tag-row.active,body.fomo-shell:not(.dark) #sidebar .tag-select.active{background:#dceee0;color:#244b30}
 body.fomo-shell:not(.dark) #sidebar .tag-row.active :is(.tag-select,.count,.tag-more){color:#244b30}
+
+/* Settings use the same gentle selected state as the main sidebar. */
+body.fomo-shell:not(.dark) #dialog .settings-layout :is(.settings-tabs button[aria-selected=true],.settings-content .primary-button){background:#dceee0;border-color:#dceee0;color:#244b30}
+body.fomo-shell:not(.dark) #dialog .settings-layout .settings-row input[type=checkbox]:checked{background:#dceee0}
+body.fomo-shell:not(.dark) #dialog .settings-layout .settings-row input[type=checkbox]:checked::after{background:#4c8d65}
+body.fomo-shell.dark #dialog .settings-layout :is(.settings-tabs button[aria-selected=true],.settings-content .primary-button){background:#294837;border-color:#294837;color:#c8ead1}
+body.fomo-shell.dark #dialog .settings-layout .settings-row input[type=checkbox]:checked{background:#294837}
+body.fomo-shell.dark #dialog .settings-layout .settings-row input[type=checkbox]:checked::after{background:#a7d8b3}
 
 /* The existing menu keeps its click target and actions; only its label changes. */
 .fomo-shell #sidebar #profile{gap:9px}
