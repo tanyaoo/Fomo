@@ -15,7 +15,7 @@ class NoteWindows {
     ipcMain.handle('note-window:read',async event=>{const entry=authorize(event),floating=entry.window.isAlwaysOnTop();const state=await this.getStore().readState();const memo=state.memos.find(m=>m.id===entry.id);const links=Core.relationships(state.memos,entry.id),summarize=m=>({id:m.id,content:m.content,deleted:!!m.deleted,missing:!!m.missing,...(m.sourceSlug?{sourceSlug:m.sourceSlug}:{})});let draft=null,draftError='';try{draft=await this.getStore().readNoteDraft(entry.id);}catch(error){draftError=error.message;}entry.lastDraft=draft;return {memo:memo||null,draft,draftError,links:Object.fromEntries(Object.entries(links).map(([key,rows])=>[key,rows.map(summarize)])),theme:state.theme,display:Core.displayPreferences(state.display),floating};});
     ipcMain.handle('note-window:save',async(event,payload)=>{
       const entry=authorize(event);if(!payload||typeof payload.content!=='string'||typeof payload.html!=='string')throw Error('笔记内容无效');
-      if(payload.content.length>1_000_000||payload.html.length>2_000_000)throw Error('笔记内容过长');
+      if(payload.content.length>Core.NOTE_LIMITS.text||payload.html.length>Core.NOTE_LIMITS.html)throw Error('笔记内容过长');
       const state=await this.getStore().readState(),target=state.memos.find(m=>m.id===entry.id);
       if(!target||target.deleted)throw Error('原笔记已移除或已放入回收站');
       if(payload.base&&JSON.stringify(Core.validate({memos:[payload.base]}).memos[0])!==JSON.stringify(target))throw Error('原笔记已在其他窗口修改，请保留当前内容后重新打开');

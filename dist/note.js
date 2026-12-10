@@ -188,7 +188,9 @@
         }
       });
     }
-    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { imageSource: (index) => editImages[index] || "", onFiles: (files) => addImages(files), onChange: () => {
+    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { imageSource: (index) => editImages[index] || "", onMessage: (message) => {
+      $("#noteWindowStatus").textContent = message;
+    }, onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
         dirty = true;
         syncNativeState();

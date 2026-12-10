@@ -80,7 +80,7 @@
   }
   const expandTagMenu=()=>{editor.insertText('#');editor.focus();setTimeout(()=>{update();suggestTags();},0);};
   function renderImages(){const wrap=$('#composeImages');wrap.replaceChildren();wrap.hidden=true;}
-  editor=window.MemoEditor.create($('#composeEditor'),{imageSource:index=>images[index]||'',onFiles:files=>addImages(files),onChange:()=>{dismissedTag='';suggestTags();update();scheduleComposeDraft();},onSelection:()=>{suggestTags();update();scheduleComposeDraft();},onKeyDown:event=>{if(event.isComposing||event.keyCode===229||event.key!=='Enter')return false;if(event.ctrlKey||event.metaKey){event.preventDefault();save();return true;}if(event.shiftKey&&!event.altKey){event.preventDefault();editor.insertSoftBreak();return true;}return false;}});update();
+  editor=window.MemoEditor.create($('#composeEditor'),{imageSource:index=>images[index]||'',onMessage:message=>{$('#status').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{dismissedTag='';suggestTags();update();scheduleComposeDraft();},onSelection:()=>{suggestTags();update();scheduleComposeDraft();},onKeyDown:event=>{if(event.isComposing||event.keyCode===229||event.key!=='Enter')return false;if(event.ctrlKey||event.metaKey){event.preventDefault();save();return true;}if(event.shiftKey&&!event.altKey){event.preventDefault();editor.insertSoftBreak();return true;}return false;}});update();
   const detachedToken=new URLSearchParams(location.search).get('draft');
   if(detachedToken){busy=true;editor.setEditable(false);update();
     $('#status').textContent='正在接收草稿…';

@@ -253,6 +253,14 @@ function create(element,options={}){
     if(dispatch)dispatch(state.tr.setSelection(NodeSelection.create(state.doc,parent.content.size?$from.pos:direction<0?$from.pos-adjacent.nodeSize:$from.pos)).scrollIntoView());
     return true;
   };
+  const pasteFits=tr=>{
+    const limits=window.MemoCore.NOTE_LIMITS;
+    if(textOf(tr.doc).length>limits.text){options.onMessage?.('笔记文字请不超过 '+limits.text+' 字；本次粘贴未插入，原内容已保留');return false;}
+    const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(tr.doc.content));
+    if(holder.innerHTML.length>limits.html){options.onMessage?.('笔记格式内容过长；本次粘贴未插入，原内容已保留');return false;}
+    return true;
+  };
+  const dispatchPaste=tr=>{if(pasteFits(tr))view.dispatch(tr.setMeta('paste',true).setMeta('uiEvent','paste'));};
   const bindings={
     'Mod-z':undo,'Mod-y':redo,'Mod-Shift-z':redo,
     'Mod-b':toggleMark(schema.marks.strong),'Mod-B':toggleMark(schema.marks.strong),'Mod-u':toggleMark(schema.marks.underline),'Mod-U':toggleMark(schema.marks.underline),'Mod-i':toggleMark(schema.marks.em),'Mod-Shift-h':toggleMark(schema.marks.highlight),
@@ -265,36 +273,36 @@ function create(element,options={}){
     nodeViews:{memo_image:node=>{const dom=document.createElement('img');dom.className='editor-inline-image';dom.src=options.imageSource?.(node.attrs.index)||'';dom.alt='笔记图片';dom.draggable=true;return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.setAttribute('aria-label','引用笔记 '+node.attrs.id);const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};}},
     editable:()=>editable,
     transformPastedHTML:html=>window.MemoMarkup.clean(html,{images:true}),
-    handlePaste:(_view,event)=>{
+    handlePaste:(_view,event,slice)=>{
       const data=event.clipboardData;if(!data)return false;
+      if(slice&&!pasteFits(_view.state.tr.replaceSelection(slice)))return true;
       const files=[...data.files],text=data.getData('text/plain'),html=data.getData('text/html'),isWord=/microsoft-com:office/i.test(html),asPlain=plainPaste;plainPaste=false;
-      const insertPlainText=text=>{const holder=document.createElement('div');text.replace(/\r\n?/g,'\n').split('\n').forEach(line=>{const p=document.createElement('p');p.textContent=line;holder.append(p);});view.dispatch(view.state.tr.replaceSelection(new Slice(Parser.fromSchema(schema).parse(holder,{preserveWhitespace:'full'}).content,0,0)).scrollIntoView());};
+      const insertPlainText=text=>{const holder=document.createElement('div');text.replace(/\r\n?/g,'\n').split('\n').forEach(line=>{const p=document.createElement('p');p.textContent=line;holder.append(p);});dispatchPaste(view.state.tr.replaceSelection(new Slice(Parser.fromSchema(schema).parse(holder,{preserveWhitespace:'full'}).content,0,0)).scrollIntoView());};
       if(asPlain){insertPlainText(text);return true;}
       const reference=/^fomo:\/\/note\/([a-zA-Z0-9-]{1,100})$/.exec(text.trim());
       if(reference){
         const id=reference[1],memo=options.resolveReference?.(id),holder=document.createElement('div');holder.innerHTML=window.MemoMarkup.clean(html||'');
         const link=[...holder.querySelectorAll('a[data-memo-id]')].find(a=>a.dataset.memoId===id&&a.getAttribute('href')===referenceURL(id));
         const label=memo?referenceLabel(memo):link?.textContent?.startsWith('↗ ')?link.textContent.slice(2):'';
-        if(label){if(_view.state.doc.textContent.length+text.length>30000){options.onMessage?.('笔记，包括本次粘贴，请不超过 30000 字');return true;}view.dispatch(view.state.tr.replaceSelectionWith(schema.nodes.memo_reference.create({id,label})).scrollIntoView());return true;}
+        if(label){dispatchPaste(view.state.tr.replaceSelectionWith(schema.nodes.memo_reference.create({id,label})).scrollIntoView());return true;}
         insertPlainText(referenceURL(id));return true;
       }
       if(!isWord&&/(https?:\/\/[^\s]+)/.test(text)&&!/^(?:https?:\/\/|mailto:)\S+$/i.test(text.trim()))return false;
       if(/^(?:https?:\/\/|mailto:)\S+$/i.test(text.trim())){
-        view.dispatch(view.state.tr.replaceSelectionWith(schema.text(text.trim()+' ')).scrollIntoView());return true;
+        dispatchPaste(view.state.tr.replaceSelectionWith(schema.text(text.trim()+' ')).scrollIntoView());return true;
       }
       const imageFiles=isWord?[]:files.filter(file=>/^image\//i.test(file.type));
       if(imageFiles.length){options.onFiles?.(imageFiles);return true;}
-      if(text.length&&_view.state.doc.textContent.length+text.length>30000){options.onMessage?.('笔记，包括本次粘贴，请不超过 30000 字');return true;}
-      if(isWord&&text){const holder=document.createElement('div'),paragraph=document.createElement('p'),lines=text.replace(/\r\n/g,'\n').split('\n');lines.forEach((line,index)=>{if(index)paragraph.append(document.createElement('br'));paragraph.append(document.createTextNode(line));});holder.append(paragraph);view.dispatch(view.state.tr.replaceSelection(new Slice(parse(holder.innerHTML).content,0,0)).scrollIntoView());return true;}
+      if(isWord&&text){const holder=document.createElement('div'),paragraph=document.createElement('p'),lines=text.replace(/\r\n/g,'\n').split('\n');lines.forEach((line,index)=>{if(index)paragraph.append(document.createElement('br'));paragraph.append(document.createTextNode(line));});holder.append(paragraph);dispatchPaste(view.state.tr.replaceSelection(new Slice(parse(holder.innerHTML).content,0,0)).scrollIntoView());return true;}
       let textLists=0,htmlLists=0;
       if(text)for(const line of text.split(/\r?\n/)){const value=line.trim();if(/^(\*|-|\+)\s+\S+/.test(value)||/^\d+\.\s+\S+/.test(value))textLists++;}
       if(html)htmlLists=(html.match(/<li\b/gi)||[]).length;
       if(textLists||htmlLists){
-        if(textLists>htmlLists&&text){view.dispatch(view.state.tr.replaceSelection(new Slice(parse(plainHTML(text,{highlight:true})).content,0,0)).scrollIntoView());return true;}
+        if(textLists>htmlLists&&text){dispatchPaste(view.state.tr.replaceSelection(new Slice(parse(plainHTML(text,{highlight:true})).content,0,0)).scrollIntoView());return true;}
         if(htmlLists>textLists)return false;
       }
-      if(/==(?!\s+==)[^=]+==(?!\s+==)/.test(text)){view.dispatch(view.state.tr.replaceSelection(new Slice(parse(plainHTML(text,{highlight:true})).content,0,0)).scrollIntoView());return true;}
-      if(text.includes('</p>')){view.dispatch(view.state.tr.replaceSelection(new Slice(parse(text).content,0,0)).scrollIntoView());return true;}
+      if(/==(?!\s+==)[^=]+==(?!\s+==)/.test(text)){dispatchPaste(view.state.tr.replaceSelection(new Slice(parse(plainHTML(text,{highlight:true})).content,0,0)).scrollIntoView());return true;}
+      if(text.includes('</p>')){dispatchPaste(view.state.tr.replaceSelection(new Slice(parse(text).content,0,0)).scrollIntoView());return true;}
       return false;
     },
     handleKeyDown:(_view,event)=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==='v')plainPaste=true;else plainPaste=false;if(event.isComposing||event.keyCode===229||view.composing)return false;return options.onKeyDown?.(event)===true;},

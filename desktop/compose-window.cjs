@@ -102,7 +102,7 @@ class ComposeWindow {
     const owner=this.window;
     if(!payload||typeof payload.content!=='string'||typeof payload.html!=='string')throw Error('笔记内容无效');
     const content=payload.content.trim(),images=Array.isArray(payload.images)?payload.images:[];if(!content&&!images.length)throw Error('还没有内容');
-    if(content.length>1_000_000||payload.html.length>2_000_000)throw Error('笔记内容过长');
+    if(content.length>Core.NOTE_LIMITS.text||payload.html.length>Core.NOTE_LIMITS.html)throw Error('笔记内容过长');
     if(images.some(src=>typeof src!=='string'||src.length>12_000_000||!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)))throw Error('图片格式无效');
     const sizes=images.map(src=>{const data=src.slice(src.indexOf(',')+1);return data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0);});
     if(sizes.some(size=>size>8*1024*1024))throw Error('单张图片请不超过 8 MB');

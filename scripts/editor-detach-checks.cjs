@@ -29,8 +29,10 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
     editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
     return {length:editor.value.length,toast:document.querySelector('#toast').textContent};
   })()`);
-  assert.equal(pasteLimit.length, 29996, 'pasting beyond the 30000-character note limit must keep the existing text');
-  assert.match(pasteLimit.toast, /30000/);
+  assert.equal(pasteLimit.length, 30001, 'pasting beyond the obsolete 30000-character cutoff must insert all text');
+  const rejected = await evaluate(`(() => {const editor=document.querySelector('#editor'),before=editor.value;const data=new DataTransfer();data.setData('text/plain','长'.repeat(MemoCore.NOTE_LIMITS.text+1));editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));return {same:editor.value===before,toast:document.querySelector('#toast').textContent};})()`);
+  assert.ok(rejected.same,'exceeding the shared storage limit must preserve existing text');
+  assert.match(rejected.toast, /1000000/);
   const wordPaste = await evaluate(`(() => {
     const editor=document.querySelector('#editor');editor.memoEditor.setText('');editor.memoEditor.focusEnd();
     const data=new DataTransfer();data.setData('text/plain','粗体\\n第二行');
