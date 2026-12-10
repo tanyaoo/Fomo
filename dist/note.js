@@ -245,7 +245,8 @@
         const m = MemoCore.validate({ memos: [info.memo] }).memos[0];
         currentMemo = m;
         $("#noteDate").textContent = absoluteNoteDate(m.created);
-        $("#noteWindowTitle").textContent = absoluteNoteDate(m.created);
+        $("#noteWindowTitle").textContent = "";
+        $("#noteDate").dateTime = m.created;
         document.title = "Fomo \xB7 " + absoluteNoteDate(m.created);
         const html = MemoEditor.prepareImages(m.html || MemoEditor.plainHTML(m.content), m.images);
         $("#noteContent").innerHTML = MemoMarkup.rich({ ...m, html }, { images: true });

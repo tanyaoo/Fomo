@@ -18,3 +18,6 @@ body.fomo-shell.note-window .note-window-toolbar #floatNote svg{fill:currentColo
 body.fomo-shell.note-window.long-writing .note-window-content{flex:1 1 auto;width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto;padding-left:18px;padding-right:18px}
 body.fomo-shell.note-window.long-writing #noteFormatBar{width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto}
 @media(max-width:420px){body.fomo-shell.note-window .note-window-content{margin-left:10px;margin-right:10px;padding-left:14px;padding-right:14px}body.fomo-shell.note-window #noteFormatBar{margin-left:10px;margin-right:10px;padding-left:8px;padding-right:8px;gap:2px}body.fomo-shell.note-window .note-tools button{width:26px}body.fomo-shell.note-window #cancelNote{padding:6px 4px}}
+
+/* Timestamp belongs to the note card, matching the workspace card metadata. */
+body.fomo-shell.note-window #noteDate{display:block;margin:0 0 8px;font-family:var(--fl-font-ui);font-size:12px;font-weight:400;line-height:20px;color:var(--reading-meta,#999);font-variant-numeric:tabular-nums}

@@ -37,3 +37,8 @@ body.fomo-shell.note-window .note-window-toolbar #saveNote:focus-visible,body.fo
 /* Keep the effective writing column 680px, excluding surrounding window whitespace. */
 body.compose-window.long-writing #trayComposer{top:44px}
 body.compose-window.long-writing #composeEditor{padding:16px 0}
+/* Long writing is a quiet page, while the timestamp stays with its content. */
+body.fomo-shell.note-window.long-writing{background:var(--fl-bg,#fcfbf6)}
+body.fomo-shell.note-window.long-writing .note-window-content,body.fomo-shell.note-window.long-writing.note-editing .note-window-content{background:transparent;border:0;border-radius:0;box-shadow:none}
+/* Compact mode glyphs retain the original comfortable button hit area. */
+body.fomo-shell.note-window #noteWritingMode svg,body.fomo-shell.compose-window #writingMode svg{display:block;width:12px;height:12px}
