@@ -4,6 +4,7 @@ const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const { createMemoId } = require('./memo-id.cjs');
 const Core = require('../dist/core.js');
+const WritingMarkdown=require('./writing-markdown.cjs');
 function validComposeDraft(item) {
   return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
 }
@@ -37,7 +38,7 @@ function markdown(memo) {
   const tags = Core.tagsOf(memo.content);
   return ['---', 'id: ' + JSON.stringify(memo.id), 'created: ' + JSON.stringify(memo.created),
     'updated: ' + JSON.stringify(memo.updated), 'tags: ' + JSON.stringify(tags),
-    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', memo.content, '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
+    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
 }
 
 class FileStore {
@@ -375,7 +376,7 @@ class FileStore {
           const name = names[index];
           await atomicWrite(path.join(this.directory, 'attachments', name), Buffer.from(match[2], 'base64'), this.io);
           attachments.add(name);
-          output += '\n![笔记图片](../attachments/' + name + ')\n';
+          // Image references are already serialized in their original positions.
         }
         await atomicWrite(path.join(this.directory, memo.deleted ? 'Trash' : 'Memos', memo.id + '.md'), output, this.io);
         fileList.add(memo.id + '.md');

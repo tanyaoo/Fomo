@@ -199,7 +199,14 @@
         scheduleDraft();
       }
     }, onSelection: scheduleDraft });
-    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { enabled: () => editing && !saving && !reading, onFormat: () => {
+    $("#noteEditor").addEventListener("writing-message", (e) => {
+      $("#noteWindowStatus").textContent = e.detail;
+    });
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getDocument: () => MemoEditor.imageDocument(memoEditor, editImages), onMarkdown: (parsed) => {
+      editImages = parsed.images;
+      memoEditor.insertHTML(parsed.html);
+      renderEditImages();
+    }, enabled: () => editing && !saving && !reading, onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     } });
     const fontZoom = MemoEditor.createFontZoom();

@@ -9,6 +9,7 @@ class NoteWindows {
   constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds}){
     this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.getComposeBounds=getComposeBounds;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
     const authorize=event=>{const entry=this.windows.get(event.sender.id);if(!entry||event.senderFrame!==entry.window.webContents.mainFrame||event.senderFrame.url!==VIEW)throw Error('拒绝非笔记窗口请求');return entry;};
+    ipcMain.handle('note-window:export-markdown',(event,payload)=>{const entry=authorize(event);return require('./writing-files.cjs').exportMarkdown(entry.window,payload);});
     ipcMain.handle('note-window:edit-state',(event,value)=>{const entry=authorize(event);entry.dirty=value?.dirty===true;entry.saving=value?.saving===true;return true;});
     ipcMain.handle('note-window:write-draft',async(event,value)=>{const entry=authorize(event);entry.lastDraft=await this.getStore().writeNoteDraft(entry.id,value);return entry.lastDraft;});
     ipcMain.handle('note-window:discard-draft',async(event,value)=>{const entry=authorize(event);const cleared=await this.getStore().clearNoteDraftIfMatches(entry.id,value);if(cleared)entry.lastDraft=null;return cleared;});

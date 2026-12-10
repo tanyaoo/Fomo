@@ -1,3 +1,5 @@
+import {createDocumentTools} from './writing-document-tools.js';
+import WritingMarkdown from './writing-markdown.cjs';
 import {Schema,Slice,Fragment,DOMParser as Parser,DOMSerializer} from 'prosemirror-model';
 import {EditorState,Plugin,TextSelection,NodeSelection} from 'prosemirror-state';
 import {EditorView,Decoration,DecorationSet} from 'prosemirror-view';
@@ -206,6 +208,10 @@ function create(element,options={}){
   let view,editable=true,ready=false,plainPaste=false;
   const syncEmpty=()=>element.dataset.empty=String(view.state.doc.childCount===1&&view.state.doc.firstChild.type===schema.nodes.paragraph&&view.state.doc.firstChild.content.size===0);
   const parse=parseDocument;
+  const insertHTMLTransaction=html=>{const doc=parse(html),tr=view.state.tr,selection=tr.selection,{$from,from,to}=selection;
+    if($from.depth===1&&$from.parent.content.size===0||from===1&&to===view.state.doc.content.size-1&&!selection.empty){const start=selection.empty?$from.before():0,end=selection.empty?start+$from.parent.nodeSize:view.state.doc.content.size;tr.replaceWith(start,end,doc.content);tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(tr.doc.content.size-1,start+doc.content.size-1))));}
+    else tr.replaceSelection(new Slice(doc.content,0,0));return tr;
+  };
   const decorations=new Plugin({state:{init:(_,state)=>tagDecorations(state.doc),apply:(tr,previous)=>tr.docChanged?tagDecorations(tr.doc):previous.map(tr.mapping,tr.doc)},props:{decorations:state=>decorations.getState(state)}});
   const imageParagraphs=new Plugin({props:{decorations:state=>{const items=[];state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.paragraph&&node.childCount===1&&node.firstChild.type===schema.nodes.memo_image)items.push(Decoration.node(pos,pos+node.nodeSize,{class:'image-paragraph'}));});return DecorationSet.create(state.doc,items);}}});
   const hintPlugin=new Plugin({state:{init:()=>null,apply:(tr,previous)=>{const update=tr.getMeta(hintPlugin);if(update!==undefined)return update;if(previous===null)return null;const pos=tr.docChanged?tr.mapping.map(previous.pos,1):previous.pos;return pos<0||pos>tr.doc.content.size?null:{...previous,pos};}},props:{decorations:state=>{const hint=hintPlugin.getState(state);if(!hint||hint.pos>state.doc.content.size)return null;return DecorationSet.create(state.doc,[Decoration.widget(hint.pos,()=>{const span=document.createElement('span');span.className='tag-inline-hint';span.textContent=hint.text;span.contentEditable='false';span.setAttribute('aria-hidden','true');return span;},{side:1,key:'inline-hint-'+hint.text})]);}}});
@@ -357,6 +363,8 @@ function create(element,options={}){
     insertSoftBreak(){if(!editable)return;view.focus();view.dispatch(view.state.tr.replaceSelectionWith(schema.nodes.hard_break.create()).scrollIntoView());},
     setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();options.onChange?.();}},
     setText(text,settings){this.setHTML(plainHTML(text),settings);},
+    canInsertHTML(html){return pasteFits(insertHTMLTransaction(html));},
+    insertHTML(html){if(!editable)return false;view.dispatch(closeHistory(insertHTMLTransaction(html)).scrollIntoView());view.focus();return true;},
     insertText(text,range){if(!editable)return;view.focus();const tr=view.state.tr;if(range)tr.insertText(text,range.from,range.to);else tr.insertText(text);view.dispatch(tr.scrollIntoView());},
     command(name){if(!editable)return false;const mark={bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike'}[name];if(mark)return run(toggleMark(schema.marks[mark]));const heading=/^heading([1-3])$/.exec(name);if(heading)return runHeading(Number(heading[1]));if(name==='quote'){const quote=schema.nodes.blockquote;const {$from}=view.state.selection;let active=false;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===quote){active=true;break;}}return run(active?lift:wrapIn(quote));}if(name==='list'||name==='number'){view.focus();const type=schema.nodes[name==='list'?'bullet_list':'ordered_list'],active=listAncestor();if(active?.node.type===type)return run(liftListItem(schema.nodes.list_item));if(active){view.dispatch(view.state.tr.setNodeMarkup(active.pos,type).scrollIntoView());return true;}return run(wrapInList(type));}if(name==='undo')return run(undo);if(name==='redo')return run(redo);if(name==='paragraph')return run(setBlockType(schema.nodes.paragraph));return false;},
     isActive(name){const mark=schema.marks[{bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike'}[name]];if(mark){const {empty,from,to,$from}=view.state.selection;return empty?!!mark.isInSet(view.state.storedMarks||$from.marks()):view.state.doc.rangeHasMark(from,to,mark);}const heading=/^heading([1-3])$/.exec(name);if(heading||name==='paragraph'){const parent=view.state.selection.$from.parent;return heading?parent.type===schema.nodes.heading&&parent.attrs.level===Number(heading[1]):parent.type===schema.nodes.paragraph;}if(name==='quote'){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===schema.nodes.blockquote)return true;}return false;}if(name==='list'||name==='number')return listAncestor()?.node.type===schema.nodes[name==='list'?'bullet_list':'ordered_list'];return false;},
@@ -407,7 +415,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{}}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   if(!menu.querySelector('[data-format=link]')){const b=document.createElement('button');b.type='button';b.dataset.format='link';b.title='链接（Ctrl+K）';b.setAttribute('aria-label','链接');b.innerHTML=window.memoIcons.link||window.memoIcons.linkedMemo||'链接';menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   const linkDialog=document.createElement('dialog');linkDialog.className='writing-link-dialog';linkDialog.setAttribute('aria-label','编辑链接');linkDialog.innerHTML='<form><label>链接地址<input name=href type=url autocomplete=off placeholder="https://"></label><p role=status></p><div><button type=button data-remove>移除链接</button><button type=button data-cancel>取消</button><button type=submit class=primary-button>确定</button></div></form>';document.body.append(linkDialog);let linkSelection;
@@ -417,6 +425,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   linkDialog.querySelector('form').onsubmit=e=>{e.preventDefault();const href=linkDialog.querySelector('input').value.trim();if(!safeLink(href)){linkDialog.querySelector('[role=status]').textContent='请输入有效的 http、https 或 mailto 链接';return;}editor.restoreSelection(linkSelection);editor.setLink(href);linkDialog.close();onFormat();};
   linkDialog.querySelector('[data-remove]').onclick=()=>{editor.restoreSelection(linkSelection);editor.setLink('');linkDialog.close();onFormat();};
   element.addEventListener('keydown',e=>{if(enabled()&&!e.isComposing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openLink();}});
+  if(onMarkdown&&getDocument)createDocumentTools(element,editor,{menu,enabled,onMarkdown,getDocument});
   menu.classList.add('writing-context-menu');menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','文字格式');
   for(const b of menu.querySelectorAll('[data-format]'))b.innerHTML=formatIcon(b.dataset.format);
   const hide=()=>{menu.hidden=true;};
@@ -438,4 +447,5 @@ function createFontZoom(){
   return {setBase(size){base=size;return apply();},handle(event){if(event.isComposing||event.keyCode===229||!(event.ctrlKey||event.metaKey)||event.altKey)return false;let step=null;if(['+','='].includes(event.key)||['Equal','NumpadAdd'].includes(event.code))step=1;if(['-','_'].includes(event.key)||['Minus','NumpadSubtract'].includes(event.code))step=-1;const reset=event.key==='0'||['Digit0','Numpad0'].includes(event.code);if(step===null&&!reset)return false;event.preventDefault();event.stopImmediatePropagation();offset=reset?0:Math.max(13,Math.min(32,base+offset+step))-base;apply();return true;}};
 }
 
+window.MemoMarkdown=WritingMarkdown;
 window.MemoEditor={createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
