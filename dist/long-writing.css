@@ -59,3 +59,12 @@ body.fomo-shell.note-window.long-writing .note-window-content,body.fomo-shell.no
 body.fomo-shell.note-window #noteWritingMode svg,body.fomo-shell.compose-window #writingMode svg{display:block;width:12px;height:12px}
 
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1.08em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h5{font-size:1.04em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h6{font-size:1em}body:is(.compose-window.long-writing,.note-window) pre[data-language]::before{content:attr(data-language);display:block;font:11px/1.4 var(--fl-font-ui);color:var(--muted,#888);margin-bottom:6px}
+body.compose-window.long-writing header #writingSaveStatus,body.fomo-shell.note-window.long-writing .note-window-toolbar #noteSaveStatus{width:auto;min-width:0;height:24px;padding:0 6px;font-size:11px;line-height:24px;color:var(--muted);white-space:nowrap}
+body.compose-window.long-writing header #writingSaveStatus[data-state=error],body.fomo-shell.note-window.long-writing .note-window-toolbar #noteSaveStatus[data-state=error]{color:#c04a42}
+body.compose-window header #writingSaveStatus[hidden],body.compose-window header #recentWriting[hidden],body.fomo-shell.note-window .note-window-toolbar #noteSaveStatus[hidden]{display:none}
+body.compose-window #recentWritingMenu{position:fixed;right:88px;top:40px;z-index:70;width:min(320px,calc(100vw - 24px));max-height:min(430px,calc(100vh - 64px));overflow:auto;padding:6px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px #0002}
+body.compose-window #recentWritingMenu[hidden]{display:none}
+body.compose-window #recentWritingMenu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left;font:13px/1.5 var(--fl-font-ui);cursor:pointer}
+body.compose-window #recentWritingMenu button:hover,body.compose-window #recentWritingMenu button:focus-visible{background:var(--hover)}
+body.compose-window #recentWritingMenu small{display:block;color:var(--muted);font-size:11px}
+body:is(.compose-window,.note-window).long-writing header strong{max-width:min(44vw,350px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

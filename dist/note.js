@@ -134,17 +134,26 @@
     });
     const $ = (selector) => document.querySelector(selector);
     let floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
-    let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null;
+    let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null, draftRevision = 0;
+    function setNoteSaveStatus(state) {
+      const button = $("#noteSaveStatus");
+      button.hidden = !longMode || !editing || !state;
+      button.dataset.state = state || "";
+      button.textContent = state === "saving" ? "\u6B63\u5728\u4FDD\u5B58\u2026" : state === "saved" ? "\u5DF2\u4FDD\u5B58" : state === "error" ? "\u4FDD\u5B58\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "";
+      button.disabled = state !== "error";
+    }
     function queueDraft() {
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
-      const doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: document.querySelector(".note-window-content").scrollTop, longMode };
+      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: document.querySelector(".note-window-content").scrollTop, longMode };
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
         lastDraft = saved;
         draftError = null;
+        if (revision === draftRevision && !draftTimer) setNoteSaveStatus("saved");
       }).catch((error) => {
         draftError = error;
+        setNoteSaveStatus("error");
         $("#noteWindowStatus").textContent = "\u6062\u590D\u8349\u7A3F\u4FDD\u5B58\u5931\u8D25\uFF1A" + error.message;
       });
     }
@@ -194,6 +203,9 @@
       if (editing) {
         if ($("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         dirty = true;
+        draftRevision++;
+        setNoteSaveStatus("saving");
+        if (longMode) $("#noteWindowTitle").textContent = memoEditor.getDisplayText().split(/\r?\n/).map((line) => line.replace(/^\s*#+\s*/, "").trim()).find(Boolean)?.slice(0, 32) || "\u7B14\u8BB0";
         syncNativeState();
         $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
         scheduleDraft();
@@ -325,6 +337,7 @@
           memoEditor.focus();
           dirty = true;
           draftReady = true;
+          setNoteSaveStatus("saved");
           syncNativeState();
           if (recovered.longMode) {
             longMode = await window.memoNote.writingMode(true);
@@ -357,6 +370,7 @@
       document.body.classList.toggle("note-editing", on);
       placeSaveActions();
       if (on) $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
+      else setNoteSaveStatus("");
     }
     function textblockPosition(event, content) {
       const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
@@ -402,6 +416,7 @@
       memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
       dirty = false;
       draftReady = true;
+      setNoteSaveStatus("");
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
     }
@@ -430,11 +445,13 @@
           await load();
         }
         $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
+        setNoteSaveStatus("saved");
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         }, 1800);
       } catch (error) {
         $("#noteWindowStatus").textContent = "\u4FDD\u5B58\u5931\u8D25\uFF1A" + error.message;
+        setNoteSaveStatus("error");
       } finally {
         saving = false;
         memoEditor.setEditable(true);
@@ -504,7 +521,15 @@
       button.title = longMode ? "\u5207\u6362\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u957F\u6587\u7F16\u8F91\u6A21\u5F0F";
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
+      $("#noteWindowTitle").textContent = longMode ? (editing ? memoEditor.getDisplayText() : currentMemo?.content || "").split(/\r?\n/).map((line) => line.replace(/^\s*#+\s*/, "").trim()).find(Boolean)?.slice(0, 32) || "\u7B14\u8BB0" : "";
+      setNoteSaveStatus(editing ? draftError ? "error" : dirty ? "saving" : "saved" : "");
     }
+    $("#noteSaveStatus").onclick = () => {
+      if (draftError) {
+        setNoteSaveStatus("saving");
+        queueDraft();
+      }
+    };
     $("#noteWritingMode").onclick = async () => {
       const button = $("#noteWritingMode");
       if (saving || reading) return;

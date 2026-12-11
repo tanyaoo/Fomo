@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('memoCompose',{
   exportMarkdown:payload=>ipcRenderer.invoke('compose:export-markdown',payload),
   save:payload=>ipcRenderer.invoke('compose:save',payload),
   readDraft:()=>ipcRenderer.invoke('compose:read-draft'),
+  recentWriting:()=>ipcRenderer.invoke('compose:recent-writing'),
+  openRecent:id=>ipcRenderer.invoke('compose:open-recent',id),
   writeDraft:value=>ipcRenderer.invoke('compose:write-draft',value),
   close:hasDraft=>ipcRenderer.invoke('compose:close',hasDraft),
   onRequestClose:callback=>{const listener=()=>callback();ipcRenderer.on('compose:request-close',listener);return ()=>ipcRenderer.removeListener('compose:request-close',listener);},

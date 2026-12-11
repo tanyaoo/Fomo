@@ -73,6 +73,7 @@
     "test:share-images": "node scripts/test-share-images.cjs",
     "test:detail-relations": "node scripts/test-detail-relations.cjs",
     "test:writing-tables": "node scripts/test-writing-tables.cjs",
+    "test:writing-continuity": "node scripts/test-writing-continuity.cjs",
     "test:writing-structures": "node scripts/test-writing-structures.cjs",
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",
