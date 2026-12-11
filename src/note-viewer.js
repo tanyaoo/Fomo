@@ -8,14 +8,14 @@ import {applyDisplayPreferences,sourceLabel,referenceGroup} from './display-pref
   document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=window.memoIcons[el.dataset.icon]||'';});
   const $=selector=>document.querySelector(selector);let floating=false,activeTheme='light',loadRevision=0,currentMemo=null,editing=false,saving=false,reading=false,editRevision=0,editImages=[],dirty=false;
   let draftReady=false,draftTimer=null,draftWrites=Promise.resolve(),draftError=null,lastDraft=null,draftRevision=0;
-  let savedStatusTimer;
+  let savedStatusTimer,previewReloading=false;
   function setNoteSaveStatus(state){clearTimeout(savedStatusTimer);const button=$('#noteSaveStatus');button.hidden=!longMode||!editing||!state;button.dataset.state=state||'';button.textContent=state==='saving'?'正在保存…':state==='saved'?'已保存':state==='error'?'保存失败，点击重试':'';button.disabled=state!=='error';if(state==='saved')savedStatusTimer=setTimeout(()=>{if(button.dataset.state==='saved')button.hidden=true;},2200);}
   function queueDraft(){
     clearTimeout(draftTimer);draftTimer=null;if(!editing||!dirty||!draftReady)return;
     const revision=draftRevision,doc=MemoEditor.imageDocument(memoEditor,editImages),value={base:currentMemo,content:memoEditor.getText(),html:doc.html,images:doc.images,selection:memoEditor.getSelection(),scrollTop:document.querySelector('.note-window-content').scrollTop,longMode};
     draftWrites=draftWrites.then(()=>window.memoNote.writeDraft(value)).then(saved=>{lastDraft=saved;draftError=null;if(revision===draftRevision&&!draftTimer)setNoteSaveStatus('saved');}).catch(error=>{draftError=error;setNoteSaveStatus('error');$('#noteWindowStatus').textContent='恢复草稿保存失败：'+error.message;});
   }
-  function scheduleDraft(){if(!editing||!dirty||!draftReady)return;clearTimeout(draftTimer);draftTimer=setTimeout(queueDraft,300);}
+  function scheduleDraft(){if(previewReloading||!editing||!dirty||!draftReady)return;clearTimeout(draftTimer);draftTimer=setTimeout(queueDraft,300);}
   async function flushDraft(){queueDraft();await draftWrites;if(draftError)throw draftError;}
   async function requestClose(){if(saving||reading)return;try{await flushDraft();await window.memoNote.close();}catch(error){$('#noteWindowStatus').textContent='关闭失败，内容仍保留：'+error.message;}}
   function compactReferences(root,links){
@@ -126,7 +126,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#closeNote').onclick=requestClose;
   window.memoNote.onRequestClose(requestClose);
   document.querySelector('.note-window-content').addEventListener('scroll',scheduleDraft);
-  window.addEventListener('blur',()=>{flushDraft().catch(()=>{});});
+  window.addEventListener('blur',()=>{if(!previewReloading)flushDraft().catch(()=>{});});
   document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229||memoEditor.isComposing())return;if(editing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveEditing({keepEditing:true});return;}if(editing&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();saveEditing();return;}if(editing&&e.key==='Escape'){e.preventDefault();cancelEditing();return;}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('#editNote').click();}});
   $('#editNote').onclick=async()=>{try{await window.memoNote.edit();}catch(error){$('#noteWindowStatus').textContent=error.message;}};
   $('#saveNote').onclick=saveEditing;
@@ -163,7 +163,6 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#noteImage').onclick=()=>$('#noteImageInput').click();
   $('#noteImageInput').onchange=event=>{addImages(event.target.files);event.target.value='';};
   window.memoNote.onChange(load);load();
-  let previewReloading=false;
   const reloadPreview=async()=>{
     if(previewReloading)return;
     if(saving||reading||editing&&!draftReady||memoEditor.isComposing()){setTimeout(reloadPreview,300);return;}

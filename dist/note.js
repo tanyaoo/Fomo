@@ -135,7 +135,7 @@
     const $ = (selector) => document.querySelector(selector);
     let floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
     let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null, draftRevision = 0;
-    let savedStatusTimer;
+    let savedStatusTimer, previewReloading = false;
     function setNoteSaveStatus(state) {
       clearTimeout(savedStatusTimer);
       const button = $("#noteSaveStatus");
@@ -163,7 +163,7 @@
       });
     }
     function scheduleDraft() {
-      if (!editing || !dirty || !draftReady) return;
+      if (previewReloading || !editing || !dirty || !draftReady) return;
       clearTimeout(draftTimer);
       draftTimer = setTimeout(queueDraft, 300);
     }
@@ -558,7 +558,7 @@
     window.memoNote.onRequestClose(requestClose);
     document.querySelector(".note-window-content").addEventListener("scroll", scheduleDraft);
     window.addEventListener("blur", () => {
-      flushDraft().catch(() => {
+      if (!previewReloading) flushDraft().catch(() => {
       });
     });
     document.addEventListener("keydown", (e) => {
@@ -676,7 +676,6 @@
     };
     window.memoNote.onChange(load);
     load();
-    let previewReloading = false;
     const reloadPreview = async () => {
       if (previewReloading) return;
       if (saving || reading || editing && !draftReady || memoEditor.isComposing()) {
