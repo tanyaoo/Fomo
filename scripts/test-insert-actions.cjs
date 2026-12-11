@@ -26,6 +26,15 @@ if(typeof electron==='string'){
         dialog.querySelector('form').requestSubmit();
         if(dialog.open)throw Error(dialog.querySelector('[role=status]').textContent);
       };
+      editor.setHTML('<p>续写检查</p>');editor.focusEnd();
+      api.show(20,20);
+      if(!api.menu.querySelector('[data-edit-action=undo]').disabled||!api.menu.querySelector('[data-edit-action=redo]').disabled||!api.menu.querySelector('[data-writing-action=copyAsMarkdown]').disabled)throw Error('无历史或无选区时应禁用对应操作');
+      click('math',['x^2']);
+      editor.insertText('公式后的正文');
+      if(!editor.getHTML().endsWith('<p>公式后的正文</p>'))throw Error('插入文末公式后应在下一段续写');
+      editor.setHTML('<p>目录前</p>');editor.focusEnd();
+      click('toc');editor.insertText('目录后的正文');
+      if(!editor.getHTML().endsWith('<p>目录后的正文</p>'))throw Error('插入文末目录后应在下一段续写');
       editor.setHTML('<h1>第一章</h1><p>正文</p><h2>小节</h2>');editor.focusTextBlock(1,1);
       mount.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:innerWidth-1,clientY:innerHeight-1}));
       const trigger=api.menu.querySelector('[data-writing-action=insertMenu]');

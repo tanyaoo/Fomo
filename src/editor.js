@@ -9,7 +9,7 @@ import {EditorView,Decoration,DecorationSet} from 'prosemirror-view';
 import {schema as basic} from 'prosemirror-schema-basic';
 import {addListNodes,wrapInList,splitListItem,liftListItem,sinkListItem} from 'prosemirror-schema-list';
 import {baseKeymap,toggleMark,chainCommands,setBlockType,wrapIn,lift} from 'prosemirror-commands';
-import {history,undo,redo,closeHistory} from 'prosemirror-history';
+import {history,undo,redo,undoDepth,redoDepth,closeHistory} from 'prosemirror-history';
 import {keymap} from 'prosemirror-keymap';
 import {InputRule,inputRules,wrappingInputRule,textblockTypeInputRule} from 'prosemirror-inputrules';
 import {tableNodes,tableEditing,goToNextCell,addRowBefore,addRowAfter,deleteRow,addColumnBefore,addColumnAfter,deleteColumn,deleteTable,toggleHeaderRow} from 'prosemirror-tables';
@@ -258,14 +258,20 @@ function create(element,options={}){
     let i=1;while(used.has(prefix+i))i++;
     return prefix+i;
   };
+  const addWritingContinuation=(tr,block)=>{
+    if(tr.doc.lastChild!==block)return;
+    const end=tr.doc.content.size;
+    tr.insert(end,schema.nodes.paragraph.create());
+    tr.setSelection(TextSelection.create(tr.doc,end+1));
+  };
   function editStructure(kind,pos){
     if(!editable)return false;
     const original=view.state.doc;
     const selection=view.state.selection;
     if(kind==='toc'){
-      const paragraph=schema.nodes.paragraph.create(),block=schema.nodes.writing_block.create({kind});
+      const block=schema.nodes.writing_block.create({kind});
       const tr=view.state.tr.replaceSelectionWith(block);
-      if(tr.doc.lastChild?.type===block.type)tr.insert(tr.doc.content.size,paragraph);
+      addWritingContinuation(tr,block);
       const result=commitStructure(tr);view.focus();return result;
     }
     const incoming=pos===undefined?null:original.nodeAt(pos);
@@ -324,7 +330,7 @@ function create(element,options={}){
       }else{
         const block=schema.nodes.writing_block.create({kind,body});
         if(kind==='yaml')tr.insert(0,block);else tr.replaceSelectionWith(block);
-        if(tr.doc.lastChild?.type===block.type)tr.insert(tr.doc.content.size,schema.nodes.paragraph.create());
+        addWritingContinuation(tr,block);
       }
       return commitStructure(tr);
     },()=>view.focus());
@@ -559,6 +565,8 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
       return editStructure(kind,position);
     },
     setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();element.dispatchEvent(new CustomEvent('writing-document-change'));options.onChange?.();}},
+    canUndo:()=>undoDepth(view.state)>0,
+    canRedo:()=>redoDepth(view.state)>0,
     clearDocument(){
       if(!editable||!view.state.doc.content.size)return false;
       const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,schema.nodes.paragraph.create());
@@ -718,7 +726,10 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     trigger.addEventListener('click',event=>{event.stopPropagation();openGroup(group);});
   }
   const hide=()=>{menu.hidden=true;openGroup(null);};
-  const show=(x,y,keyboard=false)=>{if(!enabled())return;onOpen();menu.hidden=false;for(const b of menu.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(editor.isActive(b.dataset.format)));for(const b of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy]'))b.disabled=editor.getSelection().anchor===editor.getSelection().head;const r=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px';if(keyboard)menu.querySelector('button:not(:disabled)')?.focus();};
+  const show=(x,y,keyboard=false)=>{if(!enabled())return;onOpen();menu.hidden=false;for(const b of menu.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(editor.isActive(b.dataset.format)));const {anchor,head}=editor.getSelection();
+  for(const button of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy],[data-writing-action=copyAsMarkdown],[data-writing-action=copyAsHTML],[data-writing-action=copyAsPlain]'))button.disabled=anchor===head;
+  menu.querySelector('[data-edit-action=undo]').disabled=!editor.canUndo();
+  menu.querySelector('[data-edit-action=redo]').disabled=!editor.canRedo();const r=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px';if(keyboard)menu.querySelector('button:not(:disabled)')?.focus();};
   menu.addEventListener('contextmenu',e=>e.preventDefault());menu.addEventListener('pointerdown',e=>e.preventDefault());
   menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear'){editor.command('paragraph');for(const key of ['bold','italic','underline','strike','highlight','inlineCode'])if(editor.isActive(key))editor.command(key);}else editor.command(name);hide();onFormat();editor.focus();};
   menu.addEventListener('click',async e=>{
