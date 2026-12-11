@@ -22,9 +22,13 @@ if(!process.versions.electron){
     const store=new FileStore(path.join(directory,'data'));await store.init();
     const boundsFile=path.join(directory,'bounds.json');
     if(phase==='seed'){const area=screen.getPrimaryDisplay().workArea;fs.writeFileSync(boundsFile,JSON.stringify({x:area.x,y:area.y,width:420,height:600}));}
+    if(phase==='seed')await store.composeDraft({content:'',html:'',images:[],longMode:true});
     const compose=new ComposeWindow({root,getStore:()=>store,boundsFile,getNewNoteCloseAfterPublish:()=>true});
     await compose.open();await ready(compose);
     if(phase==='seed'){
+      await pause(200);
+      assert.equal(compose.longMode,false,'an empty draft must open in short-note mode');
+      assert.equal(compose.window.getBounds().width,420);
       assert.equal(await ev(compose,'document.querySelector("#newCompose").title'),'新建');
       await set(compose,'第一篇未发布草稿');
       const original=compose.window.getBounds(),selection=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection()');
