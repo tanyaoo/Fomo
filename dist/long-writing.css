@@ -115,11 +115,91 @@ body.compose-window.long-writing header #composeTitle{min-width:0;overflow:hidde
   body.fomo-shell.note-window.long-writing #noteWindowTitle{min-width:0}
 }
 
-@media(max-width:1199px){
- body.long-writing.writing-outline-open .writing-outline{left:12px;right:12px;top:48px;width:auto;max-height:150px;box-sizing:border-box}
- body.compose-window.long-writing.writing-outline-open #trayComposer{top:210px}
- body.note-window.long-writing.writing-outline-open .note-window-content{margin-top:166px}
-}
 body.compose-window.long-writing #composeContextMenu .context-submenu,body.compose-window.long-writing #composeContextMenu .context-copy-row button{display:flex;justify-content:space-between;width:100%;height:30px;padding:0 9px;font-size:13px}
 body.compose-window.long-writing #composeContextMenu svg,.writing-context-menu svg{width:16px;height:16px}
 .writing-window-tools summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+
+/* Quiet writing surface and shared reading rhythm. */
+body.fomo-shell.long-writing{
+ --writing-page:#fafaf8;--writing-ink:#303431;--writing-muted:#757b77;
+ --writing-rule:#e2e5e1;--writing-tint:#f0f2ee;
+ background:var(--writing-page);color:var(--writing-ink);
+}
+body.fomo-shell.long-writing.dark{
+ --writing-page:#222523;--writing-ink:#dce1dc;--writing-muted:#a0a8a1;
+ --writing-rule:#3c433d;--writing-tint:#2b302c;
+}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent){
+ letter-spacing:.1px;line-height:var(--writing-line-height,1.75);
+ scroll-padding-block:40px 140px;
+}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) p{margin:0 0 .7em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(h1,h2,h3,h4,h5,h6){margin:1.5em 0 .55em;line-height:1.35;font-weight:600;letter-spacing:0}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h1{font-size:1.75em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h2{font-size:1.4375em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h3{font-size:1.1875em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1.08em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(h5,h6){font-size:1em;color:var(--writing-muted)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-color:var(--writing-rule);color:var(--writing-muted);padding-left:16px}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote :is(p,li){line-height:inherit!important}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(pre,code){background:var(--writing-tint)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre code{background:none}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(th,td){border-color:var(--writing-rule)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) hr{border:0;border-top:1px solid var(--writing-rule);margin:2em 0}
+body.compose-window.long-writing #trayComposer{width:min(708px,100%);max-width:708px;background:transparent}
+body.compose-window.long-writing #composeEditor{padding:32px 24px 140px}
+body.fomo-shell.note-window.long-writing .note-window-content{width:min(708px,100%);max-width:708px;margin-inline:auto;padding:32px 24px 140px}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar){background:var(--writing-page);height:48px;min-height:48px;gap:12px}
+body.fomo-shell.long-writing :is(#composeTitle,#noteWindowTitle){min-width:0;font-size:13px;font-weight:500;color:var(--writing-muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div{align-items:center;gap:3px}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) button{color:var(--writing-muted)}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) button:hover{color:var(--writing-ink);background:var(--writing-tint)}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) button[aria-pressed=true]{color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) svg{width:15px;height:15px}
+body.fomo-shell.long-writing :is(#newCompose,#composeNote){margin-left:10px}
+body.fomo-shell.long-writing :is(#writingMode,#noteWritingMode)[aria-pressed=true]{background:transparent;color:var(--writing-muted)}
+body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){font-variant-numeric:tabular-nums}
+body.fomo-shell.long-writing .writing-outline{box-sizing:border-box;top:72px;left:max(20px,calc((100vw - 956px)/2));width:200px;max-height:calc(100dvh - 96px);padding:10px 4px;background:var(--writing-page);border:0;box-shadow:none;border-radius:10px;color:var(--writing-muted);font-size:13px}
+body.fomo-shell.long-writing .writing-outline>div{padding:0 8px 12px}
+body.fomo-shell.long-writing .writing-outline>div strong{font-weight:500;font-size:12px}
+body.fomo-shell.long-writing .writing-outline nav button{position:relative;line-height:1.5;padding-block:7px}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-ink);background:var(--writing-tint)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--green)}
+@media(min-width:1200px){
+ body.compose-window.long-writing.writing-outline-open #trayComposer{margin-left:calc((100vw - 956px)/2 + 224px);margin-right:0}
+ body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-left:calc((100vw - 956px)/2 + 224px);margin-right:0}
+}
+@media(max-width:1199px){
+ body.fomo-shell.long-writing.writing-outline-open::after{content:'';position:fixed;inset:48px 0 0;background:#0002;z-index:19}
+ body.fomo-shell.long-writing .writing-outline{top:64px;left:16px;width:min(280px,calc(100vw - 32px));max-height:calc(100dvh - 88px);padding:14px 10px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:0 8px 30px #0002}
+}
+body.fomo-shell.long-writing .writing-context-menu{color:var(--writing-ink);background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
+body.fomo-shell.long-writing .writing-context-menu .context-copy-row{background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
+body.fomo-shell.long-writing .writing-context-menu .context-format-row{grid-template-columns:repeat(4,1fr);gap:3px}
+body.fomo-shell.long-writing .writing-context-menu .context-edit-row{grid-template-columns:repeat(5,1fr);gap:3px}
+body.fomo-shell.long-writing .writing-context-menu :is(.context-edit-row,.context-format-row)>button{width:100%;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-context-menu .context-copy-row button[aria-pressed=true]::after{content:'✓';color:var(--green)}
+body.fomo-shell.long-writing .writing-structure{margin:1.4em 0;padding:12px 0;border:0;border-radius:0}
+body.fomo-shell.long-writing .writing-structure-math{padding:20px 34px}
+body.fomo-shell.long-writing .writing-structure-edit{position:absolute;right:0;top:0;font-size:12px;color:var(--writing-muted);opacity:0}
+body.fomo-shell.long-writing .writing-structure:is(:hover,:focus-within,.ProseMirror-selectednode) .writing-structure-edit{opacity:1}
+body.fomo-shell.long-writing .writing-structure-yaml{font-size:13px;color:var(--writing-muted);border-bottom:1px solid var(--writing-rule)}
+body.fomo-shell.long-writing .writing-structure-yaml summary{cursor:pointer;padding:4px 0}
+body.fomo-shell.long-writing .writing-structure-yaml details>div{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Consolas,monospace;padding:12px 0}
+body.fomo-shell.long-writing .writing-structure-toc>strong{font-size:13px;font-weight:500;color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-structure-toc nav{gap:4px;margin-top:12px}
+body.fomo-shell.long-writing .writing-structure-toc nav button{padding-block:3px;color:inherit}
+body.fomo-shell.long-writing .writing-footnote{font-size:.72em;padding:0 2px;line-height:1;vertical-align:super}
+body.fomo-shell.long-writing .writing-footnote-reading{position:relative}
+body.fomo-shell.long-writing .writing-footnote-reading[open]>span{position:absolute;top:100%;left:0;z-index:12;width:min(240px,65vw);padding:12px 14px;background:var(--writing-page);border:1px solid var(--writing-rule);border-radius:8px;box-shadow:0 4px 18px #0002;color:var(--writing-ink);font-size:14px;line-height:1.6}
+body.fomo-shell.long-writing .writing-window-tools>div{background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
+body.fomo-shell.long-writing .writing-structure-dialog{border:1px solid var(--writing-rule);border-radius:14px;background:var(--writing-page);color:var(--writing-ink);box-shadow:0 16px 60px #0003}
+@media(hover:none){body.fomo-shell.long-writing .writing-structure-edit{opacity:1}}
+@media(prefers-reduced-motion:no-preference){body.fomo-shell.long-writing .writing-structure-edit{transition:opacity .12s ease}}
+@media(max-width:480px){body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div{gap:1px}body.fomo-shell.long-writing :is(#newCompose,#composeNote){margin-left:3px}}
+
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor)>.ProseMirror{font-size:inherit;line-height:inherit;letter-spacing:inherit;padding-bottom:0}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent){font-size:var(--memo-font-size,16px)}
+body.fomo-shell.long-writing .writing-window-tools>summary{list-style:none}
+body.fomo-shell.long-writing .writing-window-tools>summary::-webkit-details-marker{display:none}
+body.fomo-shell.long-writing .writing-structure :is(button,summary):focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:3px}

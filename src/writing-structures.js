@@ -42,8 +42,8 @@ export function paintBlock(dom,kind,body,headings=[],edit){
     try{preview.innerHTML=formula(body);}catch{preview.textContent=body;preview.title='公式语法无法渲染';}
     dom.append(preview);
   }else if(kind==='yaml'){
-    const title=document.createElement('strong'),value=document.createElement('div');
-    title.textContent=kinds.yaml;value.textContent=body;dom.append(title,value);
+    const details=document.createElement('details'),title=document.createElement('summary'),value=document.createElement('div');
+    title.textContent=kinds.yaml;value.textContent=body;details.append(title,value);dom.append(details);
   }else{
     const title=document.createElement('strong'),list=document.createElement('nav');
     title.textContent=kinds.toc;list.setAttribute('aria-label',kinds.toc);

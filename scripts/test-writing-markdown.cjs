@@ -37,7 +37,7 @@ if(typeof electron==='string'){
   await wait(()=>ev(note,'!!document.querySelector("#noteContent .writing-structure-toc nav button")'));
   assert.equal(await ev(note,`document.querySelector('#noteContent .writing-footnote-reading span').textContent`),'脚注内容');
   assert.equal(await ev(note,`document.querySelector('#noteContent [data-writing-ref=source]').href`),'https://example.com/');
-  assert.equal(await ev(note,`document.querySelector('#noteContent .writing-structure-yaml>div').textContent`),'title: 测试文稿');
+  assert.equal(await ev(note,`document.querySelector('#noteContent .writing-structure-yaml details>div').textContent`),'title: 测试文稿');
   await ev(note,`document.querySelector('#noteContent').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
   assert.equal(await ev(note,`/data-writing-block="math"/.test(document.querySelector('#noteEditor').memoEditor.getHTML())`),true);
   await ev(compose,'document.querySelector("#send").click()');

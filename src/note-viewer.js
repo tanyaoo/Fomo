@@ -8,7 +8,8 @@ import {applyDisplayPreferences,sourceLabel,referenceGroup} from './display-pref
   document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=window.memoIcons[el.dataset.icon]||'';});
   const $=selector=>document.querySelector(selector);let floating=false,activeTheme='light',loadRevision=0,currentMemo=null,editing=false,saving=false,reading=false,editRevision=0,editImages=[],dirty=false;
   let draftReady=false,draftTimer=null,draftWrites=Promise.resolve(),draftError=null,lastDraft=null,draftRevision=0;
-  function setNoteSaveStatus(state){const button=$('#noteSaveStatus');button.hidden=!longMode||!editing||!state;button.dataset.state=state||'';button.textContent=state==='saving'?'正在保存…':state==='saved'?'已保存':state==='error'?'保存失败，点击重试':'';button.disabled=state!=='error';}
+  let savedStatusTimer;
+  function setNoteSaveStatus(state){clearTimeout(savedStatusTimer);const button=$('#noteSaveStatus');button.hidden=!longMode||!editing||!state;button.dataset.state=state||'';button.textContent=state==='saving'?'正在保存…':state==='saved'?'已保存':state==='error'?'保存失败，点击重试':'';button.disabled=state!=='error';if(state==='saved')savedStatusTimer=setTimeout(()=>{if(button.dataset.state==='saved')button.hidden=true;},2200);}
   function queueDraft(){
     clearTimeout(draftTimer);draftTimer=null;if(!editing||!dirty||!draftReady)return;
     const revision=draftRevision,doc=MemoEditor.imageDocument(memoEditor,editImages),value={base:currentMemo,content:memoEditor.getText(),html:doc.html,images:doc.images,selection:memoEditor.getSelection(),scrollTop:document.querySelector('.note-window-content').scrollTop,longMode};

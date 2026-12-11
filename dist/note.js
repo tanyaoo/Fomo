@@ -135,12 +135,17 @@
     const $ = (selector) => document.querySelector(selector);
     let floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
     let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null, draftRevision = 0;
+    let savedStatusTimer;
     function setNoteSaveStatus(state) {
+      clearTimeout(savedStatusTimer);
       const button = $("#noteSaveStatus");
       button.hidden = !longMode || !editing || !state;
       button.dataset.state = state || "";
       button.textContent = state === "saving" ? "\u6B63\u5728\u4FDD\u5B58\u2026" : state === "saved" ? "\u5DF2\u4FDD\u5B58" : state === "error" ? "\u4FDD\u5B58\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "";
       button.disabled = state !== "error";
+      if (state === "saved") savedStatusTimer = setTimeout(() => {
+        if (button.dataset.state === "saved") button.hidden = true;
+      }, 2200);
     }
     function queueDraft() {
       clearTimeout(draftTimer);

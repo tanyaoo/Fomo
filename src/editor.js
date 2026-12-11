@@ -342,7 +342,7 @@ function create(element,options={}){
       const refresh=()=>{if(current.attrs.kind==='toc')paint();};
       element.addEventListener('writing-document-change',refresh);paint();
       return {dom,update(next){if(next.type!==current.type||next.attrs.kind!==current.attrs.kind)return false;const changed=next.attrs.body!==current.attrs.body;current=next;if(changed)paint();return true;},
-        stopEvent:event=>!!event.target.closest('button'),ignoreMutation:()=>true,destroy:()=>element.removeEventListener('writing-document-change',refresh)};
+        stopEvent:event=>!!event.target.closest('button,summary,details'),ignoreMutation:()=>true,destroy:()=>element.removeEventListener('writing-document-change',refresh)};
     },
     writing_footnote(node,_view,getPos){
       const dom=document.createElement('button');dom.type='button';dom.contentEditable='false';dom.className='writing-footnote';
@@ -668,7 +668,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   for(const name of ['underline','strike','highlight']){const source=menu.querySelector('[data-format='+name+']');if(source){source.dataset.moreFormat='true';extrasRow.append(source);}}
   const clearSource=menu.querySelector('[data-format=clear]');if(clearSource){clearSource.dataset.moreFormat='true';extrasRow.append(clearSource);}
   let moreWrap=null;
-  if(extrasRow.children.length){moreWrap=document.createElement('div');moreWrap.className='context-submenu-group';const moreButton=document.createElement('button');moreButton.type='button';moreButton.className='context-submenu';moreButton.dataset.writingAction='moreMenu';moreButton.setAttribute('aria-haspopup','true');moreButton.setAttribute('aria-expanded','false');moreButton.innerHTML='<span class="context-copy-label">更多</span><span class="context-arrow" aria-hidden="true">▸</span>';const moreRow=document.createElement('div');moreRow.className='context-copy-row';moreRow.append(...[...extrasRow.children].map(b=>{const hint=document.createElement('span');hint.className='hint';hint.textContent=b.title||'';b.append(hint);return b;}));moreWrap.append(moreButton,moreRow);}
+  if(extrasRow.children.length){moreWrap=document.createElement('div');moreWrap.className='context-submenu-group';const moreButton=document.createElement('button');moreButton.type='button';moreButton.className='context-submenu';moreButton.dataset.writingAction='moreMenu';moreButton.setAttribute('aria-haspopup','true');moreButton.setAttribute('aria-expanded','false');moreButton.innerHTML='<span class="context-copy-label">更多</span><span class="context-arrow" aria-hidden="true">▸</span>';const moreRow=document.createElement('div');moreRow.className='context-copy-row';moreRow.append(...[...extrasRow.children].map(b=>{const label=document.createElement('span');label.className='more-label';label.textContent=b.getAttribute('aria-label')||b.title||'';b.replaceChildren(label);return b;}));moreWrap.append(moreButton,moreRow);}
   for(const b of menu.querySelectorAll('[data-format]'))b.title=b.getAttribute('aria-label')||b.title;
   for(const b of formatRow.querySelectorAll('[data-format]'))b.innerHTML=formatIcon(b.dataset.format);
   {
