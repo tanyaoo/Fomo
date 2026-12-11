@@ -282,3 +282,12 @@ body.fomo-shell.long-writing.dark .writing-outline nav button[aria-current]{colo
 body.fomo-shell.long-writing .writing-structure.ProseMirror-selectednode{outline-width:1px;outline-offset:3px}
 
 body.fomo-shell.note-window.long-writing :is(#noteEditor,#noteContent){letter-spacing:.1px}
+
+body.fomo-shell.long-writing .writing-outline nav button{min-height:30px;padding-block:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell.long-writing .writing-outline nav button[data-level="1"]{font-weight:600}
+body.fomo-shell.long-writing .writing-outline nav button:focus-visible{outline-offset:-2px}
+body.fomo-shell.long-writing :is(.writing-outline-toggle,.writing-outline>div>button,.writing-window-tools>summary){
+ width:28px;height:28px;min-width:28px;display:grid;place-items:center;padding:0;border-radius:6px;
+}
+body.fomo-shell.long-writing .writing-outline-toggle[hidden]{display:none!important}
+body.fomo-shell.long-writing :is(.writing-outline-toggle,.writing-outline>div>button,.writing-window-tools>summary) svg{width:14px;height:14px}

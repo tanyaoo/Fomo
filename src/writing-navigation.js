@@ -24,12 +24,26 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel}){
 
 export function createOutline(element,editor,{enabled}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
- const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文章大纲';toggle.setAttribute('aria-label','文章大纲');toggle.setAttribute('aria-expanded','false');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
- const panel=document.createElement('aside');panel.className='writing-outline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文章大纲';toggle.setAttribute('aria-label','文章大纲');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
+ const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
  const nav=panel.querySelector('nav'),scroller=element.closest('.note-window-content')||element;let headings=[],signature='',timer,frame;
- const mark=()=>{if(panel.hidden)return;const position=editor.visiblePosition();let active=-1;headings.forEach((heading,i)=>{if(heading.pos<=position)active=i;});for(const [i,b]of [...nav.children].entries()){if(i===active)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');}};
- const refresh=()=>{if(panel.hidden)return;headings=editor.headings();const next=JSON.stringify(headings);if(next!==signature){signature=next;const selected=[...nav.children].indexOf(document.activeElement);nav.replaceChildren();for(const heading of headings){const b=document.createElement('button');b.type='button';b.textContent=heading.text||'未命名标题';b.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';b.dataset.position=String(heading.pos);b.onclick=()=>{if(innerWidth<1200)close();editor.goToHeading(heading.pos);mark();};nav.append(b);}if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();}panel.querySelector('p').hidden=headings.length>0;mark();};
- const close=()=>{document.body.classList.remove('writing-outline-open');panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();};
+ let current=-1;
+ const mark=()=>{
+   if(panel.hidden)return;
+   const active=editor.visibleHeading(headings);
+   if(current===active&&nav.querySelector('[aria-current]'))return;
+   current=active;
+   for(const [index,button] of [...nav.children].entries()){
+     if(index===active)button.setAttribute('aria-current','location');
+     else button.removeAttribute('aria-current');
+   }
+   if(!panel.contains(document.activeElement)){
+     const button=nav.children[active],bounds=panel.getBoundingClientRect();
+     if(button){const rect=button.getBoundingClientRect();if(rect.bottom>bounds.bottom)panel.scrollTop+=rect.bottom-bounds.bottom;else if(rect.top<bounds.top)panel.scrollTop+=rect.top-bounds.top;}
+   }
+ };
+ const refresh=()=>{if(panel.hidden)return;headings=editor.headings();const next=JSON.stringify(headings);if(next!==signature){signature=next;current=-1;const selected=[...nav.children].indexOf(document.activeElement);nav.replaceChildren();for(const heading of headings){const b=document.createElement('button');b.type='button';b.textContent=heading.text||'未命名标题';b.title=b.textContent;b.dataset.level=String(heading.level);b.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';b.dataset.position=String(heading.pos);b.onclick=()=>{if(innerWidth<1200)close();editor.goToHeading(heading.pos);mark();};nav.append(b);}if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();}panel.querySelector('p').hidden=headings.length>0;mark();};
+ const close=()=>{document.body.classList.remove('writing-outline-open');panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});};
  const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
  toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');refresh();if(innerWidth<1200)panel.querySelector("button").focus();};panel.querySelector('button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children],index=buttons.indexOf(document.activeElement);let next;if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};

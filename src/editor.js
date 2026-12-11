@@ -535,8 +535,29 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     insertTable(rows=3,columns=3){if(!editable||!Number.isInteger(rows)||!Number.isInteger(columns)||rows<1||rows>100||columns<1||columns>20)return false;const header=schema.nodes.table_header,cell=schema.nodes.table_cell,row=schema.nodes.table_row,paragraph=()=>schema.nodes.paragraph.create();const content=Array.from({length:rows},(_,r)=>row.create(null,Array.from({length:columns},()=> (r?cell:header).create(null,paragraph())))),table=schema.nodes.table.create(null,content),following=schema.nodes.paragraph.create(),at=view.state.selection.from,replaced=view.state.selection.to-at,tr=view.state.tr.replaceSelectionWith(table);if(at+table.nodeSize-replaced<=tr.doc.content.size)tr.insert(at+table.nodeSize-replaced,following);view.dispatch(closeHistory(tr));view.focus();const firstCell=view.dom.querySelector('th p,td p');if(firstCell){const range=document.createRange();range.selectNodeContents(firstCell);range.collapse(true);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}return true;},
     tableCommand(name){const command={rowBefore:addRowBefore,rowAfter:addRowAfter,deleteRow,columnBefore:addColumnBefore,columnAfter:addColumnAfter,deleteColumn,deleteTable,headerRow:toggleHeaderRow}[name];if(!command)return false;return run(command);},
     headings(){const headings=[];view.state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.heading)headings.push({level:node.attrs.level,text:node.textContent,pos});});return headings;},
-    goToHeading(pos){if(!Number.isInteger(pos)||view.state.doc.nodeAt(pos)?.type!==schema.nodes.heading)return false;view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos+1))).setMeta('addToHistory',false).scrollIntoView());view.focus();return true;},
-    visiblePosition(){const box=(element.closest('.note-window-content')||element).getBoundingClientRect(),rect=element.getBoundingClientRect();return view.posAtCoords({left:rect.left+8,top:Math.max(48,box.top+12,rect.top+8)})?.pos??view.state.selection.from;},
+    goToHeading(pos){
+      if(!Number.isInteger(pos)||view.state.doc.nodeAt(pos)?.type!==schema.nodes.heading)return false;
+      const scroll=element.closest('.note-window-content')||element;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc,pos+1)).setMeta('addToHistory',false));
+      view.focus();
+      const heading=view.nodeDOM(pos);
+      if(heading)scroll.scrollTop+=heading.getBoundingClientRect().top-scroll.getBoundingClientRect().top-24;
+      return true;
+    },
+    visibleHeading(headings){
+      const scroll=element.closest('.note-window-content')||element;
+      const bounds=scroll.getBoundingClientRect(),guide=bounds.top+28;
+      let active=-1;
+      for(const [index,heading] of headings.entries()){
+        const node=view.nodeDOM(heading.pos);
+        if(!node)continue;
+        const top=node.getBoundingClientRect().top;
+        if(top>guide){if(active<0&&top<bounds.bottom)active=index;break;}
+        active=index;
+      }
+      if(scroll.scrollTop>0&&scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=2)return headings.length-1;
+      return active;
+    },
     selectedHTML(){const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.selection.content().content));return holder.innerHTML;},
     pasteText(text,selection){if(!editable||typeof text!=='string')return false;if(selection)this.restoreSelection(selection);const holder=document.createElement('div');for(const line of text.replace(/\r\n?/g,'\n').split('\n')){const paragraph=document.createElement('p');paragraph.textContent=line;holder.append(paragraph);}const tr=view.state.tr.replaceSelection(new Slice(parse(holder.innerHTML).content,0,0));if(!pasteFits(tr))return false;view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;},
     selectedText(){const {from,to}=view.state.selection;return view.state.doc.textBetween(from,to,'\n','\ufffc');},
