@@ -48,6 +48,34 @@ if(typeof electron==='string'){
           const html=editor.getHTML(),markdown=MemoMarkdown.toMarkdown(html);
           editor.setHTML(MemoMarkdown.fromMarkdown(markdown).html);
           const reopened=editor.getHTML();
+          const previous=editor.getHTML();
+          document.body.classList.add('fomo-shell','long-writing');
+          editor.setHTML('<pre><code>const value = 1;</code></pre><p></p>');
+          mount.querySelector('pre').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+          const codeToolbar=document.querySelector('.writing-code-toolbar');
+          if(codeToolbar.hidden)throw Error('代码块工具未显示');
+          codeToolbar.querySelector('button').click();
+          const languageDialog=document.querySelector('.writing-language-dialog[open]');
+          if(!languageDialog)throw Error('代码语言编辑未打开');
+          languageDialog.querySelector('input').value='javascript';
+          languageDialog.querySelector('form').requestSubmit();
+          if(!editor.getHTML().includes('data-language="javascript"'))throw Error('代码语言未保存');
+          editor.setHTML('<p><img data-image-index="0"></p><p>图后正文</p>');
+          mount.querySelector('.editor-inline-image').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+          const captionDialog=document.querySelector('dialog[open]');
+          if(!captionDialog)throw Error('图片说明编辑未打开');
+          captionDialog.querySelector('textarea').value='湖边的清晨';
+          captionDialog.querySelector('form').requestSubmit();
+          const captionHTML=editor.getHTML();
+          const source='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+          const exported=MemoMarkdown.toMarkdown(captionHTML,{images:[source]});
+          editor.setHTML(MemoMarkdown.fromMarkdown(exported,{images:[]}).html);
+          if(!editor.getHTML().includes('alt="湖边的清晨"'))throw Error('图片说明往返丢失');
+          if(mount.querySelector('.writing-image-caption')?.textContent!=='湖边的清晨')throw Error('图片说明未显示');
+          editor.command('undo');
+          editor.setHTML(previous);
+          document.body.classList.remove('long-writing');
+
           editor.goToHeading(editor.headings()[0].pos);editor.insertText('新');
           resolve({html,markdown,reopened,toc:mount.querySelector('.writing-structure-toc nav').textContent,math:!!mount.querySelector('math mfrac'),imageRequested});
         }catch(error){resolve({error:error.stack});}

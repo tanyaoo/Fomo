@@ -1,7 +1,7 @@
 import katex from 'katex';
 import {load,JSON_SCHEMA} from 'js-yaml';
 
-export const kinds={footnote:'脚注',linkref:'链接引用',math:'公式块',yaml:'YAML Front Matter',toc:'内容目录'};
+export const kinds={caption:'图片说明',footnote:'脚注',linkref:'链接引用',math:'公式块',yaml:'YAML Front Matter',toc:'内容目录'};
 
 export const blockSpec={
   group:'block',atom:true,attrs:{kind:{},body:{default:''}},
@@ -62,6 +62,10 @@ export function paintBlock(dom,kind,body,headings=[],edit){
 }
 
 export function renderReadingStructures(root){
+ for(const image of root.querySelectorAll('img[data-image-index][alt]')){
+  const caption=image.getAttribute('alt');if(!caption)continue;
+  const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;image.after(label);
+ }
   const headings=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>({
     text:h.textContent,level:Number(h.tagName[1]),go:()=>h.scrollIntoView({block:'start'})
   }));
@@ -70,6 +74,13 @@ export function renderReadingStructures(root){
     const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('span');
     details.className='writing-footnote-reading';summary.textContent=dom.textContent;body.textContent=dom.dataset.body;
     details.append(summary,body);dom.replaceWith(details);
+    details.addEventListener('toggle',()=>{
+      if(!details.open)return;
+      body.style.left='0';body.style.right='auto';
+      const rect=body.getBoundingClientRect();
+      if(rect.right>innerWidth-12){body.style.left='auto';body.style.right='0';}
+      if(body.getBoundingClientRect().left<12){body.style.left=(12-details.getBoundingClientRect().left)+'px';body.style.right='auto';}
+    });
   }
 }
 
@@ -79,7 +90,7 @@ export function structureDialog(kind,initial,apply,close){
   dialog.setAttribute('aria-label',kinds[kind]);
   dialog.innerHTML='<form><label><span></span></label><p role="status"></p><div><button type="button">取消</button><button type="submit" class="primary-button">确定</button></div></form>';
   const label=dialog.querySelector('label'),field=document.createElement(kind==='linkref'?'input':'textarea');
-  label.firstChild.textContent={footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',yaml:'YAML 内容'}[kind];
+  label.firstChild.textContent={caption:'图片说明',footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',yaml:'YAML 内容'}[kind];
   field.value=initial.body||'';field.maxLength=30000;label.append(field);
   let linkText;
   if(kind==='linkref'){
@@ -93,7 +104,7 @@ export function structureDialog(kind,initial,apply,close){
     event.preventDefault();
     try{
       const body=field.value.trim();
-      if(!body&&kind!=='yaml')throw Error('请输入内容');
+      if(!body&&!['yaml','caption'].includes(kind))throw Error('请输入内容');
       validateStructure(kind,body);
       if(!apply(body,linkText?.value.trim()))throw Error('无法应用到当前位置，或已达到笔记大小限制');
       dialog.close();

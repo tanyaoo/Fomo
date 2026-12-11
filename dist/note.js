@@ -282,7 +282,7 @@
             return;
           }
           image.src = src;
-          image.alt = "\u7B14\u8BB0\u56FE\u7247 " + (index + 1);
+          if (!image.alt) image.alt = "";
           image.className = "note-inline-image";
         });
         compactReferences($("#noteContent"), info.links);

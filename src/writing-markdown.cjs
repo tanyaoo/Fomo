@@ -146,7 +146,7 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
   if(name==='a'&&safeURL(attrs.href))return '['+value+'](<'+attrs.href.replace(/>/g,'%3E')+'>'+linkTitle(attrs.title)+')';
   if(name==='img'){
    const index=Number(attrs['data-image-index']);if(!Number.isInteger(index)||index<0||!imageURL(index))return '';
-   used.add(index);return '!['+escapeText(attrs.alt||'笔记图片')+']('+destination(imageURL(index))+')';
+   used.add(index);return '!['+escapeText(attrs.alt||'')+']('+destination(imageURL(index))+')';
   }
   return value;
  };
