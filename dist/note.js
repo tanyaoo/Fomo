@@ -197,7 +197,7 @@
         }
       });
     }
-    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { imageSource: (index) => editImages[index] || "", onMessage: (message) => {
+    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { preserveTablesOnPaste: true, imageSource: (index) => editImages[index] || "", onMessage: (message) => {
       $("#noteWindowStatus").textContent = message;
     }, onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
