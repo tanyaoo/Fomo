@@ -163,4 +163,14 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   $('#noteImage').onclick=()=>$('#noteImageInput').click();
   $('#noteImageInput').onchange=event=>{addImages(event.target.files);event.target.value='';};
   window.memoNote.onChange(load);load();
+  let previewReloading=false;
+  const reloadPreview=async()=>{
+    if(previewReloading)return;
+    if(saving||reading||editing&&!draftReady||memoEditor.isComposing()){setTimeout(reloadPreview,300);return;}
+    previewReloading=true;
+    if(editing)memoEditor.setEditable(false);
+    try{if(editing){queueDraft();await draftWrites;if(draftError)throw draftError;}location.reload();}
+    catch(error){previewReloading=false;memoEditor.setEditable(true);$('#noteWindowStatus').textContent='预览刷新前保存草稿失败：'+error.message;}
+  };
+  window.memoNote.onPreviewReload?.(reloadPreview);
 })();

@@ -243,7 +243,13 @@ async function start() {
     const reload = () => {
       clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {
-        if (!previewClosed && window && !window.isDestroyed()) window.webContents.reloadIgnoringCache();
+        if (previewClosed) return;
+        for(const target of BrowserWindow.getAllWindows()){
+          if(target.isDestroyed())continue;
+          const url=target.webContents.getURL();
+          if(/\/(?:compose|note)\.html(?:[?#]|$)/.test(url))target.webContents.send('dev-preview:reload');
+          else if(target===window)target.webContents.reloadIgnoringCache();
+        }
       }, 180);
     };
     const rebuild = () => {

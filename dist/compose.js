@@ -186,4 +186,13 @@
   $('#composeEditor').addEventListener('scroll',()=>{hideSelection();if(!menu.hidden)positionTags();scheduleComposeDraft();});window.addEventListener('resize',()=>{hideSelection();if(!menu.hidden)positionTags();});document.addEventListener('focusin',()=>{if(!$('#composeEditor').contains(document.activeElement)&&!$('#composeSelectionToolbar').contains(document.activeElement))hideSelection();});
   $('#composeEditor').addEventListener('blur',()=>setTimeout(()=>{const active=document.activeElement;if(active===$('#composeEditor')||$('#composeEditor').contains(active)||menu.contains(active)||active?.closest?.('#tagMenu,#tagCompose'))return;hideTagMenu();},120));
   document.addEventListener('keydown',event=>{if(event.isComposing||event.keyCode===229||editor.isComposing()||event.defaultPrevented)return;if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();save();}if(event.key==='Escape'&&!busy)requestClose();});
+  let previewReloading=false;
+  const reloadPreview=async()=>{
+    if(previewReloading||disposed)return;
+    if(busy||reading||!draftReady||editor.isComposing()){setTimeout(reloadPreview,300);return;}
+    previewReloading=true;busy=true;editor.setEditable(false);
+    try{queueComposeDraft();await draftWrites;if(draftError)throw draftError;location.reload();}
+    catch(error){previewReloading=false;busy=false;editor.setEditable(true);$('#status').textContent='预览刷新前保存草稿失败：'+error.message;}
+  };
+  window.memoCompose.onPreviewReload?.(reloadPreview);
 })();

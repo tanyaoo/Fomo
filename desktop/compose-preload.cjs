@@ -1,6 +1,7 @@
 ﻿'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('memoCompose',{
+  onPreviewReload:callback=>ipcRenderer.on('dev-preview:reload',()=>callback()),
   newWindow:()=>ipcRenderer.invoke('compose:new-window'),
   copyText:value=>ipcRenderer.invoke('compose:copy-text',value),
   editClipboard:action=>ipcRenderer.invoke('compose:edit-clipboard',action),

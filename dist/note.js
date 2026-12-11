@@ -676,5 +676,28 @@
     };
     window.memoNote.onChange(load);
     load();
+    let previewReloading = false;
+    const reloadPreview = async () => {
+      if (previewReloading) return;
+      if (saving || reading || editing && !draftReady || memoEditor.isComposing()) {
+        setTimeout(reloadPreview, 300);
+        return;
+      }
+      previewReloading = true;
+      if (editing) memoEditor.setEditable(false);
+      try {
+        if (editing) {
+          queueDraft();
+          await draftWrites;
+          if (draftError) throw draftError;
+        }
+        location.reload();
+      } catch (error) {
+        previewReloading = false;
+        memoEditor.setEditable(true);
+        $("#noteWindowStatus").textContent = "\u9884\u89C8\u5237\u65B0\u524D\u4FDD\u5B58\u8349\u7A3F\u5931\u8D25\uFF1A" + error.message;
+      }
+    };
+    window.memoNote.onPreviewReload?.(reloadPreview);
   })();
 })();
