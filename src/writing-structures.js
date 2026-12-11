@@ -1,0 +1,103 @@
+import katex from 'katex';
+import {load,JSON_SCHEMA} from 'js-yaml';
+
+export const kinds={footnote:'脚注',linkref:'链接引用',math:'公式块',yaml:'YAML Front Matter',toc:'内容目录'};
+
+export const blockSpec={
+  group:'block',atom:true,attrs:{kind:{},body:{default:''}},
+  parseDOM:[{tag:'div[data-writing-block]',getAttrs:dom=>{
+    const kind=dom.dataset.writingBlock;
+    return ['math','yaml','toc'].includes(kind)?{kind,body:dom.textContent}:false;
+  }}],
+  toDOM:node=>['div',{'data-writing-block':node.attrs.kind},node.attrs.body]
+};
+
+export const footnoteSpec={
+  inline:true,group:'inline',atom:true,marks:'',attrs:{label:{},body:{}},
+  parseDOM:[{tag:'span[data-writing-footnote]',getAttrs:dom=>({label:dom.dataset.writingFootnote,body:dom.dataset.body||''})}],
+  toDOM:node=>['span',{'data-writing-footnote':node.attrs.label,'data-body':node.attrs.body},'['+node.attrs.label+']']
+};
+
+export function validateStructure(kind,body){
+  if(kind==='math'){
+    if(/^\s*\$\$\s*$/m.test(body))throw Error('请输入公式内容，外围无需添加 $$');
+    formula(body);
+  }
+  if(kind==='yaml'){
+    if(/^\s*(?:---|\.\.\.)\s*$/m.test(body))throw Error('请输入 YAML 内容，外围分隔线由编辑器添加');
+    const value=load(body,{schema:JSON_SCHEMA});
+    if(value!==undefined&&value!==null&&(Array.isArray(value)||typeof value!=='object'))throw Error('请输入键值对形式的 YAML');
+  }
+}
+
+function formula(body){
+  return katex.renderToString(body,{displayMode:true,output:'mathml',trust:false,maxExpand:300,maxSize:20});
+}
+
+export function paintBlock(dom,kind,body,headings=[],edit){
+  dom.replaceChildren();
+  dom.className='writing-structure writing-structure-'+kind;
+  if(kind==='math'){
+    const preview=document.createElement('div');
+    try{preview.innerHTML=formula(body);}catch{preview.textContent=body;preview.title='公式语法无法渲染';}
+    dom.append(preview);
+  }else if(kind==='yaml'){
+    const title=document.createElement('strong'),value=document.createElement('div');
+    title.textContent=kinds.yaml;value.textContent=body;dom.append(title,value);
+  }else{
+    const title=document.createElement('strong'),list=document.createElement('nav');
+    title.textContent=kinds.toc;list.setAttribute('aria-label',kinds.toc);
+    for(const heading of headings){
+      const link=document.createElement('button');
+      link.type='button';link.textContent=heading.text||'未命名标题';
+      link.style.paddingInlineStart=((heading.level-1)*12)+'px';link.onclick=heading.go;list.append(link);
+    }
+    if(!headings.length)list.textContent='添加标题后将在此显示';
+    dom.append(title,list);
+  }
+  if(edit){
+    const button=document.createElement('button');button.type='button';button.className='writing-structure-edit';
+    button.textContent='编辑';button.setAttribute('aria-label','编辑'+kinds[kind]);button.onclick=edit;dom.append(button);
+  }
+}
+
+export function renderReadingStructures(root){
+  const headings=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>({
+    text:h.textContent,level:Number(h.tagName[1]),go:()=>h.scrollIntoView({block:'start'})
+  }));
+  for(const dom of root.querySelectorAll('[data-writing-block]'))paintBlock(dom,dom.dataset.writingBlock,dom.textContent,headings);
+  for(const dom of root.querySelectorAll('[data-writing-footnote]')){
+    const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('span');
+    details.className='writing-footnote-reading';summary.textContent=dom.textContent;body.textContent=dom.dataset.body;
+    details.append(summary,body);dom.replaceWith(details);
+  }
+}
+
+export function structureDialog(kind,initial,apply,close){
+  const dialog=document.createElement('dialog');
+  dialog.className='writing-link-dialog writing-structure-dialog';
+  dialog.setAttribute('aria-label',kinds[kind]);
+  dialog.innerHTML='<form><label><span></span></label><p role="status"></p><div><button type="button">取消</button><button type="submit" class="primary-button">确定</button></div></form>';
+  const label=dialog.querySelector('label'),field=document.createElement(kind==='linkref'?'input':'textarea');
+  label.firstChild.textContent={footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',yaml:'YAML 内容'}[kind];
+  field.value=initial.body||'';field.maxLength=30000;label.append(field);
+  let linkText;
+  if(kind==='linkref'){
+    const name=document.createElement('label');name.textContent='显示文字';linkText=document.createElement('input');
+    linkText.value=initial.text||'';linkText.maxLength=2000;name.append(linkText);label.before(name);
+  }
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onclose=()=>{dialog.remove();close();};
+  dialog.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    try{
+      const body=field.value.trim();
+      if(!body&&kind!=='yaml')throw Error('请输入内容');
+      validateStructure(kind,body);
+      if(!apply(body,linkText?.value.trim()))throw Error('无法应用到当前位置，或已达到笔记大小限制');
+      dialog.close();
+    }catch(error){dialog.querySelector('[role=status]').textContent=error.message;}
+  };
+  document.body.append(dialog);dialog.showModal();(linkText||field).focus();
+}

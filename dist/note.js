@@ -214,13 +214,14 @@
     $("#noteEditor").addEventListener("writing-message", (e) => {
       $("#noteWindowStatus").textContent = e.detail;
     });
+    $("#noteEditor").addEventListener("writing-insert-image", () => $("#noteImageInput").click());
     const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getDocument: () => MemoEditor.imageDocument(memoEditor, editImages), onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
     }, enabled: () => editing && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
-    } });
+    }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
     const fontZoom = MemoEditor.createFontZoom();
     document.addEventListener("keydown", (event) => {
       if (!memoEditor.isComposing()) fontZoom.handle(event);
@@ -280,6 +281,7 @@
           image.className = "note-inline-image";
         });
         compactReferences($("#noteContent"), info.links);
+        MemoEditor.renderReadingStructures($("#noteContent"));
         document.querySelector(".note-origin")?.remove();
         const origin = document.createElement("span");
         origin.className = "note-origin";

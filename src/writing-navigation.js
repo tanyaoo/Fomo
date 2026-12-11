@@ -1,4 +1,4 @@
-export function createSearchBar(element,editor,{menu,enabled}){
+export function createSearchBar(element,editor,{menu,enabled,toolPanel}){
  const bar=document.createElement('section');bar.className='writing-search-bar';bar.hidden=true;bar.setAttribute('role','search');bar.setAttribute('aria-label','当前文章查找与替换');
  bar.innerHTML='<div><input name="query" aria-label="查找内容" maxlength="2000" placeholder="在当前文章中查找"><span data-count role="status" aria-live="polite"></span><button type="button" data-prev aria-label="上一处" title="上一处（Shift+Enter）"></button><button type="button" data-next aria-label="下一处" title="下一处（Enter）"></button><button type="button" data-close aria-label="关闭查找" title="关闭（Esc）"></button></div><div data-replace hidden><input name="replacement" aria-label="替换为" placeholder="替换为"><button type="button" data-one>替换</button><button type="button" data-all>全部替换</button></div><label><input type="checkbox" name="caseSensitive">区分大小写</label><span data-result role="status"></span>';
  document.body.append(bar);let timer,originalSelection;
@@ -14,7 +14,11 @@ export function createSearchBar(element,editor,{menu,enabled}){
  bar.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();clearTimeout(timer);if(editor.searchState().query!==query.value)apply();editor.nextSearch(e.shiftKey?-1:1);refresh();}};
  element.addEventListener('writing-search-change',refresh);
  document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!bar.hidden&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
- for(const [action,label,replace]of [['find','查找（Ctrl+F）',false],['replace','替换（Ctrl+H）',true]]){const b=document.createElement('button');b.type='button';b.dataset.writingAction=action;b.title=label;b.setAttribute('aria-label',label);b.innerHTML=window.memoIcons.search;b.onclick=e=>{e.stopPropagation();open(replace);};menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
+ for(const [action,label,replace] of [['find','查找（Ctrl+F）',false],['replace','替换（Ctrl+H）',true]]){
+  const button=document.createElement('button');button.type='button';button.dataset.writingAction=action;button.textContent=label;
+  button.onclick=()=>{toolPanel.parentElement.open=false;open(replace);};
+  toolPanel.append(button);
+ }
  return {open,close};
 }
 

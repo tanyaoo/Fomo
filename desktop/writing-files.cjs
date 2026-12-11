@@ -9,4 +9,13 @@ async function exportMarkdown(window,payload){
  await atomicWrite(result.filePath,payload.content);return true;
 }
 function copyText(value){if(typeof value!=='string'||value.length>1000000)throw Error('复制内容过长');clipboard.writeText(value);return true;}
-module.exports={exportMarkdown,copyText};
+function writeClipboard(payload){
+ if(!payload||typeof payload!=='object')throw Error('剪贴板内容无效');
+ const text=payload.text,html=payload.html;
+ if(typeof text!=='string'||text.length>1000000)throw Error('剪贴板文本无效');
+ if(html!==undefined&&(typeof html!=='string'||html.length>1000000))throw Error('剪贴板 HTML 无效');
+ if(html===undefined)clipboard.writeText(text);else clipboard.write({text,html});
+ return true;
+}
+function readClipboardText(){const value=clipboard.readText();if(typeof value!=='string'||value.length>1000000)throw Error('剪贴板内容过长或为空');return value;}
+module.exports={exportMarkdown,copyText,writeClipboard,readClipboardText};
