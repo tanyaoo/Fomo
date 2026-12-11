@@ -121,7 +121,7 @@ body.compose-window.long-writing #composeContextMenu svg,.writing-context-menu s
 
 /* Quiet writing surface and shared reading rhythm. */
 body.fomo-shell.long-writing{
- --writing-page:#fafaf8;--writing-ink:#303431;--writing-muted:#757b77;
+ --writing-page:#fafaf8;--writing-ink:#303431;--writing-muted:#626b65;
  --writing-rule:#e2e5e1;--writing-tint:#f0f2ee;
  background:var(--writing-page);color:var(--writing-ink);
 }
@@ -170,9 +170,13 @@ body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{c
  body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-left:calc((100vw - 956px)/2 + 224px);margin-right:0}
 }
 @media(max-width:1199px){
- body.fomo-shell.long-writing.writing-outline-open::after{content:'';position:fixed;inset:48px 0 0;background:#0002;z-index:19}
- body.fomo-shell.long-writing .writing-outline{top:64px;left:16px;width:min(280px,calc(100vw - 32px));max-height:calc(100dvh - 88px);padding:14px 10px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:0 8px 30px #0002}
+ body.fomo-shell.long-writing .writing-outline{top:52px;left:16px;width:calc(100% - 32px);height:min(136px,28dvh);max-height:none;padding:14px 10px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:0 8px 30px #0002}
 }
+@media(max-width:1199px){
+ body.compose-window.long-writing.writing-outline-open #trayComposer{top:calc(64px + min(136px,28dvh))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-top:calc(16px + min(136px,28dvh))}
+}
+body.fomo-shell.long-writing .writing-outline-toggle[aria-expanded=true]{color:var(--green);background:var(--writing-tint)}
 body.fomo-shell.long-writing .writing-context-menu{color:var(--writing-ink);background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
 body.fomo-shell.long-writing .writing-context-menu .context-copy-row{background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
 body.fomo-shell.long-writing .writing-context-menu .context-format-row{grid-template-columns:repeat(4,1fr);gap:3px}
