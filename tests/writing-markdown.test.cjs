@@ -18,9 +18,22 @@ test('Markdown import never executes raw HTML, loads remote files or silently co
  const parsed=fromMarkdown('<script>alert(1)</script>\n\n[bad](javascript:alert(1))\n\n![远程图片](https://example.com/a.png)\n\n[normal](https://example.com)');
  assert.doesNotMatch(parsed.html,/<script|href="javascript:|<img src=/);assert.equal(parsed.images.length,0);assert.equal(parsed.warnings.length,1);assert.match(parsed.html,/https:\/\/example.com\/a.png/);
  assert.throws(()=>fromMarkdown('| 项目 | 值 |\n| --- | --- |\n| A | 1 |'),/表格/);
- assert.match(fromMarkdown('| 项目 | 值 |\n| --- | --- |\n| A | 1 |',{tables:true}).html,/<table>/);
+ const table=fromMarkdown('| 项目 | 值 |\n| --- | --- |\n| A | 1 |',{tables:true}).html;assert.match(table,/<table>/);assert.equal(toMarkdown(table),'| 项目 | 值 |\n| --- | --- |\n| A | 1 |');
 });
 test('literal Markdown punctuation and emphasis whitespace are preserved',()=>{
  const html='<p>#标签 *原始符号* [普通文字] \\路径</p><p><strong> 有空格 </strong>结束</p>';
  const parsed=fromMarkdown(toMarkdown(html));assert.match(parsed.html,/#标签 \*原始符号\* \[普通文字\]/);assert.match(parsed.html,/<strong>有空格<\/strong>/);
+});
+test('task list state survives Markdown import and export without changing ordinary lists',()=>{
+ const md='- [ ] 待办\n- [x] 已完成\n\n普通段落\n\n- 普通列表';
+ const parsed=fromMarkdown(md);
+ assert.match(parsed.html,/<ul data-task-list="true">/);
+ assert.match(parsed.html,/<li data-task-item="true" data-checked="false">待办<\/li>/);
+ assert.match(parsed.html,/<li data-task-item="true" data-checked="true">已完成<\/li>/);
+ assert.match(parsed.html,/<ul><li>普通列表<\/li><\/ul>/);
+ assert.equal(toMarkdown(parsed.html),md);
+});
+test('table column alignment survives Markdown export',()=>{
+ const source='| 左 | 中 | 右 |\n| --- | :---: | ---: |\n| A | B | C |';
+ assert.equal(toMarkdown(fromMarkdown(source,{tables:true}).html),source);
 });

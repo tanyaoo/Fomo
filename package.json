@@ -72,6 +72,7 @@
     "test:cards": "node scripts/test-card-layout.cjs",
     "test:share-images": "node scripts/test-share-images.cjs",
     "test:detail-relations": "node scripts/test-detail-relations.cjs",
+    "test:writing-tables": "node scripts/test-writing-tables.cjs",
     "test:writing-structures": "node scripts/test-writing-structures.cjs",
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",
@@ -108,6 +109,7 @@
     "prosemirror-schema-basic": "1.2.5",
     "prosemirror-schema-list": "1.6.1",
     "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "1.8.5",
     "prosemirror-transform": "1.12.7",
     "prosemirror-view": "1.44.0"
   },

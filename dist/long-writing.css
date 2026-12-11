@@ -10,6 +10,21 @@ body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEdito
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) :is(ul,ol){margin:0 0 .5em;padding-left:var(--memo-ul-padding-left,22px)}
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li{margin:0}
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li p{margin:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) ul[data-task-list]{list-style:none;padding-left:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item]{display:flex;align-items:flex-start;gap:8px;list-style:none}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item]::before{content:'';flex:none;width:14px;height:14px;margin-top:.3em;border:1px solid var(--muted,#888);border-radius:3px;box-sizing:border-box}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item][data-checked=true]::before{content:'✓';display:grid;place-items:center;background:var(--green,#4d9169);border-color:var(--green,#4d9169);color:#fff;font-size:11px;line-height:1}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor) li[data-task-item]::before{display:none}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor) .writing-task-check{flex:none;width:14px;height:14px;margin-top:.3em;padding:0;border:1px solid var(--muted,#888);border-radius:3px;background:transparent;color:inherit;cursor:pointer}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor) .writing-task-check[aria-pressed=true]{background:var(--green,#4d9169);border-color:var(--green,#4d9169);color:#fff}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor) .writing-task-check[aria-pressed=true]::after{content:'✓';display:block;font-size:11px;line-height:12px}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor) li[data-task-item]>div{min-width:0;flex:1}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) table{border-collapse:collapse;font-size:.92em;min-width:100%}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) table :is(th,td){border:1px solid var(--line,#ddd);padding:6px 9px;min-width:72px;vertical-align:top}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) table th{background:color-mix(in srgb,var(--green,#4d9169) 9%,transparent)}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) table p{margin:0}
+body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) .writing-table-scroll{overflow-x:auto;max-width:100%}
+body:is(.compose-window.long-writing,.note-window) #noteContent{overflow-x:auto}
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) blockquote{margin:0 0 .5em;padding:0 0 0 10px;border-left:2px solid #efefef;color:inherit;background:none}
 body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-left-color:#9d9d9d}
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) blockquote :is(p,li){line-height:1.5!important}

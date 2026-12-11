@@ -18,7 +18,15 @@ function fromMarkdown(source,{images=[],tables=false}={}){
   if(forbidden.has(node.name))return '';
   const children=(node.children||[]).map(sanitize).join(''),name=node.name,attrs=node.attribs||{};
   if(!allowed.has(name))return children;
+  if(name==='ul'){
+   const items=(node.children||[]).filter(child=>child.name==='li');
+   const rendered=items.map(item=>{const body=(item.children||[]).map(sanitize).join('').trim(),marker=/^(<p>)?\[([ xX])\]\s*/.exec(body);return {body,marker,checked:item.attribs?.['data-checked']==='true'};});
+   if(items.length&&rendered.every(item=>item.marker)||attrs['data-task-list']==='true'&&items.length){
+    return '<ul data-task-list="true">'+rendered.map(item=>'<li data-task-item="true" data-checked="'+String(item.marker?item.marker[2].toLowerCase()==='x':item.checked)+'">'+(item.marker?item.body.replace(item.marker[0],item.marker[1]||''):item.body)+'</li>').join('')+'</ul>';
+   }
+  }
   if(name==='table')hasTable=true;
+  if(name==='th'||name==='td'){const align=attrs.align||attrs['data-align']||'';const style=/text-align\s*:\s*(left|center|right)/i.exec(attrs.style||'');const value=['left','center','right'].includes(align)?align:(style?style[1].toLowerCase():'');const attributes=value&&value!=='left'?' data-align="'+value+'" style="text-align:'+value+'"':'';return '<'+name+attributes+'>'+children+'</'+name+'>';}
   if(name==='img'){
    const src=attrs.src||'';if(!validImage(src)){warnings.push('图片未嵌入：'+(attrs.alt||src));return '<p>'+escapeHTML('图片：'+(attrs.alt||'')+' '+src)+'</p>';}
    let index=output.indexOf(src);if(index<0){index=output.length;output.push(src);}return '<img data-image-index="'+index+'" alt="'+escapeHTML(attrs.alt||'')+'">';
@@ -71,13 +79,13 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
   if(name==='blockquote')return children.map(block).join('').trimEnd().split('\n').map(line=>'> '+line).join('\n')+'\n\n';
   if(name==='ul'||name==='ol'){
    const start=Number(node.attribs?.start)||1;
-   return children.filter(child=>child.name==='li').map((child,index)=>{const prefix=name==='ol'?String(start+index)+'. ':'- ',body=(child.children||[]).map(block).join('').trim();return body.split('\n').map((line,i)=>(i?' '.repeat(prefix.length):prefix)+line).join('\n');}).join('\n')+'\n\n';
+   return children.filter(child=>child.name==='li').map((child,index)=>{const prefix=name==='ol'?String(start+index)+'. ':node.attribs?.['data-task-list']==='true'?(child.attribs?.['data-checked']==='true'?'- [x] ':'- [ ] '):'- ',body=(child.children||[]).map(block).join('').trim();return body.split('\n').map((line,i)=>(i?' '.repeat(prefix.length):prefix)+line).join('\n');}).join('\n')+'\n\n';
   }
   if(name==='hr')return '---\n\n';
   if(name==='table'){
-   const rows=[];const collect=n=>{if(n.name==='tr')rows.push((n.children||[]).filter(c=>['td','th'].includes(c.name)).map(c=>(c.children||[]).map(inline).join('').replace(/\|/g,'\\|').replace(/\n/g,' ')));else for(const c of n.children||[])collect(c);};collect(node);
+   const rows=[];let alignment=[];const collect=n=>{if(n.name==='tr'){const cells=(n.children||[]).filter(c=>['td','th'].includes(c.name));if(!rows.length)alignment=cells.map(c=>c.attribs?.['data-align']||/text-align:\s*(left|center|right)/.exec(c.attribs?.style||'')?.[1]||'left');rows.push(cells.map(c=>(c.children||[]).map(inline).join('').replace(/\|/g,'\\|').replace(/\n/g,' ')));}else for(const c of n.children||[])collect(c);};collect(node);
    if(!rows.length)return '';const width=Math.max(...rows.map(row=>row.length)),line=row=>'| '+Array.from({length:width},(_,i)=>row[i]||'').join(' | ')+' |';
-   return [line(rows[0]),line(Array(width).fill('---')),...rows.slice(1).map(line)].join('\n')+'\n\n';
+   return [line(rows[0]),line(Array.from({length:width},(_,i)=>alignment[i]==='center'?':---:':alignment[i]==='right'?'---:':'---')),...rows.slice(1).map(line)].join('\n')+'\n\n';
   }
   if(['img','a','code','strong','em','u','mark','s','del','br'].includes(name))return inline(node);
   return children.map(block).join('');
