@@ -430,8 +430,18 @@
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
     }
+    const noteScroller = $(".note-window-content");
+    async function returnToReading(scrollTop) {
+      showEditing(false);
+      currentMemo = null;
+      await load();
+      if (editing || !currentMemo) return;
+      noteScroller.scrollTop = scrollTop;
+      $("#noteWritingMode").focus({ preventScroll: true });
+    }
     async function saveEditing({ keepEditing = false } = {}) {
       if (!memoEditor || !currentMemo || !editing || saving || reading) return;
+      const scrollTop = noteScroller.scrollTop;
       const content = memoEditor.getText(), document2 = MemoEditor.imageDocument(memoEditor, editImages), html = document2.html;
       if (!content.trim() && !document2.images.length && !currentMemo.audio && !currentMemo.video) {
         $("#noteWindowStatus").textContent = "\u8FD9\u91CC\u8FD8\u6CA1\u6709\u5185\u5BB9\uFF0C\u5199\u4E0B\u4E00\u70B9\u518D\u4FDD\u5B58\u3002";
@@ -449,11 +459,7 @@
           currentMemo = result.memo;
           dirty = false;
           syncNativeState();
-        } else {
-          showEditing(false);
-          currentMemo = null;
-          await load();
-        }
+        } else await returnToReading(scrollTop);
         $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
         setNoteSaveStatus("saved");
         setTimeout(() => {
@@ -471,6 +477,7 @@
     }
     async function cancelEditing() {
       if (saving) return;
+      const scrollTop = noteScroller.scrollTop;
       saving = true;
       memoEditor.setEditable(false);
       syncEditControls();
@@ -481,9 +488,7 @@
         lastDraft = null;
         draftError = null;
         editRevision++;
-        showEditing(false);
-        currentMemo = null;
-        await load();
+        await returnToReading(scrollTop);
       } catch (error) {
         $("#noteWindowStatus").textContent = "\u672A\u80FD\u653E\u5F03\u4FEE\u6539\uFF1A" + error.message;
       } finally {

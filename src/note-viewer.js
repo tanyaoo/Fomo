@@ -97,19 +97,41 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html||MemoEditor.plainHTML(currentMemo.content),editImages));
     dirty=false;draftReady=true;setNoteSaveStatus('');syncNativeState();memoEditor.focusTextBlock((position?.index??0)+sourceLine,position?.offset??0);
   }
+  const noteScroller=$('.note-window-content');
+  async function returnToReading(scrollTop){
+    showEditing(false);
+    currentMemo=null;
+    await load();
+    if(editing||!currentMemo)return;
+    noteScroller.scrollTop=scrollTop;
+    // A toolbar control stays reachable without scrolling the article back up.
+    $('#noteWritingMode').focus({preventScroll:true});
+  }
   async function saveEditing({keepEditing=false}={}){
     if(!memoEditor||!currentMemo||!editing||saving||reading)return;
+    const scrollTop=noteScroller.scrollTop;
     const content=memoEditor.getText(),document=MemoEditor.imageDocument(memoEditor,editImages),html=document.html;
     if(!content.trim()&&!document.images.length&&!currentMemo.audio&&!currentMemo.video){$('#noteWindowStatus').textContent='这里还没有内容，写下一点再保存。';return;}
     try{
       saving=true;syncEditControls();memoEditor.setEditable(false);$('#noteWindowStatus').textContent='正在保存…';
       await flushDraft();const result=await window.memoNote.save({content,html,images:document.images,base:currentMemo,draft:lastDraft});lastDraft=null;
-      if(keepEditing){currentMemo=result.memo;dirty=false;syncNativeState();}else{showEditing(false);currentMemo=null;await load();}
+      if(keepEditing){currentMemo=result.memo;dirty=false;syncNativeState();}else await returnToReading(scrollTop);
       $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':'已保存';setNoteSaveStatus('saved');setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
     }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;setNoteSaveStatus('error');}
     finally{saving=false;memoEditor.setEditable(true);syncEditControls();if(keepEditing)memoEditor.focus();}
   }
-  async function cancelEditing(){if(saving)return;saving=true;memoEditor.setEditable(false);syncEditControls();clearTimeout(draftTimer);try{await draftWrites;if(lastDraft&&!await window.memoNote.discardDraft(lastDraft))throw Error('恢复草稿已变化');lastDraft=null;draftError=null;editRevision++;showEditing(false);currentMemo=null;await load();}catch(error){$('#noteWindowStatus').textContent='未能放弃修改：'+error.message;}finally{saving=false;memoEditor.setEditable(true);syncEditControls();}}
+  async function cancelEditing(){
+    if(saving)return;
+    const scrollTop=noteScroller.scrollTop;
+    saving=true;memoEditor.setEditable(false);syncEditControls();clearTimeout(draftTimer);
+    try{
+      await draftWrites;
+      if(lastDraft&&!await window.memoNote.discardDraft(lastDraft))throw Error('恢复草稿已变化');
+      lastDraft=null;draftError=null;editRevision++;
+      await returnToReading(scrollTop);
+    }catch(error){$('#noteWindowStatus').textContent='未能放弃修改：'+error.message;}
+    finally{saving=false;memoEditor.setEditable(true);syncEditControls();}
+  }
   $('#editNoteHere').onclick=()=>startEditing();
   $('#noteContent').ondblclick=event=>{if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
   $('#noteContent').onclick=event=>{const link=event.target.closest('a[data-memo-id]');if(link){event.preventDefault();open(link.dataset.memoId);}};
