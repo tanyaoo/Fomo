@@ -6,14 +6,19 @@ const {FloatTray}=require('./float-tray.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const VIEW='fomo://app/note.html';
 class NoteWindows {
-  constructor({root,getStore,onEdit,onCompose,onSaved}){
-    this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
+  constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds}){
+    this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.getComposeBounds=getComposeBounds;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
     const authorize=event=>{const entry=this.windows.get(event.sender.id);if(!entry||event.senderFrame!==entry.window.webContents.mainFrame||event.senderFrame.url!==VIEW)throw Error('拒绝非笔记窗口请求');return entry;};
+    ipcMain.handle('note-window:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
+    ipcMain.handle('note-window:edit-clipboard',(event,action)=>{const entry=authorize(event);if(!['cut','copy','paste'].includes(action))throw Error('不支持的编辑操作');entry.window.webContents[action]();return true;});
+    ipcMain.handle('note-window:export-markdown',(event,payload)=>{const entry=authorize(event);return require('./writing-files.cjs').exportMarkdown(entry.window,payload);});
     ipcMain.handle('note-window:edit-state',(event,value)=>{const entry=authorize(event);entry.dirty=value?.dirty===true;entry.saving=value?.saving===true;return true;});
-    ipcMain.handle('note-window:read',async event=>{const entry=authorize(event),floating=entry.window.isAlwaysOnTop();const state=await this.getStore().readState();const memo=state.memos.find(m=>m.id===entry.id);const links=Core.relationships(state.memos,entry.id),summarize=m=>({id:m.id,content:m.content,deleted:!!m.deleted,missing:!!m.missing,...(m.sourceSlug?{sourceSlug:m.sourceSlug}:{})});return {memo:memo||null,links:Object.fromEntries(Object.entries(links).map(([key,rows])=>[key,rows.map(summarize)])),theme:state.theme,display:Core.displayPreferences(state.display),floating};});
+    ipcMain.handle('note-window:write-draft',async(event,value)=>{const entry=authorize(event);entry.lastDraft=await this.getStore().writeNoteDraft(entry.id,value);return entry.lastDraft;});
+    ipcMain.handle('note-window:discard-draft',async(event,value)=>{const entry=authorize(event);const cleared=await this.getStore().clearNoteDraftIfMatches(entry.id,value);if(cleared)entry.lastDraft=null;return cleared;});
+    ipcMain.handle('note-window:read',async event=>{const entry=authorize(event),floating=entry.window.isAlwaysOnTop();const state=await this.getStore().readState();const memo=state.memos.find(m=>m.id===entry.id);const links=Core.relationships(state.memos,entry.id),summarize=m=>({id:m.id,content:m.content,deleted:!!m.deleted,missing:!!m.missing,...(m.sourceSlug?{sourceSlug:m.sourceSlug}:{})});let draft=null,draftError='';try{draft=await this.getStore().readNoteDraft(entry.id);}catch(error){draftError=error.message;}entry.lastDraft=draft;return {memo:memo||null,draft,draftError,links:Object.fromEntries(Object.entries(links).map(([key,rows])=>[key,rows.map(summarize)])),theme:state.theme,display:Core.displayPreferences(state.display),floating};});
     ipcMain.handle('note-window:save',async(event,payload)=>{
       const entry=authorize(event);if(!payload||typeof payload.content!=='string'||typeof payload.html!=='string')throw Error('笔记内容无效');
-      if(payload.content.length>1_000_000||payload.html.length>2_000_000)throw Error('笔记内容过长');
+      if(payload.content.length>Core.NOTE_LIMITS.text||payload.html.length>Core.NOTE_LIMITS.html)throw Error('笔记内容过长');
       const state=await this.getStore().readState(),target=state.memos.find(m=>m.id===entry.id);
       if(!target||target.deleted)throw Error('原笔记已移除或已放入回收站');
       if(payload.base&&JSON.stringify(Core.validate({memos:[payload.base]}).memos[0])!==JSON.stringify(target))throw Error('原笔记已在其他窗口修改，请保留当前内容后重新打开');
@@ -27,12 +32,13 @@ class NoteWindows {
       const oldInline=new Set([...Core.memoIds(target.content),...Core.memoIds(target.html)]);
       memo.references=(target.references||[]).filter(id=>!oldInline.has(id));
       memo.content=payload.content;memo.html=payload.html;memo.updated=new Date().toISOString();memo.references=Core.refsOf(memo);
-      await this.getStore().save(state,desired);this.notify();this.floatTray?.notify();this.onSaved?.(entry.id);return true;
+      const saved=await this.getStore().save(state,desired);let draftCleared=true;try{draftCleared=await this.getStore().clearNoteDraftIfMatches(entry.id,payload.draft);}catch{draftCleared=false;}if(draftCleared)entry.lastDraft=null;this.notify();this.floatTray?.notify();this.onSaved?.(entry.id);return {draftCleared,memo:saved.memos.find(m=>m.id===entry.id)};
     });
     ipcMain.handle('note-window:open',async(event,id)=>{const entry=authorize(event),state=await this.getStore().readState(),links=Core.relationships(state.memos,entry.id),target=Core.resolveRef(state.memos,id);if(!target||!Object.values(links).flat().some(m=>m.id===target.id&&!m.missing))throw Error('无效的引用');return this.open(target.id,false);});
     ipcMain.handle('note-window:float',(event,value)=>{const entry=authorize(event);if(typeof value!=='boolean')throw Error('浮窗状态无效');entry.window.setAlwaysOnTop(value);entry.window.setSkipTaskbar(value);const actual=entry.window.isAlwaysOnTop();if(actual!==value)throw Error('系统未能更改窗口置顶状态，请稍后重试');return actual;});
-    ipcMain.handle('note-window:compose',event=>{authorize(event);this.onCompose?.();return true;});
-    ipcMain.handle('note-window:close',event=>{const entry=authorize(event);entry.window.close();});
+    ipcMain.handle('note-window:compose',async event=>{const entry=authorize(event);return await this.onCompose?.(entry.window.getBounds());});
+    ipcMain.handle('note-window:writing-mode',(event,value)=>{const entry=authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=entry.window;if(value===!!entry.longMode)return value;if(value){entry.shortBounds=win.getBounds();const area=screen.getDisplayMatching(entry.shortBounds).workArea,width=Math.min(960,area.width),height=Math.min(area.height,Math.max(entry.shortBounds.height,Math.round(area.height*.9)));win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else if(entry.shortBounds){win.setBounds(this.safeBounds(entry.shortBounds));entry.shortBounds=null;}entry.longMode=value;return value;});
+    ipcMain.handle('note-window:close',event=>{const entry=authorize(event);entry.closeReady=true;entry.window.close();});
     ipcMain.handle('note-window:edit',async event=>{const entry=authorize(event),state=await this.getStore().readState();if(!state.memos.some(m=>m.id===entry.id&&!m.deleted))throw Error('原笔记已移除');if(entry.window.isDestroyed())return;entry.window.setAlwaysOnTop(false);this.onEdit(entry.id);});
   }
   safeBounds(bounds){
@@ -45,14 +51,15 @@ class NoteWindows {
     const state=await this.getStore().readState(),memo=Core.resolveRef(state.memos,id);if(!memo)throw Error('找不到这条笔记');id=memo.id;
     if(floating)return this.floatTray.add(id);
     const requested=bounds?this.safeBounds(bounds):null;
+    const composeBounds=!requested&&this.getComposeBounds?await this.getComposeBounds():null;
     const existing=[...this.windows.values()].find(e=>e.id===id);if(existing){if(requested)existing.window.setBounds(requested);existing.window.setAlwaysOnTop(floating);existing.window.webContents.send('note-window:changed');existing.window.show();existing.window.focus();onShown?.(existing.window);return true;}
-    const view=new BrowserWindow({...(requested||{width:560,height:720}),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.windows.set(view.webContents.id,{window:view,id});installEditContextMenu(view);
+    const view=new BrowserWindow({...(requested||(composeBounds?{width:composeBounds.width,height:composeBounds.height}:{width:544,height:774})),frame:false,minWidth:360,minHeight:420,title:'Fomo · 笔记',backgroundColor:'#fafafa',show:false,alwaysOnTop:floating,skipTaskbar:floating,autoHideMenuBar:true,icon:path.join(this.root,'desktop/assets/icon.png'),webPreferences:{preload:path.join(this.root,'desktop/note-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+    this.windows.set(view.webContents.id,{window:view,id});view.__fomoCustomContextMenu=true;installEditContextMenu(view);
     view.on('close',event=>{
       const entry=this.windows.get(view.webContents.id);if(!entry||entry.allowClose)return;
       if(entry.saving){event.preventDefault();return;}
-      if(!entry.dirty)return;event.preventDefault();if(entry.confirming)return;entry.confirming=true;
-      dialog.showMessageBox(view,{type:'question',title:'保留未保存的修改',message:'这条笔记还有未保存的修改。',detail:'继续编辑可保留当前文字和附件；放弃后不会修改已保存的笔记。',buttons:['继续编辑','放弃修改并关闭'],defaultId:0,cancelId:0,noLink:true}).then(result=>{if(view.isDestroyed())return;if(result.response===1){entry.allowClose=true;view.close();}}).catch(()=>{}).finally(()=>{entry.confirming=false;});
+      if(!entry.dirty)return;event.preventDefault();if(!entry.closeReady){view.webContents.send('note-window:request-close');return;}if(entry.confirming)return;entry.confirming=true;
+      dialog.showMessageBox(view,{type:'question',title:'保留未保存的修改',message:'这条笔记还有未保存的修改。',detail:'继续编辑可保留当前文字和附件；放弃后不会修改已保存的笔记。',buttons:['继续编辑','放弃修改并关闭'],defaultId:0,cancelId:0,noLink:true}).then(async result=>{if(view.isDestroyed())return;if(result.response===1){const cleared=await this.getStore().clearNoteDraftIfMatches(entry.id,entry.lastDraft);if(!cleared)throw Error('恢复草稿已变化，请重新打开后确认');entry.allowClose=true;view.close();}}).catch(error=>{if(!view.isDestroyed())dialog.showMessageBox(view,{type:'error',message:'未能放弃恢复草稿',detail:error.message}).catch(()=>{});}).finally(()=>{entry.confirming=false;entry.closeReady=false;});
     });
     view.setMenu(null);
     view.webContents.setWindowOpenHandler(({url})=>{if(/^https?:\/\//.test(url))shell.openExternal(url).catch(()=>{});return {action:'deny'};});

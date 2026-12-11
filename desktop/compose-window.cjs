@@ -7,33 +7,66 @@ const Core=require('../dist/core.js');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const {randomUUID}=require('node:crypto');
 const {createMemoId,memoIdCreated}=require('./memo-id.cjs');
+const {FileStore}=require('./file-store.cjs');
 class ComposeWindow {
-  constructor({root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen}){
+  constructor({root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen,manager=null,sessionId=null}){
+    this.manager=manager||this;this.sessionId=sessionId;this.handlers=new Map();
+    this.options={root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen};
+    if(!manager)this.sessions=new Set();this.manager.sessions.add(this);
+    if(sessionId){let previous,adapter;const canonical=getStore;getStore=()=>{const base=canonical();if(base!==previous){previous=base;const drafts=new FileStore(path.join(base.directory,'compose-drafts',sessionId));const methods=new Set(['composeDraft','readComposeDraft','ensureComposeDraftId','replaceComposeDraftIfMatches','clearComposeDraftIfMatches']);adapter=new Proxy(base,{get(target,key){const owner=methods.has(key)?drafts:target,value=owner[key];return typeof value==='function'?value.bind(owner):value;}});}return adapter;};}
+    const handle=(channel,callback)=>{this.handlers.set(channel,callback);if(!manager)ipcMain.handle(channel,(event,...args)=>{const session=[...this.sessions].find(item=>item.window&&!item.window.isDestroyed()&&item.window.webContents===event.sender);if(!session)throw Error('拒绝非新建窗口请求');return session.handlers.get(channel)(event,...args);});};
     this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;this.longMode=false;this.shortBounds=null;
     this.canOpen=canOpen||(()=>true);this.detaching=false;
-    const authorize=event=>{if(!this.window||event.sender!==this.window.webContents)throw Error('拒绝非新建窗口请求');};
-    ipcMain.handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
-    ipcMain.handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
-    ipcMain.handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
-    ipcMain.handle('compose:close',event=>{authorize(event);this.close();return true;});
-    ipcMain.handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;this.window.setAlwaysOnTop(value===true,'floating');return this.window.isAlwaysOnTop();});
-    ipcMain.handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
-    ipcMain.handle('compose:tags',async event=>{
+    const authorize=event=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw Error('拒绝非新建窗口请求');};
+    handle('compose:new-window',async event=>{authorize(event);return this.manager.newWindow(this.window.getBounds());});
+    handle('compose:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
+    handle('compose:edit-clipboard',(event,action)=>{authorize(event);if(!['cut','copy','paste'].includes(action))throw Error('不支持的编辑操作');this.window.webContents[action]();return true;});
+    handle('compose:export-markdown',(event,payload)=>{authorize(event);return require('./writing-files.cjs').exportMarkdown(this.window,payload);});
+    handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
+    handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
+    handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
+    handle('compose:recent-writing',async event=>{authorize(event);const state=await this.getStore().readState();return state.memos.filter(m=>!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created)).slice(0,12).map(m=>({id:m.id,title:(m.content||'').split(/\r?\n/).map(s=>s.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,50)||'图片文稿',updated:m.updated||m.created}));});
+    handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
+    handle('compose:close',event=>{authorize(event);this.close();return true;});
+    handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;this.window.setAlwaysOnTop(value===true,'floating');return this.window.isAlwaysOnTop();});
+    handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
+    handle('compose:tags',async event=>{
       authorize(event);const state=await this.getStore().readState(),tags=new Set(state.extraTags||[]),recent=Core.recentTagSuggestions(state.memos);
       for(const memo of state.memos){if(memo.deleted)continue;for(const tag of Core.tagsOf(memo.content))tags.add(tag);}
       const all=[...new Set([...tags].flatMap(tag=>tag.split('/').map((_,i)=>tag.split('/').slice(0,i+1).join('/'))))];
       return all.map(tag=>({tag,recentIndex:recent.indexOf(tag)})).sort((a,b)=>a.tag.localeCompare(b.tag,'zh-CN'));
     });
-    ipcMain.handle('compose:references',async(event,query)=>{
+    handle('compose:references',async(event,query)=>{
       authorize(event);if(typeof query!=='string'||query.length>200)throw Error('引用搜索无效');
       const state=await this.getStore().readState(),active=state.memos.filter(m=>!m.deleted).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)),matches=query.trim()?active.filter(m=>m.content&&Core.matches(m.content,query)):active.slice(0,10).filter(m=>m.content);return matches.map(m=>({id:m.id,content:m.content,created:m.created}));
     });
-    ipcMain.handle('compose:preferences',async event=>{authorize(event);const state=await this.getStore().readState();return {theme:state.theme,display:Core.displayPreferences(state.display)};});
-    ipcMain.handle('compose:take-draft',(event,token)=>{authorize(event);const pending=this.pendingDetach;if(!pending||pending.token!==token)throw Error('草稿已失效');return {...pending.payload,images:[...pending.payload.images]};});
-    ipcMain.handle('compose:draft-loaded',async(event,token)=>{authorize(event);const pending=this.pendingDetach;if(!pending||pending.token!==token)return false;await this.getStore().composeDraft(pending.payload);if(this.pendingDetach!==pending)return false;this.pendingDetach=null;clearTimeout(pending.timer);pending.resolve({ok:true});return true;});
+    handle('compose:preferences',async event=>{authorize(event);const state=await this.getStore().readState();return {theme:state.theme,display:Core.displayPreferences(state.display)};});
+    handle('compose:take-draft',(event,token)=>{authorize(event);const pending=this.pendingDetach;if(!pending||pending.token!==token)throw Error('草稿已失效');return {...pending.payload,images:[...pending.payload.images]};});
+    handle('compose:draft-loaded',async(event,token)=>{authorize(event);const pending=this.pendingDetach;if(!pending||pending.token!==token)return false;await this.getStore().composeDraft(pending.payload);if(this.pendingDetach!==pending)return false;this.pendingDetach=null;clearTimeout(pending.timer);pending.resolve({ok:true});return true;});
 
   }
-  notifyPreferences(){if(this.window&&!this.window.isDestroyed())this.window.webContents.send('compose:preferences-changed');}
+  notifyPreferences(){for(const session of this.manager.sessions)if(session.window&&!session.window.isDestroyed())session.window.webContents.send('compose:preferences-changed');}
+  hasOpenWindows(){return !!this.manager.creating||[...this.manager.sessions].some(session=>session.detaching||session.opening||(session.window&&!session.window.isDestroyed()));}
+  closeAll(){for(const session of [...this.manager.sessions])session.close();}
+  async defaultBounds(){return this.window&&!this.window.isDestroyed()?(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()):this.readBounds();}
+  async newWindow(anchor){
+    const manager=this.manager;manager.creating=(manager.creating||0)+1;
+    const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
+      if(!manager.canOpen())return false;
+      if(!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
+      const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
+      try{return await session.open(null,anchor);}catch(error){session.close();manager.sessions.delete(session);throw error;}
+    });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
+  }
+  async restoreWindows(anchor){
+    if(this.manager!==this||this.recovering)return;this.recovering=true;
+    try{const directory=path.join(this.getStore().directory,'compose-drafts');let entries;try{entries=await fs.readdir(directory,{withFileTypes:true});}catch(error){if(error.code==='ENOENT')return;throw error;}
+      for(const entry of entries){if(!entry.isDirectory()||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(entry.name)||[...this.sessions].some(session=>session.sessionId===entry.name))continue;
+        const draft=await new FileStore(path.join(directory,entry.name)).readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))continue;
+        const session=new ComposeWindow({...this.options,manager:this,sessionId:entry.name});try{await session.open(null,anchor);anchor=session.window?.getBounds()||anchor;}catch(error){session.close();this.sessions.delete(session);throw error;}
+      }
+    }catch(error){await dialog.showMessageBox(this.window,{type:'warning',title:'部分新建草稿未能恢复',message:'草稿文件已保留，请勿删除 compose-drafts 文件夹。',detail:error.message});}finally{this.recovering=false;}
+  }
   async readBounds(){
     let saved=null;try{saved=JSON.parse(await fs.readFile(this.boundsFile,'utf8'));}catch{}
     const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-774)/2),width:Math.min(544,area.width),height:Math.min(774,area.height)};
@@ -50,19 +83,23 @@ class ComposeWindow {
     if(!this.boundsFile||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
     try{fsSync.writeFileSync(this.boundsFile,JSON.stringify(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()));}catch(error){console.error('保存新建窗口位置失败：'+error.message);}
   }
-  async open(draft=null){
+  beside(anchor,bounds){
+    const area=screen.getDisplayMatching(anchor).workArea,width=Math.min(bounds.width,area.width),height=Math.min(bounds.height,area.height);
+    return {width,height,x:Math.min(Math.max(anchor.x+anchor.width+12,area.x),area.x+area.width-width),y:Math.min(Math.max(anchor.y,area.y),area.y+area.height-height)};
+  }
+  async open(draft=null,anchor=null,recover=true){
     if(!this.canOpen())return false;
-    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();this.window.show();this.window.focus();return true;}
+    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();if(recover)await this.restoreWindows(this.window.getBounds());return true;}
     if(this.opening)return false;
     this.opening=true;
     try{
-    const bounds=await this.readBounds();this.restoring=true;
+    let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
     const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
     this.window=window;installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
-    window.once('closed',()=>{if(this.window!==window)return;this.window=null;this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
-    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();return true;
+    window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
+    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();if(recover)await this.restoreWindows(window.getBounds());return true;
     }finally{this.opening=false;this.restoring=false;}
   }
   toggle(){
@@ -98,7 +135,7 @@ class ComposeWindow {
     const owner=this.window;
     if(!payload||typeof payload.content!=='string'||typeof payload.html!=='string')throw Error('笔记内容无效');
     const content=payload.content.trim(),images=Array.isArray(payload.images)?payload.images:[];if(!content&&!images.length)throw Error('还没有内容');
-    if(content.length>1_000_000||payload.html.length>2_000_000)throw Error('笔记内容过长');
+    if(content.length>Core.NOTE_LIMITS.text||payload.html.length>Core.NOTE_LIMITS.html)throw Error('笔记内容过长');
     if(images.some(src=>typeof src!=='string'||src.length>12_000_000||!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)))throw Error('图片格式无效');
     const sizes=images.map(src=>{const data=src.slice(src.indexOf(',')+1);return data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0);});
     if(sizes.some(size=>size>8*1024*1024))throw Error('单张图片请不超过 8 MB');

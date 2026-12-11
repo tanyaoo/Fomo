@@ -1,7 +1,14 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('memoNote',{
+  copyText:value=>ipcRenderer.invoke('note-window:copy-text',value),
+  editClipboard:action=>ipcRenderer.invoke('note-window:edit-clipboard',action),
+  exportMarkdown:payload=>ipcRenderer.invoke('note-window:export-markdown',payload),
+  writeDraft:value=>ipcRenderer.invoke('note-window:write-draft',value),
+  discardDraft:value=>ipcRenderer.invoke('note-window:discard-draft',value),
+  onRequestClose:callback=>ipcRenderer.on('note-window:request-close',()=>callback()),
   editState:value=>ipcRenderer.invoke('note-window:edit-state',value),
+  writingMode:value=>ipcRenderer.invoke('note-window:writing-mode',value),
   compose:()=>ipcRenderer.invoke('note-window:compose'),
   close:()=>ipcRenderer.invoke('note-window:close'),
   read:()=>ipcRenderer.invoke('note-window:read'),

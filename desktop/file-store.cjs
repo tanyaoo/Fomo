@@ -4,8 +4,9 @@ const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const { createMemoId } = require('./memo-id.cjs');
 const Core = require('../dist/core.js');
+const WritingMarkdown=require('./writing-markdown.cjs');
 function validComposeDraft(item) {
-  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= 1000000 && typeof item.html === 'string' && item.html.length <= 2000000 && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
+  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
 }
 function validateMigratedDraft(draft) {
   const valid=value=>value&&typeof value.content==='string'&&Array.isArray(value.images)&&value.images.every(src=>typeof src==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(src));
@@ -37,7 +38,7 @@ function markdown(memo) {
   const tags = Core.tagsOf(memo.content);
   return ['---', 'id: ' + JSON.stringify(memo.id), 'created: ' + JSON.stringify(memo.created),
     'updated: ' + JSON.stringify(memo.updated), 'tags: ' + JSON.stringify(tags),
-    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', memo.content, '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
+    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
 }
 
 class FileStore {
@@ -157,6 +158,26 @@ class FileStore {
     });
   }
   readDraft() { return this.serialize(async () => {const value=await this.readJSON(path.join(this.directory,'draft.json'));if(value!==undefined&&(!value||typeof value.current?.content!=='string'))throw Error('草稿格式无效，原文件仍然保留');return value;}); }
+  noteDraftFile(id) {
+    if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(id))throw Error('恢复草稿标识无效');
+    return path.join(this.directory,'note-drafts',id+'.json');
+  }
+  validateNoteDraft(id,value) {
+    if(!validComposeDraft(value)||!value.base||value.base.id!==id)throw Error('笔记恢复草稿无效，原文件已保留');
+    Core.validate({memos:[value.base]});
+    if(value.selection&&(!Number.isInteger(value.selection.anchor)||!Number.isInteger(value.selection.head)))throw Error('恢复草稿选区无效');
+    if(value.scrollTop!==undefined&&(!Number.isFinite(value.scrollTop)||value.scrollTop<0))throw Error('恢复草稿位置无效');
+    return value;
+  }
+  readNoteDraft(id) {
+    return this.serialize(async()=>{const value=await this.readJSON(this.noteDraftFile(id));return value===undefined?null:this.validateNoteDraft(id,value);});
+  }
+  writeNoteDraft(id,value) {
+    return this.serialize(async()=>{const file=this.noteDraftFile(id);this.validateNoteDraft(id,value);const existing=await this.readJSON(file);if(existing!==undefined)this.validateNoteDraft(id,existing);await atomicWrite(file,JSON.stringify(value),this.io);return value;});
+  }
+  clearNoteDraftIfMatches(id,expected) {
+    return this.serialize(async()=>{const file=this.noteDraftFile(id),current=await this.readJSON(file);if(current===undefined)return true;this.validateNoteDraft(id,current);if(JSON.stringify(current)!==JSON.stringify(expected))return false;await this.io.unlink(file);return true;});
+  }
   composeDraft(value) {
     return this.serialize(async () => {
       if (!validComposeDraft(value)) throw Error('新建窗口草稿格式无效');
@@ -355,7 +376,7 @@ class FileStore {
           const name = names[index];
           await atomicWrite(path.join(this.directory, 'attachments', name), Buffer.from(match[2], 'base64'), this.io);
           attachments.add(name);
-          output += '\n![笔记图片](../attachments/' + name + ')\n';
+          // Image references are already serialized in their original positions.
         }
         await atomicWrite(path.join(this.directory, memo.deleted ? 'Trash' : 'Memos', memo.id + '.md'), output, this.io);
         fileList.add(memo.id + '.md');
