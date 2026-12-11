@@ -276,3 +276,5 @@ body.fomo-shell.long-writing.dark .writing-outline{background:#222523;color:#a0a
 body.fomo-shell.long-writing:not(.dark) .writing-outline{background:#fafaf8}
 body.fomo-shell.long-writing.dark .writing-outline nav button[aria-current]{color:#dce1dc;background:#2b302c}
 body.fomo-shell.long-writing .writing-structure.ProseMirror-selectednode{outline-width:1px;outline-offset:3px}
+
+body.fomo-shell.note-window.long-writing :is(#noteEditor,#noteContent){letter-spacing:.1px}
