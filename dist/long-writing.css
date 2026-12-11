@@ -114,3 +114,12 @@ body.compose-window.long-writing header #composeTitle{min-width:0;overflow:hidde
   body.fomo-shell.note-window.long-writing .note-window-toolbar>div{gap:2px}
   body.fomo-shell.note-window.long-writing #noteWindowTitle{min-width:0}
 }
+
+@media(max-width:1199px){
+ body.long-writing.writing-outline-open .writing-outline{left:12px;right:12px;top:48px;width:auto;max-height:150px;box-sizing:border-box}
+ body.compose-window.long-writing.writing-outline-open #trayComposer{top:210px}
+ body.note-window.long-writing.writing-outline-open .note-window-content{margin-top:166px}
+}
+body.compose-window.long-writing #composeContextMenu .context-submenu,body.compose-window.long-writing #composeContextMenu .context-copy-row button{display:flex;justify-content:space-between;width:100%;height:30px;padding:0 9px;font-size:13px}
+body.compose-window.long-writing #composeContextMenu svg,.writing-context-menu svg{width:16px;height:16px}
+.writing-window-tools summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px}

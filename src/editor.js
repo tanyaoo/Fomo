@@ -520,6 +520,8 @@ function create(element,options={}){
     headings(){const headings=[];view.state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.heading)headings.push({level:node.attrs.level,text:node.textContent,pos});});return headings;},
     goToHeading(pos){if(!Number.isInteger(pos)||view.state.doc.nodeAt(pos)?.type!==schema.nodes.heading)return false;view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos+1))).setMeta('addToHistory',false).scrollIntoView());view.focus();return true;},
     visiblePosition(){const box=(element.closest('.note-window-content')||element).getBoundingClientRect(),rect=element.getBoundingClientRect();return view.posAtCoords({left:rect.left+8,top:Math.max(48,box.top+12,rect.top+8)})?.pos??view.state.selection.from;},
+    selectedHTML(){const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.selection.content().content));return holder.innerHTML;},
+    pasteText(text,selection){if(!editable||typeof text!=='string')return false;if(selection)this.restoreSelection(selection);const holder=document.createElement('div');for(const line of text.replace(/\r\n?/g,'\n').split('\n')){const paragraph=document.createElement('p');paragraph.textContent=line;holder.append(paragraph);}const tr=view.state.tr.replaceSelection(new Slice(parse(holder.innerHTML).content,0,0));if(!pasteFits(tr))return false;view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;},
     selectedText(){const {from,to}=view.state.selection;return view.state.doc.textBetween(from,to,'\n','\ufffc');},
     searchState(){const found=searchPlugin.getState(view.state);return {query:found.query,caseSensitive:found.caseSensitive,count:found.matches.length,active:found.active,truncated:found.truncated};},
     setSearch(query,caseSensitive=false){view.dispatch(view.state.tr.setMeta(searchPlugin,{query:String(query).slice(0,2000),caseSensitive,active:0}).setMeta('addToHistory',false));return this.searchState();},
@@ -700,11 +702,32 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   const show=(x,y,keyboard=false)=>{if(!enabled())return;onOpen();menu.hidden=false;for(const b of menu.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(editor.isActive(b.dataset.format)));for(const b of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy]'))b.disabled=editor.getSelection().anchor===editor.getSelection().head;const r=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px';if(keyboard)menu.querySelector('button:not(:disabled)')?.focus();};
   menu.addEventListener('contextmenu',e=>e.preventDefault());menu.addEventListener('pointerdown',e=>e.preventDefault());
   menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear'){editor.command('paragraph');for(const key of ['bold','italic','underline','strike','highlight','inlineCode'])if(editor.isActive(key))editor.command(key);}else editor.command(name);hide();onFormat();editor.focus();};
-  menu.addEventListener('click',e=>{const copy=e.target.closest('[data-writing-action=copyAsMarkdown],[data-writing-action=copyAsHTML],[data-writing-action=copyAsPlain],[data-writing-action=pastePlain]');if(!copy||!enabled())return;const action=copy.dataset.writingAction,doc=getDocument?.();if(!doc)return;hide();const bridge=window.memoCompose||window.memoNote;
-   if(action==='copyAsMarkdown'){const markdown=window.MemoMarkdown.toMarkdown(doc.html,{images:doc.images});Promise.resolve(onCopyAs?.({text:markdown})).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'复制失败：'+error.message})));editor.focus();}
-   else if(action==='copyAsHTML'){Promise.resolve(onCopyAs?.({text:editor.selectedText()||doc.html,html:doc.html})).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'复制失败：'+error.message})));editor.focus();}
-   else if(action==='copyAsPlain'){Promise.resolve(onCopyAs?.({text:editor.getDisplayText().trim()})).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'复制失败：'+error.message})));editor.focus();}
-   else if(action==='pastePlain'){Promise.resolve(onReadClipboardText?.()).then(text=>{if(text)editor.insertText(text);}).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'粘贴失败：'+error.message})));}
+  menu.addEventListener('click',async e=>{
+    const button=e.target.closest('[data-writing-action=copyAsMarkdown],[data-writing-action=copyAsHTML],[data-writing-action=copyAsPlain],[data-writing-action=pastePlain]');
+    if(!button||!enabled())return;
+    const action=button.dataset.writingAction,selection=editor.getSelection(),before=editor.getHTML();
+    hide();
+    try{
+      if(action==='pastePlain'){
+        const text=await onReadClipboardText?.();
+        if(enabled()&&editor.getHTML()===before&&text)editor.pasteText(text,selection);
+        return;
+      }
+      if(selection.anchor===selection.head)return;
+      const doc=getDocument?.();
+      const holder=document.createElement('div');holder.innerHTML=editor.selectedHTML();
+      const all=document.createElement('div');all.innerHTML=doc.html;
+      const mapping=new Map();[...all.querySelectorAll('img')].forEach((image,i)=>mapping.set(editor.getImageIndexes()[i],doc.images[Number(image.dataset.imageIndex)]));
+      const images=[];
+      holder.querySelectorAll('img[data-image-index]').forEach(image=>{
+        const source=mapping.get(Number(image.dataset.imageIndex));
+        if(!source){image.remove();return;}
+        image.dataset.imageIndex=String(images.length);images.push(source);
+      });
+      const html=holder.innerHTML;
+      const text=action==='copyAsMarkdown'?window.MemoMarkdown.toMarkdown(html,{images}):action==='copyAsHTML'?html:editor.selectedText();
+      await onCopyAs?.({text});editor.focus();
+    }catch(error){element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'剪贴板操作失败：'+error.message}));}
   });
   menu.addEventListener('click',e=>{const item=e.target.closest('[data-insert-item]');if(!item||!enabled())return;const action=item.dataset.insertItem;hide();let done=true;switch(action){
     case 'image':element.dispatchEvent(new CustomEvent('writing-insert-image',{bubbles:true}));return;
