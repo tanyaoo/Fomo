@@ -559,6 +559,14 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
       return editStructure(kind,position);
     },
     setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();element.dispatchEvent(new CustomEvent('writing-document-change'));options.onChange?.();}},
+    clearDocument(){
+      if(!editable||!view.state.doc.content.size)return false;
+      const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,schema.nodes.paragraph.create());
+      view.dispatch(closeHistory(tr));
+      view.dispatch(closeHistory(view.state.tr).setMeta('addToHistory',false));
+      view.focus();
+      return true;
+    },
     setText(text,settings){this.setHTML(plainHTML(text),settings);},
     canInsertHTML(html){return pasteFits(insertHTMLTransaction(html));},
     insertHTML(html){if(!editable)return false;view.dispatch(closeHistory(insertHTMLTransaction(html)).scrollIntoView());view.focus();return true;},

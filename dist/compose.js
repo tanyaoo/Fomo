@@ -83,7 +83,7 @@
   }
   const expandTagMenu=()=>{editor.insertText('#');editor.focus();setTimeout(()=>{update();suggestTags();},0);};
   function renderImages(){const wrap=$('#composeImages');wrap.replaceChildren();wrap.hidden=true;}
-  editor=window.MemoEditor.create($('#composeEditor'),{preserveTablesOnPaste:true,imageSource:index=>images[index]||'',onMessage:message=>{$('#status').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{if($('#status').textContent==='草稿已保存')$('#status').textContent='';dismissedTag='';suggestTags();update();draftRevision++;updateDraftTitle();setDraftStatus('saving');scheduleComposeDraft();},onSelection:()=>{suggestTags();update();scheduleComposeDraft();},onKeyDown:event=>{if(event.isComposing||event.keyCode===229||event.key!=='Enter')return false;if(event.ctrlKey||event.metaKey){event.preventDefault();save();return true;}if(event.shiftKey&&!event.altKey){event.preventDefault();editor.insertSoftBreak();return true;}return false;}});update();
+  editor=window.MemoEditor.create($('#composeEditor'),{preserveTablesOnPaste:true,imageSource:index=>images[index]||'',onMessage:message=>{$('#status').textContent=message;},onFiles:files=>addImages(files),onChange:()=>{if(['草稿已保存','草稿已清空，可按 Ctrl+Z 恢复'].includes($('#status').textContent))$('#status').textContent='';dismissedTag='';suggestTags();update();draftRevision++;updateDraftTitle();setDraftStatus('saving');scheduleComposeDraft();},onSelection:()=>{suggestTags();update();scheduleComposeDraft();},onKeyDown:event=>{if(event.isComposing||event.keyCode===229||event.key!=='Enter')return false;if(event.ctrlKey||event.metaKey){event.preventDefault();save();return true;}if(event.shiftKey&&!event.altKey){event.preventDefault();editor.insertSoftBreak();return true;}return false;}});update();
   const detachedToken=new URLSearchParams(location.search).get('draft');
   if(detachedToken){busy=true;editor.setEditable(false);update();
     $('#status').textContent='正在接收草稿…';
@@ -145,7 +145,7 @@
   document.addEventListener('pointerdown',event=>{if(!recentMenu.hidden&&!recentMenu.contains(event.target)&&event.target!==$('#recentWriting'))recentMenu.hidden=true;});
   $('#linkCompose').onmousedown=event=>event.preventDefault();
   $('#linkCompose').onclick=()=>{if(!busy){editor.insertText('@');editor.focus();setTimeout(suggestTags,0);}};
-  $('#cancelCompose').onclick=()=>{if(busy||reading)return;editor.setText('');images=[];hideTagMenu();hideFormats();renderImages();update();scheduleComposeDraft();editor.focus();};
+  $('#cancelCompose').onclick=()=>{if(busy||reading)return;if(!editor.clearDocument())return;hideTagMenu();hideFormats();renderImages();update();scheduleComposeDraft();$('#status').textContent='草稿已清空，可按 Ctrl+Z 恢复';};
   $('#listCompose').onclick=()=>editor.command('list');
   $('#numberCompose').onclick=()=>editor.command('number');
   $('#quoteCompose').onclick=()=>editor.command('quote');

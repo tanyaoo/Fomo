@@ -260,6 +260,7 @@
         $("#noteImages").replaceChildren();
         $("#noteAnnotations").replaceChildren();
         if (!info.memo) {
+          $("#editNoteHere").hidden = true;
           $("#noteDate").textContent = "";
           $("#noteContent").textContent = "\u8FD9\u6761\u7B14\u8BB0\u6682\u4E0D\u53EF\u7528\u3002";
           $("#noteWindowStatus").textContent = "";
@@ -269,6 +270,7 @@
         if (editing) return;
         const m = MemoCore.validate({ memos: [info.memo] }).memos[0];
         currentMemo = m;
+        $("#editNoteHere").hidden = editing;
         $("#noteDate").textContent = absoluteNoteDate(m.created);
         $("#noteWindowTitle").textContent = "";
         $("#noteDate").dateTime = m.created;
@@ -367,6 +369,7 @@
         clearTimeout(draftTimer);
       }
       syncNativeState();
+      $("#editNoteHere").hidden = on || !currentMemo;
       $("#noteContent").hidden = on;
       $("#noteImages").hidden = on;
       $("#noteAnnotations").hidden = on;
@@ -489,6 +492,7 @@
         syncEditControls();
       }
     }
+    $("#editNoteHere").onclick = () => startEditing();
     $("#noteContent").ondblclick = (event) => {
       if (event.target.closest("a,button,input,textarea")) return;
       startEditing(textblockPosition(event, $("#noteContent")));

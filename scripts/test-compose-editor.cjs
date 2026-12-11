@@ -15,6 +15,8 @@ if(!process.versions.electron){
   assert.equal(await ev(`document.querySelector('#composeEditor').memoEditor.getHTML()`),'<p>前文</p><p><img data-image-index="0"></p><p>后文</p>');
   assert.ok(await ev(`!!document.querySelector('#composeEditor p.image-paragraph')`));
   await ev(`document.querySelector('#cancelCompose').click()`);
+  assert.ok(await ev(`(()=>{const editor=document.querySelector('#composeEditor').memoEditor;if(!editor.command('undo'))return false;const image=document.querySelector('#composeEditor .editor-inline-image');return editor.getText().includes('后文')&&image?.src.startsWith('data:image/gif');})()`),'clearing must restore text and the original image on undo');
+  assert.ok(await ev(`(()=>{const editor=document.querySelector('#composeEditor').memoEditor;return editor.command('redo')&&!editor.getText().trim()&&!editor.getImageIndexes().length;})()`),'redo clears the restored draft');
   console.log('PASS: pasting an image into a middle empty paragraph adds no blank paragraphs');
   const initialBounds=win.getBounds();await ev('document.querySelector("#composeEditor").memoEditor.setText("模式切换保留草稿");document.querySelector("#composeEditor").memoEditor.focusTextBlock(0,3)');const selectionBefore=await ev('document.querySelector("#composeEditor").memoEditor.getSelection()');
   await click('#writingMode');await until('document.body.classList.contains("long-writing")');await pause(80)

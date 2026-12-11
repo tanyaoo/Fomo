@@ -21,3 +21,8 @@ body.fomo-shell.note-window.long-writing #noteFormatBar{width:calc(100% - 32px);
 
 /* Timestamp belongs to the note card, matching the workspace card metadata. */
 body.fomo-shell.note-window #noteDate{display:block;margin:0 0 8px;font-family:var(--fl-font-ui);font-size:12px;font-weight:400;line-height:20px;color:var(--reading-meta,#999);font-variant-numeric:tabular-nums}
+
+.fomo-shell.note-window .note-reading-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.fomo-shell.note-window .note-reading-meta #noteDate{margin:0}
+.fomo-shell.note-window #editNoteHere{min-height:28px;padding:3px 10px;border:0;border-radius:6px;background:transparent;color:var(--green-dark,var(--green));font:500 12px var(--fl-font-ui);cursor:pointer}
+.fomo-shell.note-window #editNoteHere:hover{background:var(--hover)}
