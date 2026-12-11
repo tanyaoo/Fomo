@@ -47,6 +47,8 @@ body.fomo-shell.note-window #noteWindowStatus:empty{display:none}
 .writing-context-menu button{display:grid;place-items:center;width:30px;min-width:30px;height:30px;min-height:30px;padding:3px;border:0;border-radius:4px;background:none;color:inherit;cursor:pointer}
 .writing-context-menu button:hover,.writing-context-menu button[aria-pressed=true]{background:var(--hover)}
 .writing-context-menu button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.writing-context-menu button:disabled{opacity:.35;cursor:default}
+.writing-context-menu .context-separator{grid-column:1/-1;height:1px;margin:2px 0;background:var(--line)}
 .writing-context-menu svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 body.fomo-shell.note-window .note-window-toolbar #saveNote:focus-visible,body.fomo-shell.note-window #noteBold:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 /* Keep the effective writing column 680px, excluding surrounding window whitespace. */

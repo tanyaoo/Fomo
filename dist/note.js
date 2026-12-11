@@ -218,7 +218,7 @@
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, onFormat: () => {
+    }, enabled: () => editing && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     } });
     const fontZoom = MemoEditor.createFontZoom();

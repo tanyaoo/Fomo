@@ -2,6 +2,7 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('memoNote',{
   copyText:value=>ipcRenderer.invoke('note-window:copy-text',value),
+  editClipboard:action=>ipcRenderer.invoke('note-window:edit-clipboard',action),
   exportMarkdown:payload=>ipcRenderer.invoke('note-window:export-markdown',payload),
   writeDraft:value=>ipcRenderer.invoke('note-window:write-draft',value),
   discardDraft:value=>ipcRenderer.invoke('note-window:discard-draft',value),

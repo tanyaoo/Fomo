@@ -3,6 +3,7 @@ const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('memoCompose',{
   newWindow:()=>ipcRenderer.invoke('compose:new-window'),
   copyText:value=>ipcRenderer.invoke('compose:copy-text',value),
+  editClipboard:action=>ipcRenderer.invoke('compose:edit-clipboard',action),
   exportMarkdown:payload=>ipcRenderer.invoke('compose:export-markdown',payload),
   save:payload=>ipcRenderer.invoke('compose:save',payload),
   readDraft:()=>ipcRenderer.invoke('compose:read-draft'),
