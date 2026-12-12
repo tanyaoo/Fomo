@@ -33,5 +33,14 @@ await ev(note,`document.querySelector('#editNoteHere').click();document.querySel
 await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&Math.abs(document.querySelector('.note-window-content').scrollTop-1200)<=2`));
 assert.ok(await ev(note,`!document.querySelector('#noteContent').textContent.includes('待取消')&&document.activeElement.id==='noteWritingMode'`));
 console.log('PASS: save and cancel preserve reading scroll and restore keyboard focus');
+for(const width of [380,760,960,1100,1400])for(const theme of ['light','dark'])for(const w of [note,compose]){
+ w.setContentSize(width,900);
+ await ev(w,`document.body.classList.toggle('dark',${theme==='dark'});document.body.classList.add('writing-outline-open');document.querySelector('.writing-outline').hidden=false`);await pause(30);
+ const geometry=await ev(w,`(()=>{const p=document.querySelector('.writing-outline').getBoundingClientRect(),c=document.querySelector('#trayComposer,.note-window-content').getBoundingClientRect();return {side:p.right<=c.left,above:p.bottom<=c.top,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
+ assert.equal(geometry.overflow,false,JSON.stringify({width,theme,geometry}));
+ assert.ok(width>=760?geometry.side:geometry.above,JSON.stringify({width,theme,geometry}));
+ await ev(w,"document.querySelector('.writing-outline>div button').click()");
+}
+console.log('PASS: outlines reserve a left column at 760/960/1100/1400px and a separate top region at 380px in both themes and entrances');
 app.exit(0);
 }require('../desktop/main.cjs');app.whenReady().then(run).catch(e=>{console.error(e);app.exit(1);});}

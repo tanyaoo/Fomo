@@ -165,16 +165,15 @@ body.fomo-shell.long-writing .writing-outline>div strong{font-weight:500;font-si
 body.fomo-shell.long-writing .writing-outline nav button{position:relative;line-height:1.5;padding-block:7px}
 body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-ink);background:var(--writing-tint)}
 body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--green)}
-@media(min-width:1200px){
- body.compose-window.long-writing.writing-outline-open #trayComposer{margin-left:calc((100vw - 956px)/2 + 224px);margin-right:0}
- body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-left:calc((100vw - 956px)/2 + 224px);margin-right:0}
+@media(min-width:760px){
+ body.fomo-shell.long-writing .writing-outline{top:64px;left:16px;width:200px;height:calc(100dvh - 80px);max-height:none;border-radius:0;border-right:1px solid var(--writing-rule)}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,
+ body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{width:min(708px,calc(100% - 240px));margin-left:calc(224px + max(0px,(100vw - 948px)/2));margin-right:16px}
 }
-@media(max-width:1199px){
- body.fomo-shell.long-writing .writing-outline{top:52px;left:16px;width:calc(100% - 32px);height:min(136px,28dvh);max-height:none;padding:14px 10px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:0 8px 30px #0002}
-}
-@media(max-width:1199px){
- body.compose-window.long-writing.writing-outline-open #trayComposer{top:calc(64px + min(136px,28dvh))}
- body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-top:calc(16px + min(136px,28dvh))}
+@media(max-width:759px){
+ body.fomo-shell.long-writing .writing-outline{top:52px;left:12px;width:calc(100% - 24px);height:min(180px,30dvh);max-height:none;padding:10px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:none}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer{top:calc(64px + min(180px,30dvh))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-top:calc(16px + min(180px,30dvh))}
 }
 body.fomo-shell.long-writing .writing-outline-toggle[aria-expanded=true]{color:var(--green);background:var(--writing-tint)}
 body.fomo-shell.long-writing .writing-context-menu{color:var(--writing-ink);background:var(--writing-page);border-color:var(--writing-rule);box-shadow:0 4px 18px #0002}
