@@ -1,4 +1,4 @@
-﻿/* Screenshot reference, 2026-10-21. One layer owns the current visual system. */
+/* Screenshot reference, 2026-10-21. One layer owns the current visual system. */
 .fomo-shell .memo.inline-edit-card {padding:0;min-height:0;background:transparent;overflow:visible}
 .fomo-shell .inline-composer {margin:0;border-color:#16d966;box-shadow:0 2px 11px #22b66a24}
 .fomo-shell .inline-composer #cancelEdit {font-size:14px;color:var(--muted);padding:2px 6px;white-space:nowrap}
@@ -343,7 +343,7 @@
 }
 /* Compact 5px handle; its length is capped independently of note count. */
 .fomo-shell .main {position:relative}
-.fomo-shell #memos.memo-list {scrollbar-width:none;padding-right:0}
+.fomo-shell #memos.memo-list {scrollbar-width:none;padding-right:14px}
 .fomo-shell #memos.memo-list::-webkit-scrollbar {display:none}
 .fomo-shell .memo-scroll-thumb{position:absolute;width:5px;border-radius:100px;background:#bfc2c4;opacity:0;pointer-events:none;transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1));z-index:3;touch-action:none;cursor:grab}
 .fomo-shell .memo-scroll-thumb::after{content:"";position:absolute;inset:0 -4px}

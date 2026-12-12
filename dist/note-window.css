@@ -1,0 +1,28 @@
+/* Native note windows share the workspace reading and toolbar language. */
+body.fomo-shell.note-window{display:flex;flex-direction:column;background:var(--bg,var(--fl-bg));box-sizing:border-box}
+body.fomo-shell.note-window .note-window-toolbar{flex:none}
+body.fomo-shell.note-window .note-window-toolbar #noteWritingMode{width:28px;padding:6px}
+body.fomo-shell.note-window .note-window-content{box-sizing:border-box;flex:1;min-height:0;height:auto;margin:0 14px 16px;padding:16px 18px 24px;background:var(--surface);border-radius:12px;overflow:auto;scrollbar-width:none}
+body.fomo-shell.note-window .note-window-content::-webkit-scrollbar{display:none}
+body.fomo-shell.note-window #noteContent,body.fomo-shell.note-window #noteEditor,body.fomo-shell.note-window #noteEditor .ProseMirror{font-family:var(--memo-font-family,var(--fl-font-memo));font-size:var(--memo-font-size,14px);font-weight:var(--memo-font-weight,400);line-height:var(--memo-line-height,1.8);letter-spacing:.2px;color:var(--memo-font-color,var(--text));overflow-wrap:anywhere}
+body.fomo-shell.note-window #noteEditor,body.fomo-shell.note-window #noteEditor .ProseMirror{min-height:100%;padding:0;outline:none;border:0;box-shadow:none}
+body.fomo-shell.note-window.note-editing .note-window-content{margin-bottom:0;padding-bottom:16px;border-radius:12px 12px 0 0}
+body.fomo-shell.note-window #noteFormatBar{position:static;box-sizing:border-box;flex:none;min-height:52px;height:auto;margin:0 14px 16px;padding:8px 14px;gap:6px;border:0;box-shadow:none;border-radius:0 0 12px 12px;background:var(--surface)}
+body.fomo-shell.note-window .note-tools{min-width:0;color:var(--muted)}
+body.fomo-shell.note-window .note-tools button{flex-shrink:0;width:28px;height:28px;color:inherit}
+body.fomo-shell.note-window .note-tools button:hover{background:var(--hover);border-radius:5px}
+body.fomo-shell.note-window .note-tools svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
+body.fomo-shell.note-window #saveNote{width:44px;min-width:44px;height:28px;padding:4px 10px;border-radius:6px;background:var(--green);color:#fff}
+body.fomo-shell.note-window #saveNote svg{width:16px;height:16px;fill:currentColor;stroke:none;transform:rotate(45deg)}
+body.fomo-shell.note-window .note-window-toolbar #floatNote svg{fill:currentColor;stroke:none}
+body.fomo-shell.note-window.long-writing .note-window-content{flex:1 1 auto;width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto;padding-left:18px;padding-right:18px}
+body.fomo-shell.note-window.long-writing #noteFormatBar{width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto}
+@media(max-width:420px){body.fomo-shell.note-window .note-window-content{margin-left:10px;margin-right:10px;padding-left:14px;padding-right:14px}body.fomo-shell.note-window #noteFormatBar{margin-left:10px;margin-right:10px;padding-left:8px;padding-right:8px;gap:2px}body.fomo-shell.note-window .note-tools button{width:26px}body.fomo-shell.note-window #cancelNote{padding:6px 4px}}
+
+/* Timestamp belongs to the note card, matching the workspace card metadata. */
+body.fomo-shell.note-window #noteDate{display:block;margin:0 0 8px;font-family:var(--fl-font-ui);font-size:12px;font-weight:400;line-height:20px;color:var(--reading-meta,#999);font-variant-numeric:tabular-nums}
+
+.fomo-shell.note-window .note-reading-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.fomo-shell.note-window .note-reading-meta #noteDate{margin:0}
+.fomo-shell.note-window #editNoteHere{min-height:28px;padding:3px 10px;border:0;border-radius:6px;background:transparent;color:var(--green-dark,var(--green));font:500 12px var(--fl-font-ui);cursor:pointer}
+.fomo-shell.note-window #editNoteHere:hover{background:var(--hover)}

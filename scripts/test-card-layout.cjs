@@ -31,6 +31,7 @@ if(typeof electron==='string'){
  async function run(){
   for(let i=0;i<160;i++){win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('app/index.html'));if(win)break;await delay(40);}assert.ok(win);win.webContents.setBackgroundThrottling(false);win.setContentSize(1110,1000);
   await until('!!window.MemoInteractions && document.querySelectorAll("#memos>.memo").length===10');await ev('document.fonts.ready');
+  await check('(()=>{const card=document.querySelector("#memos>.memo"),thumb=document.querySelector("#memoScrollThumb");return !thumb.hidden&&thumb.getBoundingClientRect().left-card.getBoundingClientRect().right>=4})()','note list thumb sits outside the right edge of cards');
   await ev(`window.__motionMatchMedia=window.matchMedia;window.matchMedia=query=>query.includes('prefers-reduced-motion')?{matches:false}:window.__motionMatchMedia(query);true`);
   await check('fetch("cards.css").then(r=>r.ok)','desktop serves card stylesheet');
   await ev('MemoInteractions.action("float",{id:"inline"})');

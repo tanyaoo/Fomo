@@ -34,6 +34,8 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
   assert.equal(window.webContents.getLastWebPreferences().contextIsolation, true);
   assert.equal(window.webContents.getLastWebPreferences().nodeIntegration, false);
   if (process.env.MEMOFLOW_TEST_PHASE === 'first') {
+    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    assert.equal(await evaluate('document.activeElement === document.querySelector("#editor")'), false, 'main window must not focus the composer on startup');
     await evaluate('document.querySelector("#editor").memoEditor.setText("桌面持久化验证 #测试/桌面"); document.querySelector("#editor").dispatchEvent(new Event("input",{bubbles:true})); document.querySelector("#saveMemo").click();');
     await until('document.querySelectorAll(".memo").length === 1 && document.querySelector("#editor").textContent === ""');
     assert.equal((await getStore().readState()).memos.length, 1);

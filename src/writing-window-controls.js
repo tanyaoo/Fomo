@@ -1,0 +1,85 @@
+export function installWritingWindowControls(bridge){
+  if(!bridge?.windowAction)return;
+  const close=document.querySelector('#closeCompose,#closeNote');
+  if(!close)return;
+  close.parentElement.classList.add('writing-header-actions');
+  document.querySelector('.send-wrap,#noteSaveActions')?.classList.add('writing-save-actions');
+  document.querySelector('#send,#saveNote')?.classList.add('writing-save-button');
+  document.querySelector('#writingMode,#noteWritingMode')?.classList.add('writing-mode-button');
+  document.querySelector('#writingSaveStatus,#noteSaveStatus')?.classList.add('writing-save-status');
+  close.classList.add('writing-close-button');
+  const minimize=document.createElement('button'),maximize=document.createElement('button');
+  const full=document.createElement('button');
+  full.dataset.writingAction='fullscreen';
+  let state={};
+  function label(button,title,icon){
+    button.type='button';button.title=title;button.setAttribute('aria-label',title);
+    button.innerHTML=window.memoIcons[icon];
+  }
+  function update(next){
+    state=next;
+    const restore=state.maximized||state.fullscreen;
+    label(maximize,restore?'还原窗口':'最大化窗口',restore?'restoreWindow':'maximize');
+    full.textContent=state.fullscreen?'退出全屏（F11）':'全屏（F11）';
+  }
+  async function run(action){
+    try{const next=await bridge.windowAction(action);if(action==='state')update(next);}
+    catch(error){
+      const status=document.querySelector('#noteWindowStatus,#status');
+      if(status)status.textContent=/No handler registered/.test(error.message)?'开发版后台尚未更新，请关闭新建窗口并退出 Fomo，再重新打开开发版。':error.message;
+    }
+  }
+  label(minimize,'最小化窗口','minimize');
+  minimize.className=maximize.className='writing-window-control';
+  close.before(minimize,maximize);
+  const tools=document.querySelector('.writing-window-tools'),panel=tools?.querySelector(':scope > div');
+  panel?.append(full);
+  if(tools&&panel){
+    const summary=tools.querySelector('summary');
+    summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
+    const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
+    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const pairs=[];
+    for(const [id,title]of sources){
+      const source=document.getElementById(id);if(!source)continue;
+      const button=document.createElement('button');button.type='button';button.dataset.headerAction=id;button.textContent=title;
+      button.onclick=()=>{tools.open=false;source.click();};secondary.append(button);pairs.push({source,button,title,id});
+    }
+    panel.prepend(secondary);
+    const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
+    function syncMenu(){
+      for(const {source,button,title,id}of pairs){
+        button.disabled=source.disabled;button.hidden=id!=='recentWriting'&&source.hidden;
+        const toggle=id==='pinCompose'||id==='floatNote';
+        button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
+        if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
+      }
+      const count=document.querySelector('#charCount,#noteCharCount');
+      stats.textContent=count?.textContent?.trim()?`字数：${count.textContent.trim()}`:'';
+      stats.hidden=!stats.textContent;
+    }
+    tools.addEventListener('toggle',()=>{if(tools.open)syncMenu();});
+    const menuObserver=new MutationObserver(()=>{if(tools.open)syncMenu();});
+    for(const {source}of pairs)menuObserver.observe(source,{attributes:true,attributeFilter:['disabled','hidden','aria-pressed']});
+    tools.addEventListener('keydown',event=>{
+      const buttons=[...panel.querySelectorAll('button')].filter(b=>!b.disabled&&!b.hidden&&b.getClientRects().length);
+      if(!tools.open||!buttons.length||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+      event.preventDefault();const index=buttons.indexOf(document.activeElement);
+      const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?(index+1)%buttons.length:(index<=0?buttons.length:index)-1;
+      buttons[next].focus();
+    });
+  }
+  update(state);
+  minimize.onclick=()=>run('minimize');
+  maximize.onclick=()=>run('maximize');
+  full.onclick=()=>{full.closest('details').open=false;run('fullscreen');};
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
+    if(event.key==='F11'||event.key==='Escape'&&state.fullscreen){
+      event.preventDefault();event.stopImmediatePropagation();
+      run(event.key==='F11'?'fullscreen':'exit-fullscreen');
+    }
+  },true);
+  bridge.onWindowState?.(update);
+  run('state');
+}
