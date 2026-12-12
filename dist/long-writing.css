@@ -306,3 +306,19 @@ body.fomo-shell .writing-secondary-actions{display:grid;padding-bottom:5px;margi
 body.fomo-shell .writing-window-tools .writing-secondary-actions button{width:100%;height:auto;min-height:30px;padding:6px 9px;text-align:left;display:block;white-space:nowrap;font:inherit}
 body.fomo-shell .writing-window-tools .writing-secondary-actions button[hidden]{display:none}
 body.fomo-shell .writing-menu-stat{display:block;border-top:1px solid var(--line);margin-top:5px;padding:7px 9px 3px;font-size:11px;color:var(--muted)}
+
+/* Both compose and existing-note windows share one writing header hierarchy. */
+body.fomo-shell.long-writing .writing-header-actions{display:flex;align-items:center;gap:3px}
+body.fomo-shell.long-writing .writing-header-actions>.writing-save-status{order:0}
+body.fomo-shell.long-writing .writing-header-actions>.writing-window-tools{order:10}
+body.fomo-shell.long-writing .writing-header-actions>.writing-outline-toggle{order:20}
+body.fomo-shell.long-writing .writing-header-actions>.writing-save-actions{order:30;display:flex;align-items:center;gap:4px;height:30px;margin-left:2px}
+body.fomo-shell.long-writing .writing-header-actions>.writing-mode-button{order:40;width:30px;min-width:30px;height:30px;padding:0}
+body.fomo-shell.long-writing .writing-header-actions>.writing-window-control{order:50;width:28px;min-width:28px;height:30px;padding:0}
+body.fomo-shell.long-writing .writing-header-actions>.writing-close-button{order:60;width:30px;min-width:30px;height:30px;padding:0}
+body.fomo-shell.long-writing .writing-header-actions .writing-save-button{width:34px;min-width:34px;height:22px;min-height:22px;padding:0;margin:0;border:0;border-radius:5px;display:grid;place-items:center;background:var(--green);color:#fff}
+body.fomo-shell.long-writing .writing-header-actions .writing-save-button svg{width:11px;height:11px;margin:0;fill:currentColor;stroke:none;transform:rotate(45deg)}
+body.fomo-shell.long-writing .writing-header-actions .writing-save-button:disabled{opacity:.55;cursor:default}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar){padding-inline:12px;box-sizing:border-box}
+body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header-actions{gap:3px}
+body.fomo-shell.long-writing .writing-header-actions .writing-outline-toggle svg{fill:none;stroke:currentColor;stroke-width:1.5}

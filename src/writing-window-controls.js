@@ -2,6 +2,12 @@ export function installWritingWindowControls(bridge){
   if(!bridge?.windowAction)return;
   const close=document.querySelector('#closeCompose,#closeNote');
   if(!close)return;
+  close.parentElement.classList.add('writing-header-actions');
+  document.querySelector('.send-wrap,#noteSaveActions')?.classList.add('writing-save-actions');
+  document.querySelector('#send,#saveNote')?.classList.add('writing-save-button');
+  document.querySelector('#writingMode,#noteWritingMode')?.classList.add('writing-mode-button');
+  document.querySelector('#writingSaveStatus,#noteSaveStatus')?.classList.add('writing-save-status');
+  close.classList.add('writing-close-button');
   const minimize=document.createElement('button'),maximize=document.createElement('button');
   const full=document.createElement('button');
   full.dataset.writingAction='fullscreen';

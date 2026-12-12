@@ -522,7 +522,7 @@
     function placeSaveActions() {
       const actions = $("#noteSaveActions");
       if (longMode) {
-        document.querySelector(".note-window-toolbar>div").prepend(actions);
+        document.querySelector(".note-window-toolbar>div").insertBefore(actions, document.getElementById("noteWritingMode"));
         actions.hidden = !editing;
         formatting.hide();
       } else {
@@ -535,7 +535,7 @@
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
       button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
-      button.title = longMode ? "\u5207\u6362\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u957F\u6587\u7F16\u8F91\u6A21\u5F0F";
+      button.title = longMode ? "\u5207\u6362\u5230\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u5230\u957F\u6587\u6A21\u5F0F";
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
       $("#noteWindowTitle").textContent = longMode ? (editing ? memoEditor.getDisplayText() : currentMemo?.content || "").split(/\r?\n/).map((line) => line.replace(/^\s*#+\s*/, "").trim()).find(Boolean)?.slice(0, 32) || "\u7B14\u8BB0" : "";
