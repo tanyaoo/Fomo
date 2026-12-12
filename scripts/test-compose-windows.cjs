@@ -24,6 +24,21 @@ if(!process.versions.electron){
     if(phase==='seed'){const area=screen.getPrimaryDisplay().workArea;fs.writeFileSync(boundsFile,JSON.stringify({x:area.x,y:area.y,width:420,height:600}));}
     if(phase==='seed')await store.composeDraft({content:'',html:'',images:[],longMode:true});
     const compose=new ComposeWindow({root,getStore:()=>store,boundsFile,getNewNoteCloseAfterPublish:()=>true});
+    if(phase==='seed'){
+      const received=compose.detachDraft({content:'展开窗口草稿',html:'<p>展开窗口草稿</p>',images:[]});
+      await wait(()=>!!compose.window);await received;await ready(compose);
+      assert.ok(!compose.window.webContents.getURL().includes('?draft='),'consumed token removed');
+      const loaded=new Promise(resolve=>compose.window.webContents.once('did-finish-load',resolve));
+      compose.window.webContents.send('dev-preview:reload');await loaded;await ready(compose);
+      assert.equal(await text(compose),'展开窗口草稿');
+      await ev(compose,'document.querySelector("#closeCompose").click()');await wait(()=>!compose.window);
+      await compose.open();await ready(compose);
+      await compose.window.loadFile(path.join(root,'dist/compose.html'),{query:{draft:'expired-transfer-token'}});await ready(compose);
+      assert.equal(await text(compose),'展开窗口草稿','legacy stale URL recovers persisted draft');
+      compose.window.close();await wait(()=>!compose.window);
+      await store.composeDraft({content:'',html:'',images:[],longMode:true});
+      console.log('PASS: detached draft survives preview reload and stale URL; close button and native close both work');
+    }
     await compose.open();await ready(compose);
     if(phase==='seed'){
       await pause(200);
