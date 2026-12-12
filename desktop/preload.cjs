@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   shareImage: request => ipcRenderer.invoke('desktop:share-image', request),
   finishClose: ok => ipcRenderer.invoke('desktop:finish-close', ok),
   onClose: callback => ipcRenderer.on('desktop:prepare-close', () => callback()),
+  onShowMain: callback => ipcRenderer.on('desktop:show-main', () => callback()),
   onFocusEditor: callback => ipcRenderer.on('desktop:focus-editor', () => callback()),
   onSettings: callback => ipcRenderer.on('desktop:settings', () => callback()),
   onOpenInsight: callback => ipcRenderer.on('desktop:open-insight', () => callback()),

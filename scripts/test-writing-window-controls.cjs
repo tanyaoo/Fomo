@@ -30,6 +30,16 @@ if(!process.versions.electron){
   let main,note,compose;
   await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;},'main window');
   await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'),'main ready');
+  const editorFocused="document.querySelector('#editor').contains(document.activeElement)||document.activeElement.id==='editor'";
+  assert.equal(await ev(main,editorFocused),false,'cold startup must not focus composer');
+  await ev(main,"document.querySelector('#editor').focus()");
+  app.emit('second-instance',{},[]);
+  await wait(async()=>!await ev(main,editorFocused),'reopening application leaves composer unfocused');
+  main.webContents.send('desktop:focus-editor');
+  await wait(()=>ev(main,editorFocused),'explicit start-writing still focuses composer');
+  app.emit('activate');
+  await wait(async()=>!await ev(main,editorFocused),'application activation does not focus composer');
+  console.log('PASS: cold startup, reopening and activation do not focus composer; explicit writing action still does');
   await ev(main,'memoDesktop.openNote("window-controls")');
   await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;},'note window');
   await wait(()=>ev(note,'!!document.querySelector(".writing-window-control")'),'note controls');

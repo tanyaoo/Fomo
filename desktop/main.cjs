@@ -68,9 +68,9 @@ const locked = process.env.MEMOFLOW_ALLOW_MULTI_INSTANCE === '1' ? true : app.re
 if (!locked) app.quit();
 else {
   app.setAppUserModelId('com.tanyaoo.fomo');
-  app.on('second-instance', (_event, argv) => { const link=findNoteLink(argv); if(link.matched){pendingNoteLink=link;handleNoteLink(link);}else focusEditor(); });
+  app.on('second-instance', (_event, argv) => { const link=findNoteLink(argv); if(link.matched){pendingNoteLink=link;handleNoteLink(link);}else showMainWindow(); });
   app.on('open-url', (event,url) => { event.preventDefault(); const link=parseNoteLink(url); if(link.matched){pendingNoteLink=link;handleNoteLink(link);} });
-  app.on('activate', () => focusEditor());
+  app.on('activate', () => showMainWindow());
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.whenReady().then(start).catch(error => { dialog.showErrorBox('Fomo 启动失败', error.message); app.quit(); });
@@ -112,6 +112,7 @@ function showMainWindow(){
   if(!window||window.isDestroyed())return false;
   if(window.isMinimized())window.restore();
   window.show();window.focus();
+  window.webContents.send('desktop:show-main');
   return true;
 }
 function handleNoteLink(link){
@@ -535,7 +536,7 @@ async function start() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets/icon.png'));
   tray = new Tray(icon.resize({ width: 20, height: 20 }));
   tray.setToolTip('Fomo · Ctrl+Shift+N 新建笔记');
-  const showMain=()=>{if(!window||window.isDestroyed())return;if(window.isMinimized())window.restore();window.show();window.focus();};
+  const showMain=()=>showMainWindow();
   const openSettings=()=>{showMain();window.webContents.send('desktop:settings');};
   const openInsight=()=>{showMain();window.webContents.send('desktop:open-insight');};
   const quitApp=()=>{explicitQuit=true;if(window&&!window.isDestroyed())window.close();else app.quit();};
