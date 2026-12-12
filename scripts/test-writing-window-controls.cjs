@@ -57,6 +57,18 @@ if(!process.versions.electron){
    win.restore();win.focus();await wait(()=>!win.isMinimized(),'native restore');
    await ev(win,`document.querySelector('${mode}').click()`);
    await wait(()=>ev(win,'document.body.classList.contains("long-writing")'),'long restored');
+   assert.ok(await ev(win,"document.querySelector('#writingMode,#noteWritingMode').getClientRects().length>0"),'mode toggle stays outside menu');
+   assert.ok(await ev(win,"[...document.querySelectorAll('#newCompose,#composeNote,#pinCompose,#floatNote')].every(b=>!b.getClientRects().length)"),'secondary header actions hidden in long mode');
+   await ev(win,"document.querySelector('.writing-window-tools').open=true");await pause(60);
+   await ev(win,"document.querySelector('.writing-window-tools summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}))");
+   assert.ok(await ev(win,"!!document.activeElement.dataset.headerAction"),'keyboard enters more actions');
+   const pin=bridge==='memoCompose'?'pinCompose':'floatNote';
+   await ev(win,`document.querySelector('[data-header-action=${pin}]').click()`);
+   await wait(()=>win.isAlwaysOnTop(),'menu pins native window');
+   await ev(win,"document.querySelector('.writing-window-tools').open=true");await pause(60);
+   assert.equal(await ev(win,`document.querySelector('[data-header-action=${pin}]').textContent`),'取消窗口置顶');
+   await ev(win,`document.querySelector('[data-header-action=${pin}]').click()`);
+   await wait(()=>!win.isAlwaysOnTop(),'menu unpins native window');
    const beforeFull=win.getBounds();
    await ev(win,"document.querySelector('[data-writing-action=fullscreen]').click()");
    await wait(()=>win.isFullScreen(),bridge+' fullscreen');

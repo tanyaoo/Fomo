@@ -26,7 +26,41 @@ export function installWritingWindowControls(bridge){
   label(minimize,'最小化窗口','minimize');
   minimize.className=maximize.className='writing-window-control';
   close.before(minimize,maximize);
-  document.querySelector('.writing-window-tools>div')?.append(full);
+  const tools=document.querySelector('.writing-window-tools'),panel=tools?.querySelector(':scope > div');
+  panel?.append(full);
+  if(tools&&panel){
+    const summary=tools.querySelector('summary');
+    summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
+    const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
+    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const pairs=[];
+    for(const [id,title]of sources){
+      const source=document.getElementById(id);if(!source)continue;
+      const button=document.createElement('button');button.type='button';button.dataset.headerAction=id;button.textContent=title;
+      button.onclick=()=>{tools.open=false;source.click();};secondary.append(button);pairs.push({source,button,title,id});
+    }
+    panel.prepend(secondary);
+    const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
+    function syncMenu(){
+      for(const {source,button,title,id}of pairs){
+        button.disabled=source.disabled;button.hidden=id!=='recentWriting'&&source.hidden;
+        const toggle=id==='pinCompose'||id==='floatNote';
+        button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
+        if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
+      }
+      const count=document.querySelector('#charCount,#noteCharCount');stats.textContent=count?.textContent||'';
+    }
+    tools.addEventListener('toggle',()=>{if(tools.open)syncMenu();});
+    const menuObserver=new MutationObserver(()=>{if(tools.open)syncMenu();});
+    for(const {source}of pairs)menuObserver.observe(source,{attributes:true,attributeFilter:['disabled','hidden','aria-pressed']});
+    tools.addEventListener('keydown',event=>{
+      const buttons=[...panel.querySelectorAll('button')].filter(b=>!b.disabled&&!b.hidden&&b.getClientRects().length);
+      if(!tools.open||!buttons.length||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+      event.preventDefault();const index=buttons.indexOf(document.activeElement);
+      const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?(index+1)%buttons.length:(index<=0?buttons.length:index)-1;
+      buttons[next].focus();
+    });
+  }
   update(state);
   minimize.onclick=()=>run('minimize');
   maximize.onclick=()=>run('maximize');
