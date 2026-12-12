@@ -257,7 +257,7 @@ function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)retur
   frame=0;const track=list.clientHeight,scrollHeight=list.scrollHeight,max=scrollHeight-track,overflow=getComputedStyle(list).overflowY,hidden=max<=1||track<=0||!['auto','scroll'].includes(overflow);
   if(hidden){thumb.hidden=true;return;}
   const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=main.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
-  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left-7)+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
+  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left+4)+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
  }
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
  list.addEventListener('scroll',()=>{update();reveal();},{passive:true});list.addEventListener('wheel',reveal,{passive:true});list.addEventListener('mouseenter',reveal);list.addEventListener('load',schedule,true);
