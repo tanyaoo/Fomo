@@ -29,6 +29,7 @@ if(typeof electron==='string'){
    const outlineHtml='<h1>文章标题</h1><p>'+('正文内容。'.repeat(100))+'</p><h2>第一节</h2><p>论点</p><h3>补充材料</h3><p>材料</p><h2>第二节</h2><p>结论</p>';
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(outlineHtml)})`);assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
    win.setContentSize(1360,800);await ev(win,'document.querySelector(".writing-outline-toggle").click()');await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===4'));
+   assert.ok(await ev(win,'document.activeElement.matches(".writing-outline nav button")'),'opening outline focuses a heading for keyboard navigation');
    await ev(win,`document.querySelector('${selector}').memoEditor.focusTextBlock(0,4);document.querySelector('${selector}').memoEditor.insertText('已改')`);await wait(()=>ev(win,'document.querySelector(".writing-outline nav button").textContent.includes("已改")'));
    await ev(win,'document.querySelector(".writing-outline nav button:last-child").click()');assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.getSelection().anchor>10`));
    await ev(win,`document.querySelector('${selector}').memoEditor.command('undo')`);assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),outlineHtml);

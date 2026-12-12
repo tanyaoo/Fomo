@@ -70,6 +70,8 @@ if(!process.versions.electron){
    assert.ok(await ev(win,"document.querySelector('#writingMode,#noteWritingMode').getClientRects().length>0"),'mode toggle stays outside menu');
    assert.ok(await ev(win,"[...document.querySelectorAll('#newCompose,#composeNote,#pinCompose,#floatNote')].every(b=>!b.getClientRects().length)"),'secondary header actions hidden in long mode');
    await ev(win,"document.querySelector('.writing-window-tools').open=true");await pause(60);
+   assert.ok(await ev(win,"document.querySelector('.writing-menu-stat').textContent.startsWith('字数：')"),'menu word count has a label');
+   assert.ok(await ev(win,"document.querySelector('.writing-save-button').getBoundingClientRect().height>=28"),JSON.stringify(await ev(win,"(()=>{let b=document.querySelector('.writing-save-button');return {height:b.getBoundingClientRect().height,className:b.className,body:document.body.className};})()")));
    await ev(win,"document.querySelector('.writing-window-tools summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}))");
    assert.ok(await ev(win,"!!document.activeElement.dataset.headerAction"),'keyboard enters more actions');
    const pin=bridge==='memoCompose'?'pinCompose':'floatNote';

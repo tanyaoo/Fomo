@@ -35,7 +35,7 @@ body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#note
 body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#noteEditor,#noteContent) pre code{background:none}
 body.fomo-shell.note-window #noteSaveActions{display:flex;align-items:center;gap:6px;flex:none}
 body.fomo-shell.note-window #noteSaveActions[hidden]{display:none}
-body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote{width:34px;min-width:34px;height:22px;min-height:22px;padding:0;margin:0;border-radius:5px;background:var(--green);color:#fff}
+body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote{width:34px;min-width:34px;height:28px;min-height:28px;padding:0;margin:0;border-radius:6px;background:var(--green);color:#fff}
 body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote svg{width:11px;height:11px;margin:0;transform:rotate(45deg)}
 body.fomo-shell.note-window.long-writing .note-window-toolbar #cancelNote{width:auto;min-width:0;height:22px;min-height:22px;padding:2px 4px;font-size:12px}
 body.fomo-shell.note-window.long-writing.note-editing #noteFormatBar{display:none!important}
@@ -316,7 +316,7 @@ body.fomo-shell.long-writing .writing-header-actions>.writing-save-actions{order
 body.fomo-shell.long-writing .writing-header-actions>.writing-mode-button{order:40;width:30px;min-width:30px;height:30px;padding:0}
 body.fomo-shell.long-writing .writing-header-actions>.writing-window-control{order:50;width:28px;min-width:28px;height:30px;padding:0}
 body.fomo-shell.long-writing .writing-header-actions>.writing-close-button{order:60;width:30px;min-width:30px;height:30px;padding:0}
-body.fomo-shell.long-writing .writing-header-actions .writing-save-button{width:34px;min-width:34px;height:22px;min-height:22px;padding:0;margin:0;border:0;border-radius:5px;display:grid;place-items:center;background:var(--green);color:#fff}
+body.fomo-shell.long-writing .writing-header-actions .writing-save-button{width:34px;min-width:34px;height:28px;min-height:28px;padding:0;margin:0;border:0;border-radius:6px;display:grid;place-items:center;background:var(--green);color:#fff}
 body.fomo-shell.long-writing .writing-header-actions .writing-save-button svg{width:11px;height:11px;margin:0;fill:currentColor;stroke:none;transform:rotate(45deg)}
 body.fomo-shell.long-writing .writing-header-actions .writing-save-button:disabled{opacity:.55;cursor:default}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){padding-inline:12px;box-sizing:border-box}

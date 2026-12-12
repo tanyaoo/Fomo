@@ -54,7 +54,9 @@ export function installWritingWindowControls(bridge){
         button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
         if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
       }
-      const count=document.querySelector('#charCount,#noteCharCount');stats.textContent=count?.textContent||'';
+      const count=document.querySelector('#charCount,#noteCharCount');
+      stats.textContent=count?.textContent?.trim()?`字数：${count.textContent.trim()}`:'';
+      stats.hidden=!stats.textContent;
     }
     tools.addEventListener('toggle',()=>{if(tools.open)syncMenu();});
     const menuObserver=new MutationObserver(()=>{if(tools.open)syncMenu();});
