@@ -159,11 +159,11 @@ body.fomo-shell.long-writing :is(header,.note-window-toolbar) svg{width:15px;hei
 body.fomo-shell.long-writing :is(#newCompose,#composeNote){margin-left:10px}
 body.fomo-shell.long-writing :is(#writingMode,#noteWritingMode)[aria-pressed=true]{background:transparent;color:var(--writing-muted)}
 body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){font-variant-numeric:tabular-nums}
-body.fomo-shell.long-writing .writing-outline{box-sizing:border-box;top:72px;left:max(20px,calc((100vw - 956px)/2));width:200px;max-height:calc(100dvh - 96px);padding:10px 4px;background:var(--writing-page);border:0;box-shadow:none;border-radius:10px;color:var(--writing-muted);font-size:13px}
+body.fomo-shell.long-writing .writing-outline{box-sizing:border-box;top:72px;left:max(20px,calc((100vw - 956px)/2));width:200px;max-height:calc(100dvh - 96px);padding:10px 4px;background:transparent;border:0;box-shadow:none;border-radius:10px;color:var(--writing-muted);font-size:13px}
 body.fomo-shell.long-writing .writing-outline>div{padding:0 8px 12px}
 body.fomo-shell.long-writing .writing-outline>div strong{font-weight:500;font-size:12px}
 body.fomo-shell.long-writing .writing-outline nav button{position:relative;line-height:1.5;padding-block:7px}
-body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-ink);background:var(--writing-tint)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-ink);background:color-mix(in srgb,var(--writing-ink) 6%,transparent)}
 body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--green)}
 @media(min-width:760px){
  body.fomo-shell.long-writing .writing-outline{top:64px;left:16px;width:200px;height:calc(100dvh - 80px);max-height:none;border-radius:0;border-right:1px solid var(--writing-rule)}
@@ -275,9 +275,6 @@ body.fomo-shell.long-writing.dark .writing-link-dialog [role=status]:not(:empty)
 
 body.fomo-shell.compose-window.long-writing #composeEditor{width:100%;max-width:none}
 body.fomo-shell.compose-window.long-writing.dark #trayComposer{background:transparent}
-body.fomo-shell.long-writing.dark .writing-outline{background:#222523;color:#a0a8a1}
-body.fomo-shell.long-writing:not(.dark) .writing-outline{background:#fafaf8}
-body.fomo-shell.long-writing.dark .writing-outline nav button[aria-current]{color:#dce1dc;background:#2b302c}
 body.fomo-shell.long-writing .writing-structure.ProseMirror-selectednode{outline-width:1px;outline-offset:3px}
 
 body.fomo-shell.note-window.long-writing :is(#noteEditor,#noteContent){letter-spacing:.1px}
