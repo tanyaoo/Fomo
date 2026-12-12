@@ -291,3 +291,9 @@ body.fomo-shell.long-writing :is(.writing-outline-toggle,.writing-outline>div>bu
 }
 body.fomo-shell.long-writing .writing-outline-toggle[hidden]{display:none!important}
 body.fomo-shell.long-writing :is(.writing-outline-toggle,.writing-outline>div>button,.writing-window-tools>summary) svg{width:14px;height:14px}
+
+body.fomo-shell :is(.writing-window-control) svg{width:13px;height:13px}
+@media(max-width:540px){
+ body.fomo-shell.long-writing :is(#charCount,#noteCharCount){display:none}
+ body.fomo-shell :is(.writing-window-control){width:24px;min-width:24px}
+}

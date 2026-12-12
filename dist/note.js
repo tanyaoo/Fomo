@@ -227,6 +227,7 @@
     }, enabled: () => editing && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
+    MemoEditor.installWritingWindowControls(window.memoNote);
     const fontZoom = MemoEditor.createFontZoom();
     document.addEventListener("keydown", (event) => {
       if (!memoEditor.isComposing()) fontZoom.handle(event);

@@ -1,3 +1,4 @@
+import {installWritingWindowControls} from './writing-window-controls.js';
 import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
 import {createSearchBar,createOutline} from './writing-navigation.js';
@@ -820,4 +821,4 @@ function createFontZoom(){
 }
 
 window.MemoMarkdown=WritingMarkdown;
-window.MemoEditor={renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+window.MemoEditor={installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

@@ -129,6 +129,7 @@
   formatToggle.onclick=()=>{if(busy)return;hideSelection();formatPanel.hidden=!formatPanel.hidden;formatToggle.setAttribute('aria-expanded',String(!formatPanel.hidden));if(!formatPanel.hidden){const r=formatToggle.getBoundingClientRect();formatPanel.style.bottom='auto';formatPanel.style.left=Math.max(8,Math.min(innerWidth-formatPanel.offsetWidth-8,r.left))+'px';formatPanel.style.top=Math.max(8,r.top-formatPanel.offsetHeight-6)+'px';}hideTagMenu();};
   const contextMenu=$('#composeContextMenu');
   const formatting=MemoEditor.createFormatMenu($('#composeEditor'),editor,{menu:contextMenu,getDocument:()=>MemoEditor.imageDocument(editor,images),onMarkdown:parsed=>{images=parsed.images;editor.insertHTML(parsed.html);renderImages();update();},enabled:()=>!busy&&longWriting,onOpen:()=>{hideTagMenu();hideSelection(true);},onClipboard:action=>window.memoCompose.editClipboard(action),onFormat:update,onCopyAs:action=>window.memoCompose.writeClipboard(action),onReadClipboardText:()=>window.memoCompose.readClipboardText()});
+  MemoEditor.installWritingWindowControls(window.memoCompose);
   const hideContext=()=>formatting.hide();
   $('#composeEditor').addEventListener('writing-message',e=>{$('#status').textContent=e.detail;});
   $('#composeEditor').addEventListener('writing-insert-image',()=>$('#composeImageInput').click());

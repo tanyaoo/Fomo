@@ -18,6 +18,7 @@ class ComposeWindow {
     this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;this.longMode=false;this.shortBounds=null;
     this.canOpen=canOpen||(()=>true);this.detaching=false;
     const authorize=event=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw Error('拒绝非新建窗口请求');};
+    handle('compose:window-action',(event,action)=>{authorize(event);return require('./writing-window-controls.cjs').windowAction(this.window,action);});
     handle('compose:new-window',async event=>{authorize(event);return this.manager.newWindow(this.window.getBounds());});
     handle('compose:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
     handle('compose:edit-clipboard',(event,action)=>{authorize(event);if(!['cut','copy','paste'].includes(action))throw Error('不支持的编辑操作');this.window.webContents[action]();return true;});
@@ -31,7 +32,7 @@ class ComposeWindow {
     handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
     handle('compose:close',event=>{authorize(event);this.close();return true;});
     handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;this.window.setAlwaysOnTop(value===true,'floating');return this.window.isAlwaysOnTop();});
-    handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
+    handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(win.isMaximized()||win.isFullScreen()){this.longMode=value;return value;}if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
     handle('compose:tags',async event=>{
       authorize(event);const state=await this.getStore().readState(),tags=new Set(state.extraTags||[]),recent=Core.recentTagSuggestions(state.memos);
       for(const memo of state.memos){if(memo.deleted)continue;for(const tag of Core.tagsOf(memo.content))tags.add(tag);}
@@ -78,11 +79,11 @@ class ComposeWindow {
     return {width,height,x:Math.min(Math.max(saved.x,work.x),work.x+work.width-width),y:Math.min(Math.max(saved.y,work.y),work.y+work.height-height)};
   }
   scheduleBounds(){
-    if(this.restoring||this.longMode||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
+    if(this.restoring||this.longMode||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isFullScreen()||this.window.isMinimized())return;
     clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.writeBounds(),250);
   }
   writeBounds(){
-    if(!this.boundsFile||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isMinimized())return;
+    if(!this.boundsFile||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isFullScreen()||this.window.isMinimized())return;
     try{fsSync.writeFileSync(this.boundsFile,JSON.stringify(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()));}catch(error){console.error('保存新建窗口位置失败：'+error.message);}
   }
   beside(anchor,bounds){
@@ -97,7 +98,7 @@ class ComposeWindow {
     try{
     let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
     const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.window=window;installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
     window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
