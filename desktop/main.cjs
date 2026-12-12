@@ -276,6 +276,12 @@ async function start() {
     try {
       devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'dist'), { recursive: true }, () => { if (!building) reload(); }));
       devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'src'), { recursive: true }, rebuild));
+      let backendNoticeShown=false;
+      devWatchers.push(fsSync.watch(path.join(app.getAppPath(), 'desktop'), { recursive: true }, (_event, filename) => {
+        if(previewClosed||backendNoticeShown||!filename||!filename.endsWith('.cjs'))return;
+        backendNoticeShown=true;
+        dialog.showMessageBox(window,{type:'info',title:'开发版后台已更新',message:'后台代码已更改，需要退出并重新打开开发版才能生效。',detail:'请先保存或关闭编辑窗口，再从托盘菜单退出 Fomo。界面热刷新不会更新后台功能。'}).catch(error=>console.error(error));
+      }));
     } catch (error) {
       console.error('开发预览监听失败：' + error.message);
     }

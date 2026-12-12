@@ -20,7 +20,7 @@ export function installWritingWindowControls(bridge){
     try{const next=await bridge.windowAction(action);if(action==='state')update(next);}
     catch(error){
       const status=document.querySelector('#noteWindowStatus,#status');
-      if(status)status.textContent=error.message;
+      if(status)status.textContent=/No handler registered/.test(error.message)?'开发版后台尚未更新，请关闭新建窗口并退出 Fomo，再重新打开开发版。':error.message;
     }
   }
   label(minimize,'最小化窗口','minimize');
