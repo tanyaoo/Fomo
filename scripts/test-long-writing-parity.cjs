@@ -26,17 +26,17 @@ for(const [w,selector,toggle,menu]of [[note,'#noteEditor','#noteWritingMode','#n
  await ev(w,`(()=>{const mount=document.querySelector('${selector}'),editor=mount.memoEditor;mount.querySelector('.editor-inline-image').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const dialog=document.querySelector('.writing-inline-field');dialog.querySelector('textarea').value='示例图片说明';dialog.requestSubmit();if(mount.querySelector('.writing-image-caption')?.textContent!=='示例图片说明')throw Error('caption missing');editor.setHTML(editor.getHTML()+'<pre><code>const preview = true;</code></pre>');mount.querySelector('pre').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));const toolbar=document.querySelector('.writing-code-toolbar');if(toolbar.hidden)throw Error('code tools hidden');toolbar.querySelector('button').click();const language=document.querySelector('.writing-inline-field');language.querySelector('input').value='javascript';language.requestSubmit();if(!editor.getHTML().includes('data-language="javascript"'))throw Error('language missing');})()`);
 }
 console.log('PASS: writing-mode toggles preserve undo history; shared icon formatting menu supports keyboard opening, navigation and Escape');
-await ev(note,'document.querySelector("#finishNoteEditing").click()');await wait(()=>ev(note,'!document.body.classList.contains("note-editing")'));const a=await ev(note,style('#noteContent')),b=await ev(compose,style('#composeEditor'));assert.deepEqual(a.nodes,b.nodes);console.log('PASS: saved reading preserves the same heading hierarchy and reading rhythm; evidence '+dir);
+await ev(note,'document.querySelector("#finishNoteEditing").click()');await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#writingReadEdit").disabled'));const a=await ev(note,style('#noteContent')),b=await ev(compose,style('#composeEditor'));assert.deepEqual(a.nodes,b.nodes);console.log('PASS: saved reading preserves the same heading hierarchy and reading rhythm; evidence '+dir);
 const visibleParagraph=root=>`(()=>{const top=document.querySelector(".note-window-content").getBoundingClientRect().top;return [...document.querySelectorAll("${root} p")].find(p=>p.getBoundingClientRect().bottom>top+1)?.textContent;})()`;
-await ev(note,`document.querySelector('#editNoteHere').click();document.querySelector('#noteEditor').memoEditor.setHTML(Array.from({length:160},(_,i)=>'<p>第 '+i+' 段正文</p>').join(''));document.querySelector('.note-window-content').scrollTop=1600`);
+await ev(note,`document.querySelector('#writingReadEdit').click();document.querySelector('#noteEditor').memoEditor.setHTML(Array.from({length:160},(_,i)=>'<p>第 '+i+' 段正文</p>').join(''));document.querySelector('.note-window-content').scrollTop=1600`);
 const beforeSave=await ev(note,visibleParagraph('#noteEditor'));
 await ev(note,`document.querySelector('#finishNoteEditing').click()`);
-await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&document.querySelector('#noteContent p:last-child')?.textContent==='第 159 段正文'`));
+await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!document.querySelector('#writingReadEdit').disabled&&document.querySelector('#noteContent p:last-child')?.textContent==='第 159 段正文'`));
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeSave);
-await ev(note,`document.querySelector('#editNoteHere').click();document.querySelector('#noteEditor').memoEditor.insertText('待取消');document.querySelector('.note-window-content').scrollTop=1200`);
+await ev(note,`document.querySelector('#writingReadEdit').click();document.querySelector('#noteEditor').memoEditor.insertText('待取消');document.querySelector('.note-window-content').scrollTop=1200`);
 const beforeCancel=await ev(note,visibleParagraph('#noteEditor'));
 await ev(note,`document.querySelector('#cancelNote').click()`);
-await wait(()=>ev(note,`!document.body.classList.contains('note-editing')`));
+await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!document.querySelector('#writingReadEdit').disabled`));
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeCancel);
 assert.ok(await ev(note,`!document.querySelector('#noteContent').textContent.includes('待取消')&&document.activeElement.id==='noteWritingMode'`));
 console.log('PASS: save and cancel preserve reading scroll and restore keyboard focus');
