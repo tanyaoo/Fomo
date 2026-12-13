@@ -31,7 +31,7 @@ if(typeof electron==='string'){
  assert.equal(bar.border,'0px');assert.equal(bar.radius,'6px');assert.equal(bar.height,'28px');assert.ok(bar.icons);console.log('PASS: direct Edit button opens the editor with shared icons, rectangular send button and no toolbar divider');
  fs.writeFileSync(path.join(dir,'editing.png'),(await note.webContents.capturePage()).toPNG());
  await ev('document.querySelector("#cancelNote").click()');
- await wait(()=>ev('!document.body.classList.contains("note-editing")'));
+ await wait(()=>ev('!document.body.classList.contains("note-editing")&&!document.querySelector("#saveNote").disabled'));
  const bounds=note.getBounds();await ev('document.querySelector("#noteWritingMode").click()');await wait(()=>ev('document.body.classList.contains("long-writing")'));
  assert.ok(await ev('!document.body.classList.contains("note-editing")'));
  await ev('document.querySelector("#editNoteHere").click()');
