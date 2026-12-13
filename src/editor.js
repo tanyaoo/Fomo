@@ -653,7 +653,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   for(const [name,label]of [['heading4','四级标题'],['heading5','五级标题'],['heading6','六级标题'],['inlineCode','行内代码'],['codeblock','代码块'],['rule','分隔线'],['table','插入表格']])if(!menu.querySelector('[data-format='+name+']')){const b=document.createElement('button');b.type='button';b.dataset.format=name;b.title=label;b.setAttribute('aria-label',label);menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   if(!menu.querySelector('[data-format=taskList]')){const b=document.createElement('button');b.type='button';b.dataset.format='taskList';b.title='任务列表';b.setAttribute('aria-label','任务列表');menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
@@ -678,7 +678,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   }
   const toolPanel=tools.querySelector('div');
   createSearchBar(element,editor,{menu,enabled,toolPanel});
-  createOutline(element,editor,{enabled});
+  createOutline(element,outlineEditor,{enabled:navigationEnabled});
   createCodeTools(element,editor,{menu,enabled});
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,onMarkdown,getDocument});
   menu.classList.add('writing-context-menu');menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','文字格式');

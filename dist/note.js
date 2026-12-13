@@ -220,13 +220,34 @@
       $("#noteWindowStatus").textContent = e.detail;
     });
     $("#noteEditor").addEventListener("writing-insert-image", () => $("#noteImageInput").click());
+    const readingHeadings = () => [...$("#noteContent").querySelectorAll("h1,h2,h3,h4,h5,h6")];
+    const outlineEditor = {
+      headings: () => editing ? memoEditor.headings() : readingHeadings().map((node, pos) => ({ pos, level: Number(node.tagName[1]), text: node.textContent })),
+      goToHeading(pos) {
+        if (editing) return memoEditor.goToHeading(pos);
+        const heading = readingHeadings()[pos];
+        if (!heading) return false;
+        noteScroller.scrollTop += heading.getBoundingClientRect().top - noteScroller.getBoundingClientRect().top - 24;
+        return true;
+      },
+      visibleHeading(headings) {
+        if (editing) return memoEditor.visibleHeading(headings);
+        const top = noteScroller.getBoundingClientRect().top + 28;
+        return Math.max(0, readingHeadings().findLastIndex((node) => node.getBoundingClientRect().top <= top));
+      }
+    };
     const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getDocument: () => MemoEditor.imageDocument(memoEditor, editImages), onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
+    }, enabled: () => editing && !saving && !reading, outlineEditor, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
+    const finishEditing = document.createElement("button");
+    finishEditing.id = "finishNoteEditing";
+    finishEditing.type = "button";
+    finishEditing.hidden = true;
+    $("#closeNote").before(finishEditing);
     MemoEditor.installWritingWindowControls(window.memoNote);
     const fontZoom = MemoEditor.createFontZoom();
     document.addEventListener("keydown", (event) => {
@@ -364,6 +385,7 @@
     }
     function showEditing(on) {
       editing = on;
+      finishEditing.hidden = !on || !longMode;
       if (!on) {
         dirty = false;
         draftReady = false;
@@ -380,6 +402,7 @@
       $("#editNote").hidden = on;
       document.body.classList.toggle("note-editing", on);
       placeSaveActions();
+      $("#noteEditor").dispatchEvent(new Event("writing-document-change"));
       if (on) $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
       else setNoteSaveStatus("");
     }
@@ -422,6 +445,7 @@
       draftReady = false;
       editRevision++;
       editImages = [...currentMemo.images];
+      memoEditor.setEditable(true);
       showEditing(true);
       renderEditImages();
       memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
@@ -437,7 +461,9 @@
       currentMemo = null;
       await load();
       if (editing || !currentMemo) return;
+      updateWritingMode();
       noteScroller.scrollTop = scrollTop;
+      $("#noteEditor").dispatchEvent(new Event("writing-document-change"));
       $("#noteWritingMode").focus({ preventScroll: true });
     }
     async function saveEditing({ keepEditing = false } = {}) {
@@ -471,7 +497,7 @@
         setNoteSaveStatus("error");
       } finally {
         saving = false;
-        memoEditor.setEditable(true);
+        memoEditor.setEditable(editing);
         syncEditControls();
         if (keepEditing) memoEditor.focus();
       }
@@ -531,6 +557,7 @@
       }
     }
     function updateWritingMode() {
+      finishEditing.hidden = !editing || !longMode;
       placeSaveActions();
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
@@ -554,8 +581,7 @@
       try {
         longMode = await window.memoNote.writingMode(!longMode);
         updateWritingMode();
-        if (longMode) startEditing();
-        memoEditor.focus();
+        if (editing) memoEditor.focus();
         scheduleDraft();
       } catch (error) {
         $("#noteWindowStatus").textContent = error.message;
@@ -600,7 +626,12 @@
         $("#noteWindowStatus").textContent = error.message;
       }
     };
-    $("#saveNote").onclick = saveEditing;
+    finishEditing.onclick = () => {
+      if (saving || reading || !editing) return;
+      if (dirty) void saveEditing();
+      else void returnToReading(noteScroller.scrollTop);
+    };
+    $("#saveNote").onclick = () => saveEditing({ keepEditing: longMode });
     $("#cancelNote").onclick = cancelEditing;
     $("#noteTag").onclick = () => memoEditor.insertText("#");
     $("#noteBold").setAttribute("aria-label", "\u6587\u5B57\u683C\u5F0F");

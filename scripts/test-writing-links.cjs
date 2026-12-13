@@ -14,7 +14,7 @@ if(typeof electron==='string'){
  app.whenReady().then(async()=>{
   let main;await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;});await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'));
   await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});await wait(()=>ev(note,'!!document.querySelector("#noteContent a")'));
-  await ev(note,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("note-editing")'));
+  await ev(note,'document.querySelector("#editNoteHere").click();document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("note-editing")'));
   const links=()=>ev(note,'Array.from(document.querySelectorAll("#noteEditor a")).map(a=>({text:a.textContent,href:a.getAttribute("href")}))');
   assert.deepEqual(await links(),[{text:'来源网站',href:'https://example.com/research?a=1&b=2'},{text:'邮件',href:'mailto:writer@example.com'}]);
   note.webContents.sendInputEvent({type:'keyDown',keyCode:'S',modifiers:['control']});note.webContents.sendInputEvent({type:'keyUp',keyCode:'S',modifiers:['control']});

@@ -7,7 +7,7 @@ if(typeof electron==='string'){
  const now='2026-12-10T12:00:00Z';fs.writeFileSync(path.join(directory,'data/state.json'),JSON.stringify(Core.upgrade({memos:[{id,content:'原文',html:'<p>原文</p>',images:[],created:now,updated:now}]})));
  const ev=(w,code)=>w.webContents.executeJavaScript(code,true).catch(error=>{console.error('Renderer code:',code);throw error;}),pause=ms=>new Promise(r=>setTimeout(r,ms));async function wait(check){for(let i=0;i<200;i++){if(await check())return;await pause(30);}throw Error('Markdown test timed out');}
  app.whenReady().then(async()=>{
-  let main;await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;});await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'));await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});await wait(()=>ev(note,'document.querySelector("#noteContent").textContent.includes("原文")'));await ev(note,'document.querySelector("#noteWritingMode").click();document.querySelector("#composeNote").click()');
+  let main;await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;});await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'));await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});await wait(()=>ev(note,'document.querySelector("#noteContent").textContent.includes("原文")'));await ev(note,'document.querySelector("#editNoteHere").click();document.querySelector("#noteWritingMode").click();document.querySelector("#composeNote").click()');
   let compose;await wait(()=>{compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html'));return compose;});await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.memoEditor&&document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
   const image='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',source='---\ntitle: 测试文稿\n---\n\n[TOC]\n\n# 导入标题\n\n前文 **重点** [来源][source] 和脚注[^note]\n\n$$\n\\frac{a}{b}\n$$\n\n![图片]('+image+')\n\n后文\n\n> 引用\n\n```\nconst saved = true;\n```\n\n[^note]: 脚注内容\n\n[source]: https://example.com';
   const openTools="document.querySelector('.writing-window-tools summary').click();";
@@ -29,7 +29,7 @@ if(typeof electron==='string'){
    await wait(()=>ev(win,'!document.querySelector(".writing-markdown-dialog").open'));const withTable=await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`);assert.match(withTable,/<table>/);assert.match(withTable,/>A<\/p>/);assert.ok(withTable.includes('导入标题'));
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
-  await ev(note,'document.querySelector("#saveNote").click()');
+  await ev(note,'document.querySelector("#finishNoteEditing").click()');
   await wait(()=>ev(note,'!!document.querySelector("#noteContent .writing-structure-math math")'));
   note.close();await wait(()=>note.isDestroyed());
   await ev(main,`memoDesktop.openNote('${id}')`);

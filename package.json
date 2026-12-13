@@ -78,6 +78,7 @@
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",
     "test:writing-links": "node scripts/test-writing-links.cjs",
+    "test:writing-lifecycle": "node scripts/test-writing-lifecycle.cjs",
     "test:writing-shortcuts": "node scripts/test-writing-shortcuts.cjs",
     "test:writing-parity": "node scripts/test-long-writing-parity.cjs",
     "test:long-paste": "node scripts/test-long-form-paste.cjs",
