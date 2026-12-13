@@ -13,16 +13,21 @@ export function createCodeTools(element,editor,{menu,enabled}){
   clearTimeout(timer);
   if(!enabled()||!document.body.classList.contains('long-writing'))return hide();
   target=pre;toolbar.hidden=false;
+  const language=pre.dataset.language||'text';
+  toolbar.querySelector('.writing-code-language').textContent=language==='text'?'纯文本':language;
   const rect=pre.getBoundingClientRect(),size=toolbar.getBoundingClientRect();
   toolbar.style.left=Math.max(8,Math.min(innerWidth-size.width-8,rect.right-size.width-8))+'px';
   toolbar.style.top=Math.max(50,rect.top+5)+'px';
  };
  for(const [action,label,icon,run] of actions){
   const button=document.createElement('button');button.type='button';button.title=label;button.setAttribute('aria-label',label);button.innerHTML=window.memoIcons[icon]||label;
+  if(action==='codeLanguage'){
+    const label=document.createElement('span');label.className='writing-code-language';button.append(label);
+  }
   button.onmousedown=event=>event.preventDefault();
   button.onclick=()=>{if(!target||!enabled()||!editor.focusCodeBlock(target))return;
    if(action==='codeLanguage'){
-    editWritingField(target,{label:'代码语言',value:editor.codeBlock()?.language,multiline:false,maxLength:40,
+    editWritingField(target,{label:'代码语言',value:editor.codeBlock()?.language,multiline:false,maxLength:40,suggestions:['text','javascript','typescript','python','json','bash','css','html','sql','markdown','rust','go','java','c','cpp','yaml'],
       apply:value=>{if(!editor.setCodeLanguage(value))throw Error('语言仅允许字母、数字及 _ + -');return true;},
       onClose:()=>editor.focus()});
    }else run();};
@@ -32,7 +37,9 @@ export function createCodeTools(element,editor,{menu,enabled}){
  element.addEventListener('pointerout',event=>{if(event.relatedTarget&&toolbar.contains(event.relatedTarget))return;clearTimeout(timer);timer=setTimeout(hide,180);});
  toolbar.addEventListener('pointerenter',()=>clearTimeout(timer));
  toolbar.addEventListener('pointerleave',()=>{timer=setTimeout(hide,180);});
- element.addEventListener('focusin',()=>{const selection=getSelection(),node=selection?.anchorNode,pre=(node?.nodeType===1?node:node?.parentElement)?.closest('pre');if(pre&&element.contains(pre))show(pre);});
+ const showSelection=()=>{const selection=getSelection(),node=selection?.anchorNode,pre=(node?.nodeType===1?node:node?.parentElement)?.closest('pre');if(pre&&element.contains(pre))show(pre);else if(!toolbar.contains(document.activeElement))hide();};
+ element.addEventListener('focusin',showSelection);
+ element.addEventListener('writing-selection-change',()=>requestAnimationFrame(showSelection));
  toolbar.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();hide();editor.focus();}});
  element.addEventListener('scroll',hide);element.closest('.note-window-content')?.addEventListener('scroll',hide);window.addEventListener('resize',hide);
  element.addEventListener('writing-document-change',hide);

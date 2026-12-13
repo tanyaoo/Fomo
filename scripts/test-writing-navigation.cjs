@@ -34,6 +34,11 @@ if(typeof electron==='string'){
    await ev(win,'document.querySelector(".writing-outline nav button:last-child").click()');assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.getSelection().anchor>10`));assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")==="true"'),'outline stays open after navigating to a heading');
    await ev(win,`document.querySelector('${selector}').memoEditor.command('undo')`);assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),outlineHtml);
    for(const width of [380,1360])for(const dark of [false,true]){win.setContentSize(width,800);await wait(()=>ev(win,`(innerWidth>=1200)===${width>=1200}`));await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,editorLeft:body.left,viewport:innerWidth,panelBottom:panel.bottom,editorTop:(document.querySelector('.note-window-content')||document.querySelector('#trayComposer')).getBoundingClientRect().top};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width===1360){assert.ok(geometry.width<=708.1);assert.ok(geometry.right<=geometry.editorLeft,JSON.stringify(geometry));}else assert.ok(geometry.panelBottom<=geometry.editorTop,JSON.stringify(geometry));await ev(win,'document.querySelector(".writing-outline nav button:first-child").click()');assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")==="true"'),'outline remains visible at '+width+'px in '+(dark?'dark':'light')+' mode');if(!dark)fs.writeFileSync(path.join(directory,selector.slice(1)+'-outline-'+width+'-light.png'),(await win.webContents.capturePage()).toPNG());}
+   await ev(win,'document.querySelector(".writing-outline nav button").focus()');
+   await ev(win,'document.querySelector(".writing-outline nav button").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}))');
+   assert.equal(await ev(win,'document.querySelectorAll(".writing-outline nav button:not([hidden])").length'),1);
+   await ev(win,'document.querySelector(".writing-outline nav button").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}))');
+   assert.equal(await ev(win,'document.querySelectorAll(".writing-outline nav button:not([hidden])").length'),4);
    const chapters=Array.from({length:12},(_,i)=>'<h2>章节 '+i+'</h2>'+('<p>用于验证定位的正文段落。</p>'.repeat(12))).join('');
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(chapters)})`);
    await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===12'));
@@ -58,6 +63,38 @@ if(typeof electron==='string'){
    await ev(win,'document.querySelector(".writing-outline>div button").click()');assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
+  for(const [win,selector]of [[note,'#noteEditor'],[compose,'#composeEditor']]){
+   await ev(win,'document.querySelector("#writingReadEdit").click()');
+   await wait(()=>ev(win,selector==='#noteEditor'?'!document.body.classList.contains("note-editing")':'document.body.classList.contains("writing-reading")'));
+   await wait(()=>ev(win,'!document.querySelector("#writingReadEdit").disabled'));
+   await press(win,'F',['control']);
+   await ev(win,'document.querySelector(".writing-search-bar [name=query]").value="用于验证";document.querySelector(".writing-search-bar [name=query]").dispatchEvent(new Event("input"))');
+   await pause(150);
+   assert.ok(await ev(win,'!document.querySelector(".writing-search-bar").hidden'));
+   if(selector==='#noteEditor')assert.ok(await ev(win,'CSS.highlights.get("writing-reading-hits").size>0'));
+   await press(win,'H',['control']);
+   assert.ok(await ev(win,'document.querySelector(".writing-search-bar [data-replace]").hidden'),'reading never exposes replace');
+   for(const width of [460,1080])for(const dark of [false,true]){
+    win.setContentSize(width,800);await pause(100);
+    await ev(win,'document.body.classList.toggle("dark",'+dark+');if(document.querySelector(".writing-outline").hidden)document.querySelector(".writing-outline-toggle").click()');
+    await pause(120);
+    await ev(win,'document.body.classList.toggle("dark",'+dark+');var preferences=MemoCore.displayPreferences({});document.body.style.setProperty("--memo-font-color",'+dark+'?preferences.fontColorDark:preferences.fontColorLight)');
+    const geometry=await ev(win,`(()=>{const bar=document.querySelector(".writing-search-bar").getBoundingClientRect(),body=document.querySelector(".note-window-content,#trayComposer").getBoundingClientRect();return {outlineTop:document.querySelector(".writing-outline").getBoundingClientRect().top,barBottom:bar.bottom,bodyTop:body.top,overflow:document.documentElement.scrollWidth>innerWidth}})()`);
+    assert.equal(geometry.overflow,false);
+    assert.ok(geometry.barBottom<=geometry.bodyTop+1,JSON.stringify(geometry));
+    assert.ok(geometry.barBottom<=geometry.outlineTop+1,JSON.stringify(geometry));
+    fs.writeFileSync(path.join(directory,selector.slice(1)+'-reading-'+width+'-'+dark+'.png'),(await win.webContents.capturePage()).toPNG());
+   }
+   await press(win,'Escape');
+   await ev(win,'document.querySelector("#writingReadEdit").click()');
+   await wait(()=>ev(win,`document.querySelector('${selector}').getAttribute("contenteditable")==="true"`));
+  }
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.focusEnd();document.querySelector("#noteEditor").memoEditor.insertText("撤销历史检查")');
+  await ev(note,'document.querySelector("#writingReadEdit").click()');
+  await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#writingReadEdit").disabled'));
+  await ev(note,'document.querySelector("#writingReadEdit").click()');
+  assert.ok(await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")&&!document.querySelector("#noteEditor").textContent.includes("撤销历史检查")'),'reading round trip preserves undo history');
+  console.log('PASS: visible read/edit controls, read-only find, hidden replace, folding and docked find in both themes and window sizes');
   console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at 380/1360px in both themes');console.log('Evidence: '+directory);app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});require('../desktop/main.cjs');
 }

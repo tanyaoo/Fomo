@@ -375,3 +375,83 @@ body:not(.long-writing) .writing-caption-edit{border:0;background:transparent;pa
 
 body.long-writing .writing-quick-format{flex:none;white-space:nowrap}
 .writing-inline-field :is(input,textarea):focus-visible{outline:2px solid var(--green);outline-offset:0}
+
+
+/* Navigation occupies its own band and leaves the article unobstructed. */
+body.fomo-shell.long-writing #writingReadEdit{order:35;width:30px;min-width:30px;height:30px;padding:6px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center}
+body.fomo-shell #writingReadEdit[hidden]{display:none!important}
+body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){width:24px;min-width:24px;padding:0;font-size:14px}
+body.fomo-shell.long-writing .writing-search-bar{top:48px;left:12px;right:12px;width:auto;box-sizing:border-box;border-radius:0;border:0;border-bottom:1px solid var(--writing-rule);box-shadow:none;background:var(--writing-page);padding:8px 12px;animation:none}
+body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(48px + var(--writing-search-height,0px))}
+body.fomo-shell.note-window.long-writing.writing-search-open .note-window-content{margin-top:var(--writing-search-height,0px);height:calc(100dvh - 48px - var(--writing-search-height,0px))}
+body.fomo-shell.long-writing.writing-search-open .writing-outline{top:calc(54px + var(--writing-search-height,0px));max-height:calc(100dvh - 70px - var(--writing-search-height,0px))}
+body.fomo-shell.long-writing .writing-outline nav button[hidden]{display:none!important}
+.writing-outline-disclosure{display:inline-grid;place-items:center;width:20px;height:22px;vertical-align:middle;margin-left:-5px;margin-right:2px}
+.writing-outline-disclosure svg{width:10px!important;height:10px!important}
+.writing-outline button[aria-expanded=false] .writing-outline-disclosure svg{transform:rotate(-90deg)}
+::highlight(writing-reading-hits){background:color-mix(in srgb,#4d9169 25%,transparent);color:inherit}
+::highlight(writing-reading-current){background:#c5a447;color:#151914}
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open.writing-search-open #trayComposer{top:calc(60px + min(180px,30dvh) + var(--writing-search-height,0px))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-search-open .note-window-content{margin-top:calc(min(180px,30dvh) + var(--writing-search-height,0px));height:calc(100dvh - 60px - min(180px,30dvh) - var(--writing-search-height,0px))}
+}
+
+body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{top:48px;left:12px;right:12px;width:auto}
+body.fomo-shell.long-writing.writing-reading .writing-quick-format{display:none!important}
+body.fomo-shell.long-writing.writing-reading .writing-save-actions{display:none!important}
+
+
+/* Structure actions stay close to the current block. */
+body.long-writing .writing-quick-format>summary{display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;padding:5px}
+.writing-quick-format>summary svg{width:15px;height:15px}
+.writing-quick-format button[aria-pressed=true]{background:var(--writing-tint);color:var(--green);font-weight:600}
+.writing-table-picker .writing-table-grid{display:grid;grid-template-columns:repeat(6,24px);gap:4px;margin:12px 0}
+.writing-table-grid button{width:24px;height:24px;padding:0;border:1px solid var(--writing-rule);border-radius:3px;background:var(--writing-page)}
+.writing-table-grid button[data-selected=true]{background:color-mix(in srgb,var(--green) 22%,var(--writing-page));border-color:var(--green)}
+.writing-table-picker .writing-table-dimensions{display:flex;gap:12px}
+.writing-table-picker .writing-table-dimensions label{flex:1;min-width:0}
+.writing-table-dimensions input{box-sizing:border-box;width:100%}
+.writing-inline-preview{max-height:30dvh;overflow:auto;padding:10px 0;color:var(--writing-ink);border-top:1px solid var(--writing-rule);margin-top:8px}
+.writing-inline-preview .writing-structure{margin:0!important;padding:8px!important}
+.writing-link-selection{max-width:100%;overflow-wrap:anywhere;color:var(--writing-muted);font-size:12px}
+body.long-writing .writing-structure-edit:focus-visible,body.long-writing .writing-caption-edit:focus-visible{opacity:1;outline:2px solid var(--green);outline-offset:2px}
+
+.writing-code-language{font-size:11px;margin-left:4px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing-code-toolbar button{display:inline-flex;align-items:center}
+
+.writing-code-toolbar button:first-child{width:auto;min-width:26px;padding-inline:6px}
+
+body.fomo-shell.long-writing .writing-table-picker{width:min(320px,calc(100vw - 32px))}
+body.fomo-shell.long-writing .writing-table-picker form>.writing-table-grid{display:grid;justify-content:start;gap:4px;margin:12px 0}
+body.fomo-shell.long-writing .writing-table-picker .writing-table-grid button{width:24px;height:24px;padding:0;border-radius:3px}
+.writing-inline-field>.writing-inline-preview{display:block;min-height:48px;text-align:center}
+
+
+/* Document rows retain a clear hierarchy without adding another card surface. */
+body.long-writing .writing-library-rows button{display:block;width:100%;padding:8px;text-align:start;border-radius:6px;line-height:1.4}
+.writing-library-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.long-writing .writing-library-rows button .writing-library-meta{display:block;padding:3px 0 0;color:var(--writing-muted);font-size:11px}
+body.long-writing .writing-library-rows button[aria-current=page]{background:var(--writing-tint);color:var(--writing-ink)}
+body.long-writing .writing-library-action{width:100%;padding:7px;margin-top:5px;color:var(--green);text-align:center}
+body.long-writing .writing-library-action[hidden]{display:none}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre{overflow-x:auto;tab-size:2}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre code{white-space:pre}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-image-caption{color:var(--writing-muted);line-height:1.5}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) th{background:var(--writing-tint)}
+body.long-writing.dark :is(#composeEditor,#noteEditor,#noteContent) a{color:#91c3aa}
+
+body.long-writing.writing-library-open .writing-outline{display:flex;flex-direction:column;overflow:hidden}
+body.long-writing.writing-library-open .writing-outline>div{flex:none}
+body.long-writing .writing-library:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+body.long-writing .writing-library-rows{overflow-y:auto;display:block;min-height:0;scrollbar-width:thin}
+body.long-writing .writing-library>small:empty{display:none}
+body.long-writing .writing-library :is(input,.writing-library-filters,.writing-library-action,small){flex:none}
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open.writing-library-open .writing-outline{height:min(280px,40dvh)}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open.writing-library-open #trayComposer{top:calc(64px + min(280px,40dvh))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-library-open .note-window-content{margin-top:calc(16px + min(280px,40dvh))}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open.writing-library-open.writing-search-open #trayComposer{top:calc(64px + min(280px,40dvh) + var(--writing-search-height,0px))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-library-open.writing-search-open .note-window-content{margin-top:calc(16px + min(280px,40dvh) + var(--writing-search-height,0px));height:calc(100dvh - 64px - min(280px,40dvh) - var(--writing-search-height,0px))}
+}
+
+body.fomo-shell.note-window.long-writing #editNoteHere{display:none}

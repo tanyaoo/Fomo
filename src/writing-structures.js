@@ -92,6 +92,12 @@ export function structureDialog(kind,initial,apply,close){
   const label=dialog.querySelector('label'),field=document.createElement(kind==='linkref'?'input':'textarea');
   label.firstChild.textContent={caption:'图片说明',footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',yaml:'YAML 内容'}[kind];
   field.value=initial.body||'';field.maxLength=30000;label.append(field);
+  if(kind==='math'){
+    field.placeholder='例如 x^2 + y^2 = z^2';
+    const preview=document.createElement('div');preview.className='writing-inline-preview';preview.setAttribute('aria-label','公式预览');label.after(preview);
+    field.oninput=()=>{try{validateStructure('math',field.value);paintBlock(preview,'math',field.value);preview.classList.add('writing-inline-preview');dialog.querySelector('[role=status]').textContent='';}catch(error){preview.textContent='';dialog.querySelector('[role=status]').textContent=error.message;}};
+    field.oninput();
+  }
   let linkText;
   if(kind==='linkref'){
     const name=document.createElement('label');name.textContent='显示文字';linkText=document.createElement('input');
@@ -115,7 +121,7 @@ export function structureDialog(kind,initial,apply,close){
 
 
 let closeInlineEditor;
-export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,onClose}){
+export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,onClose,suggestions=[],preview}){
   if(!anchor?.isConnected)return false;
   closeInlineEditor?.(false);
   const form=document.createElement('form');
@@ -126,7 +132,24 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   field.value=value||'';field.maxLength=maxLength;
   form.querySelector('label span').textContent=label;
   form.querySelector('label').append(field);
+  if(suggestions.length){
+    const choices=document.createElement('datalist');choices.id='writingInlineChoices';
+    for(const value of suggestions){const option=document.createElement('option');option.value=value;choices.append(option);}
+    field.setAttribute('list',choices.id);form.append(choices);
+  }
+  const feedback=form.querySelector('[role=status]');
+  if(preview){
+    const output=document.createElement('div');output.className='writing-inline-preview';output.setAttribute('aria-label','公式预览');form.querySelector('div').before(output);
+    const render=()=>{if(!form.isConnected)return;try{preview(output,field.value);feedback.textContent='';}catch(error){output.textContent='';feedback.textContent=error.message;}place();};
+    field.oninput=render;
+    requestAnimationFrame(render);
+  }
   document.body.append(form);
+  const editor=anchor.closest('#noteEditor,#composeEditor');
+  const observer=new MutationObserver(()=>{
+    if(!anchor.isConnected||anchor.closest('[hidden]')||editor?.getAttribute('contenteditable')==='false')close(false);
+  });
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','contenteditable']});
   const scroller=anchor.closest('.note-window-content,#composeEditor');
   const place=()=>{
     if(!anchor.isConnected){close(false);return;}
@@ -138,7 +161,7 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   };
   const close=(focus=true)=>{
     if(closeInlineEditor!==close)return;
-    closeInlineEditor=null;
+    closeInlineEditor=null;observer.disconnect();
     window.removeEventListener('resize',place);
     scroller?.removeEventListener('scroll',place);
     window.removeEventListener('keydown',onKey,true);
@@ -148,6 +171,12 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   const onKey=event=>{
     if(!form.contains(event.target)||event.isComposing||event.keyCode===229)return;
     event.stopImmediatePropagation();
+    if(event.key==='Tab'){
+      const controls=[...form.querySelectorAll('input,textarea,button')].filter(control=>!control.disabled);
+      const first=controls[0],last=controls.at(-1);
+      if(event.shiftKey&&event.target===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&event.target===last){event.preventDefault();first.focus();}
+    }
     if(event.key==='Escape'){event.preventDefault();close();}
     if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();form.requestSubmit();}
   };
