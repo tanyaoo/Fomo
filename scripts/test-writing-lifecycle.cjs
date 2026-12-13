@@ -34,6 +34,7 @@ if(typeof electron==='string'){
  for(const [command,selector] of [['heading2','h2'],['list','ul'],['number','ol'],['quote','blockquote'],['table','table']]){
    await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("格式测试");document.querySelector("#composeEditor").memoEditor.focusEnd()');
    await apply(command);
+   if(command==='table')await ev(compose,'document.querySelector(".writing-table-picker form").requestSubmit()');
    assert.ok(await ev(compose,`!!document.querySelector('#composeEditor ${selector}')`),command);
  }
  await apply('link');
