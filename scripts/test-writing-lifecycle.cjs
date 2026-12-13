@@ -69,8 +69,8 @@ if(typeof electron==='string'){
  await applyInline('python');
  assert.ok(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML().includes("python")'));
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("");document.querySelector("#composeEditor").memoEditor.insertTable()');
- await ev(compose,'document.querySelector("#composeEditor").scrollTop=0;document.querySelector("#composeEditor").memoEditor.focusTextBlock(3,0)');
- await wait(()=>ev(compose,'!document.querySelector(".writing-table-tools").hidden'));
+ await ev(compose,'(()=>{const editor=document.querySelector("#composeEditor").memoEditor;editor.focusTextBlock(3,0);editor.tableCell()?.scrollIntoView({block:"nearest"});})()');
+ try{await wait(()=>ev(compose,'!document.querySelector(".writing-table-tools").hidden'));}catch(error){console.error(await ev(compose,'(()=>{const e=document.querySelector("#composeEditor"),c=e.memoEditor.tableCell();return {className:document.body.className,cell:c?.outerHTML,rect:c?.getBoundingClientRect().toJSON(),editor:e.getBoundingClientRect().toJSON(),active:document.activeElement?.id}})()'));throw error;}
  await ev(compose,'document.querySelector(".writing-table-tools summary").click();document.querySelector(".writing-table-tools button").click()');
  assert.equal(await ev(compose,'document.querySelectorAll("#composeEditor tr").length'),4);
  console.log('PASS: inline image captions, formula, footnote, code language and table tools in visible editor');

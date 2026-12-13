@@ -548,7 +548,7 @@
         $("#noteWindowStatus").textContent = "\u672A\u80FD\u653E\u5F03\u4FEE\u6539\uFF1A" + error.message;
       } finally {
         saving = false;
-        memoEditor.setEditable(true);
+        memoEditor.setEditable(editing);
         syncEditControls();
       }
     }

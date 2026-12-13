@@ -165,7 +165,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       lastDraft=null;draftError=null;editRevision++;
       await returnToReading(scrollTop);
     }catch(error){$('#noteWindowStatus').textContent='未能放弃修改：'+error.message;}
-    finally{saving=false;memoEditor.setEditable(true);syncEditControls();}
+    finally{saving=false;memoEditor.setEditable(editing);syncEditControls();}
   }
   $('#editNoteHere').onclick=()=>startEditing();
   $('#noteContent').ondblclick=event=>{if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
