@@ -9,7 +9,10 @@ class NoteWindows {
   constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds,onOpenWritingDraft}){
     this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.getComposeBounds=getComposeBounds;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
     const authorize=event=>{const entry=this.windows.get(event.sender.id);if(!entry||event.senderFrame!==entry.window.webContents.mainFrame||event.senderFrame.url!==VIEW)throw Error('拒绝非笔记窗口请求');return entry;};
-    ipcMain.handle('note-window:writing-library',(event,filter,query)=>{authorize(event);return require('./writing-library.cjs').listWriting(this.getStore(),filter,query);});
+    ipcMain.handle('note-window:writing-library',async(event,filter,query,limit)=>{
+      const entry=authorize(event),result=await require('./writing-library.cjs').listWriting(this.getStore(),filter,query,limit);
+      return {...result,current:{kind:'note',id:entry.id}};
+    });
     ipcMain.handle('note-window:open-writing',async(event,kind,id)=>{
       const entry=authorize(event);
       if(kind==='compose')return onOpenWritingDraft(id,entry.window.getBounds());

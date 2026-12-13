@@ -607,14 +607,13 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     visibleHeading(headings){
       const scroll=element.closest('.note-window-content')||element;
       const bounds=scroll.getBoundingClientRect(),guide=bounds.top+28;
-      let active=-1;
-      for(const [index,heading] of headings.entries()){
-        const node=view.nodeDOM(heading.pos);
-        if(!node)continue;
-        const top=node.getBoundingClientRect().top;
-        if(top>guide){if(active<0&&top<bounds.bottom)active=index;break;}
-        active=index;
+      let active=-1,left=0,right=headings.length-1;
+      while(left<=right){
+        const middle=(left+right)>>1,node=view.nodeDOM(headings[middle].pos);
+        if(!node){right=middle-1;continue;}
+        if(node.getBoundingClientRect().top<=guide){active=middle;left=middle+1;}else right=middle-1;
       }
+      if(active<0&&headings.length&&view.nodeDOM(headings[0].pos)?.getBoundingClientRect().top<bounds.bottom)active=0;
       if(scroll.scrollTop>0&&scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=2)return headings.length-1;
       return active;
     },
@@ -712,7 +711,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve()}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   for(const [name,label]of [['heading4','四级标题'],['heading5','五级标题'],['heading6','六级标题'],['inlineCode','行内代码'],['codeblock','代码块'],['rule','分隔线'],['table','插入表格']])if(!menu.querySelector('[data-format='+name+']')){const b=document.createElement('button');b.type='button';b.dataset.format=name;b.title=label;b.setAttribute('aria-label',label);menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   if(!menu.querySelector('[data-format=taskList]')){const b=document.createElement('button');b.type='button';b.dataset.format='taskList';b.title='任务列表';b.setAttribute('aria-label','任务列表');menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
@@ -828,7 +827,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();format.open=false;trigger.focus();}});
     sync();
   }
-  createOutline(element,outlineEditor,{enabled:navigationEnabled});
+  createOutline(element,outlineEditor,{enabled:navigationEnabled,beforeOpenWriting});
   createCodeTools(element,editor,{menu,enabled});
   const tableTools=document.createElement('div');
   tableTools.className='writing-table-tools';tableTools.hidden=true;

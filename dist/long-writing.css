@@ -425,3 +425,33 @@ body.fomo-shell.long-writing .writing-table-picker{width:min(320px,calc(100vw - 
 body.fomo-shell.long-writing .writing-table-picker form>.writing-table-grid{display:grid;justify-content:start;gap:4px;margin:12px 0}
 body.fomo-shell.long-writing .writing-table-picker .writing-table-grid button{width:24px;height:24px;padding:0;border-radius:3px}
 .writing-inline-field>.writing-inline-preview{display:block;min-height:48px;text-align:center}
+
+
+/* Document rows retain a clear hierarchy without adding another card surface. */
+body.long-writing .writing-library-rows button{display:block;width:100%;padding:8px;text-align:start;border-radius:6px;line-height:1.4}
+.writing-library-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.long-writing .writing-library-rows button .writing-library-meta{display:block;padding:3px 0 0;color:var(--writing-muted);font-size:11px}
+body.long-writing .writing-library-rows button[aria-current=page]{background:var(--writing-tint);color:var(--writing-ink)}
+body.long-writing .writing-library-action{width:100%;padding:7px;margin-top:5px;color:var(--green);text-align:center}
+body.long-writing .writing-library-action[hidden]{display:none}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre{overflow-x:auto;tab-size:2}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre code{white-space:pre}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-image-caption{color:var(--writing-muted);line-height:1.5}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) th{background:var(--writing-tint)}
+body.long-writing.dark :is(#composeEditor,#noteEditor,#noteContent) a{color:#91c3aa}
+
+body.long-writing.writing-library-open .writing-outline{display:flex;flex-direction:column;overflow:hidden}
+body.long-writing.writing-library-open .writing-outline>div{flex:none}
+body.long-writing .writing-library:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1}
+body.long-writing .writing-library-rows{overflow-y:auto;display:block;min-height:0;scrollbar-width:thin}
+body.long-writing .writing-library>small:empty{display:none}
+body.long-writing .writing-library :is(input,.writing-library-filters,.writing-library-action,small){flex:none}
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open.writing-library-open .writing-outline{height:min(280px,40dvh)}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open.writing-library-open #trayComposer{top:calc(64px + min(280px,40dvh))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-library-open .note-window-content{margin-top:calc(16px + min(280px,40dvh))}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open.writing-library-open.writing-search-open #trayComposer{top:calc(64px + min(280px,40dvh) + var(--writing-search-height,0px))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-library-open.writing-search-open .note-window-content{margin-top:calc(16px + min(280px,40dvh) + var(--writing-search-height,0px));height:calc(100dvh - 64px - min(280px,40dvh) - var(--writing-search-height,0px))}
+}
+
+body.fomo-shell.note-window.long-writing #editNoteHere{display:none}

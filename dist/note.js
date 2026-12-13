@@ -17,20 +17,27 @@
         if (query) {
           const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (node2) => node2.parentElement.closest("button,script,style,.katex-mathml") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
           const nodes = [];
-          let text = "", node;
+          let text = "", node, previousBlock;
           while (node = walker.nextNode()) {
+            const block = node.parentElement.closest("p,h1,h2,h3,h4,h5,h6,pre,li,td,th");
+            if (previousBlock && block !== previousBlock) text += "\n";
+            previousBlock = block;
             nodes.push({ node, start: text.length });
             text += node.textContent;
           }
           const escaped = Array.from(query, (character) => "\\^$.*+?()[]{}|".includes(character) ? "\\" + character : character).join("");
           const pattern = new RegExp(escaped, sensitive ? "gu" : "giu");
+          let firstIndex = 0, lastIndex = 0;
           for (const match of text.matchAll(pattern)) {
             if (matches.length === 2e3) {
               truncated = true;
               break;
             }
             const from = match.index, to = from + match[0].length;
-            const first = nodes.findLast((item) => item.start <= from), last = nodes.findLast((item) => item.start < to);
+            while (firstIndex + 1 < nodes.length && nodes[firstIndex + 1].start <= from) firstIndex++;
+            lastIndex = Math.max(firstIndex, lastIndex);
+            while (lastIndex + 1 < nodes.length && nodes[lastIndex + 1].start < to) lastIndex++;
+            const first = nodes[firstIndex], last = nodes[lastIndex];
             if (!first || !last) continue;
             const range = document.createRange();
             range.setStart(first.node, from - first.start);
@@ -254,6 +261,7 @@
     }
     async function requestClose() {
       if (saving || reading) return;
+      rememberReadingView();
       try {
         await flushDraft();
         await window.memoNote.close();
@@ -313,7 +321,16 @@
       visibleHeading(headings) {
         if (editing) return memoEditor.visibleHeading(headings);
         const top = noteScroller.getBoundingClientRect().top + 28;
-        return Math.max(0, readingHeadings().findLastIndex((node) => node.getBoundingClientRect().top <= top));
+        const nodes = readingHeadings();
+        let left = 0, right = nodes.length - 1, active = 0;
+        while (left <= right) {
+          const middle = left + right >> 1;
+          if (nodes[middle].getBoundingClientRect().top <= top) {
+            active = middle;
+            left = middle + 1;
+          } else right = middle - 1;
+        }
+        return active;
       }
     };
     const readingSearch = createReadingSearch($("#noteContent"), document.querySelector(".note-window-content"));
@@ -326,7 +343,7 @@
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, outlineEditor, searchEditor, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
+    }, enabled: () => editing && !saving && !reading, outlineEditor, searchEditor, beforeOpenWriting: flushDraft, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
     const finishEditing = document.createElement("button");
@@ -373,6 +390,7 @@
         $("#floatNote").title = floating ? "\u53D6\u6D88\u7A97\u53E3\u7F6E\u9876" : "\u7A97\u53E3\u7F6E\u9876";
         $("#floatNote").setAttribute("aria-label", $("#floatNote").title);
         if (editing) return;
+        const previousPosition = currentMemo?.id === info.memo?.id && longMode ? captureWritingPosition(noteScroller, $("#noteContent")) : null;
         $("#noteImages").replaceChildren();
         $("#noteAnnotations").replaceChildren();
         if (!info.memo) {
@@ -446,6 +464,23 @@
         }
         $("#editNote").disabled = m.deleted;
         $("#noteWindowStatus").textContent = m.deleted ? "\u539F\u7B14\u8BB0\u5728\u56DE\u6536\u7AD9\u4E2D\uFF0C\u53EF\u56DE\u4E3B\u7A97\u53E3\u6062\u590D\u3002" : info.draftError ? "\u6062\u590D\u8349\u7A3F\u8BFB\u53D6\u5931\u8D25\uFF0C\u539F\u6587\u4EF6\u5DF2\u4FDD\u7559\uFF1A" + info.draftError : "";
+        const candidate = readingViews[m.id];
+        const remembered = candidate && Number.isInteger(candidate.index) && Number.isFinite(candidate.offset) && Number.isFinite(candidate.scrollTop) ? candidate : null;
+        if (!longMode && remembered?.longMode) {
+          longMode = await window.memoNote.writingMode(true);
+          updateWritingMode();
+        }
+        if (longMode) updateWritingMode();
+        const readingPosition = previousPosition || remembered;
+        if (longMode && readingPosition && !info.draft) {
+          restoreWritingPosition(noteScroller, $("#noteContent"), readingPosition);
+          const restoredTop = noteScroller.scrollTop;
+          for (const image of $("#noteContent").querySelectorAll("img")) {
+            image.addEventListener("load", () => {
+              if (revision === loadRevision && !editing && Math.abs(noteScroller.scrollTop - restoredTop) <= 2) restoreWritingPosition(noteScroller, $("#noteContent"), readingPosition);
+            }, { once: true });
+          }
+        }
         if (info.draft && !m.deleted) {
           const recovered = info.draft;
           if (recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images)) {
@@ -565,6 +600,30 @@
       if (anchor) restoreWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor"), anchor);
     }
     const noteScroller = $(".note-window-content");
+    let readingViews = {};
+    try {
+      const value = JSON.parse(localStorage.getItem("fomo-writing-views") || "{}");
+      if (value && typeof value === "object" && !Array.isArray(value)) readingViews = value;
+    } catch {
+    }
+    function rememberReadingView() {
+      if (!longMode || editing || !currentMemo) return;
+      const { index, offset, scrollTop } = captureWritingPosition(noteScroller, $("#noteContent"));
+      delete readingViews[currentMemo.id];
+      readingViews[currentMemo.id] = { index, offset, scrollTop, longMode: true };
+      const ids = Object.keys(readingViews);
+      for (const id of ids.slice(0, Math.max(0, ids.length - 100))) delete readingViews[id];
+      try {
+        localStorage.setItem("fomo-writing-views", JSON.stringify(readingViews));
+      } catch {
+      }
+    }
+    window.addEventListener("beforeunload", rememberReadingView);
+    let readingViewTimer;
+    noteScroller.addEventListener("scroll", () => {
+      clearTimeout(readingViewTimer);
+      readingViewTimer = setTimeout(rememberReadingView, 180);
+    }, { passive: true });
     async function returnToReading(scrollTop) {
       const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor")) : null;
       retainedEdit = currentMemo && MemoEditor.imageDocument(memoEditor, editImages).html === (currentMemo.html || "") ? { id: currentMemo.id, html: currentMemo.html || "", selection: memoEditor.getSelection() } : null;
@@ -700,6 +759,13 @@
       button.disabled = true;
       try {
         longMode = await window.memoNote.writingMode(!longMode);
+        if (!longMode && currentMemo) {
+          delete readingViews[currentMemo.id];
+          try {
+            localStorage.setItem("fomo-writing-views", JSON.stringify(readingViews));
+          } catch {
+          }
+        }
         updateWritingMode();
         if (editing) memoEditor.focus();
         scheduleDraft();

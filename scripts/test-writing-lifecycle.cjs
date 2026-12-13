@@ -104,13 +104,21 @@ if(typeof electron==='string'){
    let perf;await wait(()=>perf=BrowserWindow.getAllWindows().find(w=>w!==compose&&w.webContents.getURL().includes('compose.html')));
    await wait(()=>ev(perf,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));
    await ev(perf,'document.querySelector("#writingMode").click()');await wait(()=>ev(perf,'document.body.classList.contains("long-writing")'));
-   const sample='<h1>性能样稿</h1>'+Array.from({length:1000},(_,i)=>'<p>'+i+' 段落 '+('用于测量中文长文的输入、滚动和保存。'.repeat(6))+'</p>').join('');
+   const image='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+   await ev(perf,`(()=>{const data=new DataTransfer();data.items.add(new File([Uint8Array.from(atob('${image}'.split(',')[1]),c=>c.charCodeAt(0))],'performance.gif',{type:'image/gif'}));document.querySelector('#composeImageInput').files=data.files;document.querySelector('#composeImageInput').dispatchEvent(new Event('change'));})()`);
+   await wait(()=>ev(perf,'document.querySelector("#composeEditor").memoEditor.getImageIndexes().length===1'));
+   const table='<table><tbody><tr><th><p>项目</p></th><th><p>说明</p></th></tr>'+Array.from({length:8},(_,i)=>'<tr><td><p>'+i+'</p></td><td><p>混排关键词</p></td></tr>').join('')+'</tbody></table>';
+   const code='<pre data-language="javascript"><code>'+('const mixed = "混排关键词";\n'.repeat(12))+'</code></pre>';
+   const sample='<h1>性能样稿</h1>'+Array.from({length:1000},(_,i)=>'<p>'+i+' 段落 '+('用于测量中文长文的输入、滚动和保存。'.repeat(6))+'</p>'+(i%40===0?'<h2>混排章节 '+i+'</h2>'+table+code+'<p><img data-image-index="0" alt="性能图示"></p>':'')).join('');
+
    await ev(perf,`document.querySelector('#composeEditor').memoEditor.setHTML(${JSON.stringify(sample)});document.querySelector('#composeEditor').memoEditor.focusEnd()`);
    const measured=await ev(perf,`(async()=>{const e=document.querySelector('#composeEditor'),api=e.memoEditor,inputs=[],frames=[];
      const frame=()=>new Promise(requestAnimationFrame);
      for(let i=0;i<30;i++){await frame();const start=performance.now();api.insertText('字');await frame();inputs.push(performance.now()-start);}
+     document.querySelector('.writing-outline-toggle').click();
      for(let i=0;i<30;i++){const a=await frame();e.scrollTop=(e.scrollHeight-e.clientHeight)*i/29;frames.push((await frame())-a);}
-     const p95=a=>a.sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1];return {characters:api.getText().length,inputToFrameP95Ms:p95(inputs),scrollToFrameP95Ms:p95(frames)};
+     const p95=a=>a.sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1];const searchStart=performance.now();const found=api.setSearch('混排关键词');const searchMs=performance.now()-searchStart;api.setSearch('');
+     return {characters:api.getText().length,tables:e.querySelectorAll('table').length,codeBlocks:e.querySelectorAll('pre').length,images:e.querySelectorAll('img').length,searchMatches:found.count,searchMs,inputToFrameP95Ms:p95(inputs),scrollToFrameP95Ms:p95(frames)};
    })()`);
    const start=Date.now();await ev(perf,'document.querySelector("#send").click()');
    await wait(()=>ev(perf,'document.querySelector("#status").textContent==="文稿已保存"'));

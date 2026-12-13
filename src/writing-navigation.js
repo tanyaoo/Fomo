@@ -10,15 +10,24 @@ export function createReadingSearch(root,scroller){
      query=value;caseSensitive=sensitive;matches=[];active=-1;truncated=false;
      if(query){
        const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:node=>node.parentElement.closest('button,script,style,.katex-mathml')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
-       const nodes=[];let text='',node;
-       while(node=walker.nextNode()){nodes.push({node,start:text.length});text+=node.textContent;}
+       const nodes=[];let text='',node,previousBlock;
+       while(node=walker.nextNode()){
+         const block=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,pre,li,td,th');
+         if(previousBlock&&block!==previousBlock)text+='\n';
+         previousBlock=block;
+         nodes.push({node,start:text.length});text+=node.textContent;
+       }
        // Escaped literals preserve original offsets for Unicode case-insensitive matches.
        const escaped=Array.from(query,character=>'\\^$.*+?()[]{}|'.includes(character)?'\\'+character:character).join('');
        const pattern=new RegExp(escaped,sensitive?'gu':'giu');
+       let firstIndex=0,lastIndex=0;
        for(const match of text.matchAll(pattern)){
          if(matches.length===2000){truncated=true;break;}
          const from=match.index,to=from+match[0].length;
-         const first=nodes.findLast(item=>item.start<=from),last=nodes.findLast(item=>item.start<to);
+         while(firstIndex+1<nodes.length&&nodes[firstIndex+1].start<=from)firstIndex++;
+         lastIndex=Math.max(firstIndex,lastIndex);
+         while(lastIndex+1<nodes.length&&nodes[lastIndex+1].start<to)lastIndex++;
+         const first=nodes[firstIndex],last=nodes[lastIndex];
          if(!first||!last)continue;
          const range=document.createRange();range.setStart(first.node,from-first.start);range.setEnd(last.node,to-last.start);matches.push(range);
        }
@@ -94,7 +103,7 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  return {open,close};
 }
 
-export function createOutline(element,editor,{enabled}){
+export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Promise.resolve()}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
  const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
@@ -114,34 +123,72 @@ export function createOutline(element,editor,{enabled}){
  }
  const bridge=window.memoCompose||window.memoNote;
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
- let filter='recent',request=0,searchTimer;
+ let savedSidebar={};
+ try{savedSidebar=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');}catch{}
+ let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60;
+ query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
+ const remember=()=>{try{localStorage.setItem('fomo-writing-sidebar',JSON.stringify({filter,query:query.value}));}catch{}};
+ const more=document.createElement('button'),retry=document.createElement('button');
+ more.type=retry.type='button';more.className=retry.className='writing-library-action';
+ more.hidden=retry.hidden=true;retry.textContent='重试';status.setAttribute('role','status');
+ library.append(more,retry);
  async function loadLibrary(){
-   const revision=++request;
-   status.textContent='正在读取…';rows.replaceChildren();
+   const revision=++request,focused=document.activeElement?.dataset.writingKey;
+   status.textContent='正在读取…';rows.setAttribute('aria-busy','true');retry.hidden=true;more.disabled=true;
    try{
-     const result=await bridge.writingLibrary(filter,query.value);
+     const result=await bridge.writingLibrary(filter,query.value,limit);
      if(revision!==request)return;
+     const fragment=document.createDocumentFragment();
      for(const row of result.rows){
-       const button=document.createElement('button');
-       button.type='button';button.textContent=row.title;button.title=row.title;
+       const button=document.createElement('button'),title=document.createElement('span');
+       button.type='button';title.textContent=row.title;title.className='writing-library-title';button.append(title);button.title=row.title;
+       button.dataset.writingKey=row.kind+':'+row.id;
+       const current=result.current?.kind===row.kind&&result.current.id===row.id;
+       if(current){button.setAttribute('aria-current','page');button.setAttribute('aria-label',row.title+'，当前文稿');}
+       const meta=document.createElement('span');meta.className='writing-library-meta';
+       meta.textContent=current?'当前文稿':filter==='drafts'?'未提交草稿':row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+       if(meta.textContent)button.append(meta);
        button.onclick=async()=>{
-         try{if(!await bridge.openWriting(row.kind,row.id))throw Error('当前无法打开文稿');}
-         catch(error){status.textContent=error.message;}
+         if(current)return;
+         button.disabled=true;status.textContent='正在打开…';
+         try{
+           await beforeOpenWriting();
+           if(!await bridge.openWriting(row.kind,row.id))throw Error('当前无法打开文稿');
+           status.textContent='';
+         }catch(error){status.textContent=error.message;}
+         finally{button.disabled=false;}
        };
-       rows.append(button);
+       fragment.append(button);
      }
-     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?'':'没有匹配的文稿';
-   }catch(error){if(revision===request)status.textContent=error.message;}
+     rows.replaceChildren(fragment);
+     if(focused)[...rows.children].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
+     more.hidden=!Number.isInteger(result.total)||result.rows.length>=result.total||result.rows.length>=600;
+     more.textContent='显示更多（'+result.rows.length+'/'+result.total+'）';
+     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':'没有匹配的文稿';
+     retry.hidden=!result.failed;
+   }catch(error){if(revision===request){status.textContent=error.message;retry.hidden=false;}}
+   finally{if(revision===request){rows.setAttribute('aria-busy','false');more.disabled=false;}}
  }
+ more.onclick=()=>{limit+=60;void loadLibrary();};
+ retry.onclick=()=>void loadLibrary();
+ rows.onkeydown=event=>{
+   const buttons=[...rows.children],index=buttons.indexOf(document.activeElement);
+   if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)||!buttons.length)return;
+   event.preventDefault();
+   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?Math.min(index+1,buttons.length-1):Math.max(0,index-1);
+   buttons[next]?.focus();
+ };
+ query.onkeydown=event=>{if(event.key==='ArrowDown'&&rows.firstElementChild){event.preventDefault();rows.firstElementChild.focus();}};
  const filters=library.querySelector('.writing-library-filters');
  for(const [value,label] of [['recent','最近'],['drafts','草稿'],['favorites','收藏']]){
    const button=document.createElement('button');
    button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(value===filter));
-   button.onclick=()=>{filter=value;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
+   button.onclick=()=>{filter=value;limit=60;remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
- query.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadLibrary,130);};
+ query.oninput=()=>{clearTimeout(searchTimer);limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
  const showTab=showLibrary=>{
+   document.body.classList.toggle('writing-library-open',showLibrary);
    library.hidden=!showLibrary;nav.hidden=showLibrary;welcome.hidden=showLibrary||headings.length>0;
    outlineTab.setAttribute('aria-pressed',String(!showLibrary));libraryTab.setAttribute('aria-pressed',String(showLibrary));
    if(showLibrary)void loadLibrary();else refresh();

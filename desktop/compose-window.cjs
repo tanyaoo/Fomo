@@ -28,7 +28,12 @@ class ComposeWindow {
     handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
     handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
     handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
-    handle('compose:writing-library',(event,filter,query)=>{authorize(event);return require('./writing-library.cjs').listWriting(this.manager.getStore(),filter,query);});
+    handle('compose:writing-library',async(event,filter,query,limit)=>{
+      authorize(event);
+      const result=await require('./writing-library.cjs').listWriting(this.manager.getStore(),filter,query,limit);
+      const draft=await this.getStore().readComposeDraft();
+      return {...result,current:draft?.base?{kind:'note',id:draft.base.id}:{kind:'compose',id:this.sessionId||''}};
+    });
     handle('compose:open-writing',async(event,kind,id)=>{
       authorize(event);
       if(kind==='compose')return this.manager.openWritingDraft(id,this.window.getBounds());

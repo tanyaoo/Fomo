@@ -148,7 +148,7 @@
     readMode=true;editor.setEditable(false);hideSelection();update();
     $('#composeEditor').dispatchEvent(new Event('writing-document-change'));
   };
-  const formatting=MemoEditor.createFormatMenu($('#composeEditor'),editor,{menu:contextMenu,getDocument:()=>MemoEditor.imageDocument(editor,images),onMarkdown:parsed=>{images=parsed.images;editor.insertHTML(parsed.html);renderImages();update();},enabled:()=>!busy&&!readMode&&longWriting,navigationEnabled:()=>!busy&&longWriting,onOpen:()=>{hideTagMenu();hideSelection(true);},onClipboard:action=>window.memoCompose.editClipboard(action),onFormat:update,onCopyAs:action=>window.memoCompose.writeClipboard(action),onReadClipboardText:()=>window.memoCompose.readClipboardText()});
+  const formatting=MemoEditor.createFormatMenu($('#composeEditor'),editor,{menu:contextMenu,getDocument:()=>MemoEditor.imageDocument(editor,images),onMarkdown:parsed=>{images=parsed.images;editor.insertHTML(parsed.html);renderImages();update();},enabled:()=>!busy&&!readMode&&longWriting,navigationEnabled:()=>!busy&&longWriting,beforeOpenWriting:async()=>{queueComposeDraft();await draftWrites;if(draftError)throw draftError;},onOpen:()=>{hideTagMenu();hideSelection(true);},onClipboard:action=>window.memoCompose.editClipboard(action),onFormat:update,onCopyAs:action=>window.memoCompose.writeClipboard(action),onReadClipboardText:()=>window.memoCompose.readClipboardText()});
   MemoEditor.installWritingWindowControls(window.memoCompose);
   const hideContext=()=>formatting.hide();
   $('#composeEditor').addEventListener('writing-message',e=>{$('#status').textContent=e.detail;});

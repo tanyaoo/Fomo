@@ -8,7 +8,7 @@ async function entries(directory){
   catch(error){if(error.code==='ENOENT')return [];throw error;}
 }
 function title(content){return (content||'').split(/\r?\n/).map(line=>line.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,80)||'无标题文稿';}
-async function listWriting(store,filter,query){
+async function listWriting(store,filter,query,limit=60){
   const state=await store.readState();
   const notes=state.memos.filter(m=>!m.deleted);
   const term=String(query||'').slice(0,200).trim().toLocaleLowerCase();
@@ -38,7 +38,9 @@ async function listWriting(store,filter,query){
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
       .map(note=>({id:note.id,kind:'note',title:title(note.content),content:note.content,updated:note.updated||note.created}));
   }
-  return {failed,rows:rows.filter(row=>!term||row.content.toLocaleLowerCase().includes(term))
-    .slice(0,60).map(({content,...row})=>row)};
+  const matches=rows.filter(row=>!term||row.content.toLocaleLowerCase().includes(term));
+  const count=Math.max(60,Math.min(600,Number.isInteger(limit)?limit:60));
+  return {failed,total:matches.length,rows:matches.slice(0,count).map(({content,...row})=>row)};
+
 }
 module.exports={listWriting,SESSION};
