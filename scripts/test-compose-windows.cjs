@@ -49,7 +49,8 @@ if(!process.versions.electron){
       const original=compose.window.getBounds(),selection=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection()');
       await ev(compose,'document.querySelector("#newCompose").click()');await wait(()=>compose.sessions.size===2);
       const second=[...compose.sessions].find(s=>s!==compose);await ready(second);
-      assert.equal(await text(second),'');assert.equal(await text(compose),'第一篇未发布草稿');
+      await ready(second);
+    assert.equal(await text(second),'');assert.equal(await text(compose),'第一篇未发布草稿');
       assert.deepEqual(compose.window.getBounds(),original);assert.deepEqual(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection()'),selection);
       const next=second.window.getBounds(),area=screen.getDisplayMatching(original).workArea;
       assert.equal(next.x,Math.min(original.x+original.width+12,area.x+area.width-next.width));
