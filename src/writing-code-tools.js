@@ -1,3 +1,4 @@
+import {editWritingField} from './writing-structures.js';
 export function createCodeTools(element,editor,{menu,enabled}){
  const dialog=document.createElement('dialog');dialog.className='writing-link-dialog writing-language-dialog';dialog.setAttribute('aria-label','代码语言');dialog.innerHTML='<form><label>代码语言<input name="language" maxlength="40" list="writingLanguages" placeholder="例如 javascript；留空为纯文本"></label><datalist id="writingLanguages"><option value="javascript"><option value="typescript"><option value="python"><option value="json"><option value="bash"><option value="css"><option value="html"><option value="sql"><option value="markdown"></datalist><p role="status"></p><div><button type="button" data-cancel>取消</button><button type="submit" class="primary-button">确定</button></div></form>';document.body.append(dialog);
  dialog.addEventListener('keydown',event=>event.stopPropagation());
@@ -19,7 +20,12 @@ export function createCodeTools(element,editor,{menu,enabled}){
  for(const [action,label,icon,run] of actions){
   const button=document.createElement('button');button.type='button';button.title=label;button.setAttribute('aria-label',label);button.innerHTML=window.memoIcons[icon]||label;
   button.onmousedown=event=>event.preventDefault();
-  button.onclick=()=>{if(target&&enabled()&&editor.focusCodeBlock(target))run();};
+  button.onclick=()=>{if(!target||!enabled()||!editor.focusCodeBlock(target))return;
+   if(action==='codeLanguage'){
+    editWritingField(target,{label:'代码语言',value:editor.codeBlock()?.language,multiline:false,maxLength:40,
+      apply:value=>{if(!editor.setCodeLanguage(value))throw Error('语言仅允许字母、数字及 _ + -');return true;},
+      onClose:()=>editor.focus()});
+   }else run();};
   toolbar.append(button);
  }
  element.addEventListener('pointerover',event=>{const pre=event.target.closest('pre');if(pre&&element.contains(pre))show(pre);});

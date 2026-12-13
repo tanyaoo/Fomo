@@ -71,11 +71,16 @@ if(!process.versions.electron){
     compose.close();await wait(()=>!compose.window);assert.ok(compose.hasOpenWindows(),'secondary windows still prevent shutdown/data-location changes');
     await compose.open();await ready(compose);
     await Promise.all([...compose.sessions].map(s=>ev(s,'document.querySelector("#send").click()')));
-    await wait(async()=>!compose.hasOpenWindows()&&(await store.readState()).memos.length===3);
+    await wait(async()=>(await store.readState()).memos.length===3);
+    await wait(()=>[...compose.sessions].filter(session=>session.window).length===1&&!!second.window);
+    await ready(second);
+    assert.equal(await text(second),'第二篇独立草稿');
+    second.window.close();
+    await wait(()=>!compose.hasOpenWindows());
     const saved=(await store.readState()).memos;assert.equal(new Set(saved.map(m=>m.id)).size,3);
     assert.deepEqual(saved.map(m=>m.content).sort(),contents);
     await compose.open();await ready(compose);assert.equal(compose.sessions.size,1);assert.equal(await text(compose),'');
-    compose.closeAll();console.log('PASS: abnormal-exit recovery restores all drafts; concurrent publishing saves three distinct notes and clears only their own drafts');
+    compose.closeAll();console.log('PASS: abnormal-exit recovery restores all drafts; concurrent publishing saves three distinct notes, retaining the long document until closed');
     console.log('Evidence: '+directory);app.exit(0);
   }).catch(error=>{console.error(error);app.exit(1);});
 }

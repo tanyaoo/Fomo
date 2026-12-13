@@ -122,9 +122,10 @@ class FileStore {
       await atomicWrite(this.file,JSON.stringify(plan.state,null,2),this.io);
       return {count:Object.keys(plan.mapping).length,state:plan.state};
   }
-  save(base, desired) {
+  save(base, desired, {checkLatest} = {}) {
     return this.serialize(async () => {
       const latest = Core.validate(await this.readJSON(this.file));
+      checkLatest?.(latest);
       const next = Core.merge(Core.validate(base), Core.validate(desired), latest);
       // Preserve a valid previous state before committing. Never overwrite corrupt input.
       await atomicWrite(path.join(this.directory, 'backups', 'previous-state.json'), JSON.stringify(latest, null, 2), this.io);

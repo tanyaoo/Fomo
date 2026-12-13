@@ -38,7 +38,7 @@ export function installWritingWindowControls(bridge){
     const summary=tools.querySelector('summary');
     summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
     const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
-    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['finishNoteEditing','完成编辑并阅读'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
     const pairs=[];
     for(const [id,title]of sources){
       const source=document.getElementById(id);if(!source)continue;

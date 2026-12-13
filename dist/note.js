@@ -1,4 +1,22 @@
 (() => {
+  // src/writing-navigation.js
+  function captureWritingPosition(scroller, root) {
+    const top = scroller.getBoundingClientRect().top;
+    const blocks = [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0);
+    const index = blocks.findIndex((node) => node.getBoundingClientRect().bottom > top + 1);
+    const block = blocks[index], rect = block?.getBoundingClientRect();
+    return { block, index, offset: rect ? (top - rect.top) / rect.height : 0, scrollTop: scroller.scrollTop };
+  }
+  function restoreWritingPosition(scroller, root, position) {
+    const block = position.block?.parentElement === root ? position.block : [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0)[position.index];
+    if (!block) {
+      scroller.scrollTop = position.scrollTop;
+      return;
+    }
+    const rect = block.getBoundingClientRect();
+    scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top + rect.height * position.offset;
+  }
+
   // src/note-metadata.js
   function absoluteNoteDate(value) {
     const d = new Date(value);
@@ -220,13 +238,34 @@
       $("#noteWindowStatus").textContent = e.detail;
     });
     $("#noteEditor").addEventListener("writing-insert-image", () => $("#noteImageInput").click());
+    const readingHeadings = () => [...$("#noteContent").querySelectorAll("h1,h2,h3,h4,h5,h6")];
+    const outlineEditor = {
+      headings: () => editing ? memoEditor.headings() : readingHeadings().map((node, pos) => ({ pos, level: Number(node.tagName[1]), text: node.textContent })),
+      goToHeading(pos) {
+        if (editing) return memoEditor.goToHeading(pos);
+        const heading = readingHeadings()[pos];
+        if (!heading) return false;
+        noteScroller.scrollTop += heading.getBoundingClientRect().top - noteScroller.getBoundingClientRect().top - 24;
+        return true;
+      },
+      visibleHeading(headings) {
+        if (editing) return memoEditor.visibleHeading(headings);
+        const top = noteScroller.getBoundingClientRect().top + 28;
+        return Math.max(0, readingHeadings().findLastIndex((node) => node.getBoundingClientRect().top <= top));
+      }
+    };
     const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getDocument: () => MemoEditor.imageDocument(memoEditor, editImages), onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
+    }, enabled: () => editing && !saving && !reading, outlineEditor, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
+    const finishEditing = document.createElement("button");
+    finishEditing.id = "finishNoteEditing";
+    finishEditing.type = "button";
+    finishEditing.hidden = true;
+    $("#closeNote").before(finishEditing);
     MemoEditor.installWritingWindowControls(window.memoNote);
     const fontZoom = MemoEditor.createFontZoom();
     document.addEventListener("keydown", (event) => {
@@ -364,6 +403,7 @@
     }
     function showEditing(on) {
       editing = on;
+      finishEditing.hidden = !on || !longMode;
       if (!on) {
         dirty = false;
         draftReady = false;
@@ -380,6 +420,7 @@
       $("#editNote").hidden = on;
       document.body.classList.toggle("note-editing", on);
       placeSaveActions();
+      $("#noteEditor").dispatchEvent(new Event("writing-document-change"));
       if (on) $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
       else setNoteSaveStatus("");
     }
@@ -401,6 +442,13 @@
     function startEditing(position = null) {
       if (!currentMemo || currentMemo.deleted || !memoEditor) return;
       if (editing || saving) return;
+      const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteContent")) : null;
+      if (!position && anchor?.block) {
+        const selector = "p,h1,h2,h3,h4,h5,h6,pre,li:not(:has(p,h1,h2,h3,h4,h5,h6,pre))";
+        const block = anchor.block.matches(selector) ? anchor.block : anchor.block.querySelector(selector);
+        const index = [...$("#noteContent").querySelectorAll(selector)].filter((node) => !node.closest(".annotation-parent")).indexOf(block);
+        if (index >= 0) position = { index, offset: 0 };
+      }
       let sourceLine = 0;
       if (position && currentMemo.annotationOf) {
         const normalized = window.MemoMarkup.referenceBody(currentMemo);
@@ -422,6 +470,7 @@
       draftReady = false;
       editRevision++;
       editImages = [...currentMemo.images];
+      memoEditor.setEditable(true);
       showEditing(true);
       renderEditImages();
       memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
@@ -430,14 +479,19 @@
       setNoteSaveStatus("");
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
+      if (anchor) restoreWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor"), anchor);
     }
     const noteScroller = $(".note-window-content");
     async function returnToReading(scrollTop) {
+      const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor")) : null;
       showEditing(false);
       currentMemo = null;
       await load();
       if (editing || !currentMemo) return;
-      noteScroller.scrollTop = scrollTop;
+      updateWritingMode();
+      if (anchor) restoreWritingPosition(noteScroller, $("#noteContent"), anchor);
+      else noteScroller.scrollTop = scrollTop;
+      $("#noteEditor").dispatchEvent(new Event("writing-document-change"));
       $("#noteWritingMode").focus({ preventScroll: true });
     }
     async function saveEditing({ keepEditing = false } = {}) {
@@ -471,7 +525,7 @@
         setNoteSaveStatus("error");
       } finally {
         saving = false;
-        memoEditor.setEditable(true);
+        memoEditor.setEditable(editing);
         syncEditControls();
         if (keepEditing) memoEditor.focus();
       }
@@ -494,7 +548,7 @@
         $("#noteWindowStatus").textContent = "\u672A\u80FD\u653E\u5F03\u4FEE\u6539\uFF1A" + error.message;
       } finally {
         saving = false;
-        memoEditor.setEditable(true);
+        memoEditor.setEditable(editing);
         syncEditControls();
       }
     }
@@ -531,6 +585,7 @@
       }
     }
     function updateWritingMode() {
+      finishEditing.hidden = !editing || !longMode;
       placeSaveActions();
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
@@ -554,8 +609,7 @@
       try {
         longMode = await window.memoNote.writingMode(!longMode);
         updateWritingMode();
-        if (longMode) startEditing();
-        memoEditor.focus();
+        if (editing) memoEditor.focus();
         scheduleDraft();
       } catch (error) {
         $("#noteWindowStatus").textContent = error.message;
@@ -600,7 +654,12 @@
         $("#noteWindowStatus").textContent = error.message;
       }
     };
-    $("#saveNote").onclick = saveEditing;
+    finishEditing.onclick = () => {
+      if (saving || reading || !editing) return;
+      if (dirty) void saveEditing();
+      else void returnToReading(noteScroller.scrollTop);
+    };
+    $("#saveNote").onclick = () => saveEditing({ keepEditing: longMode });
     $("#cancelNote").onclick = cancelEditing;
     $("#noteTag").onclick = () => memoEditor.insertText("#");
     $("#noteBold").setAttribute("aria-label", "\u6587\u5B57\u683C\u5F0F");

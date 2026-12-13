@@ -319,3 +319,59 @@ body.fomo-shell.long-writing .writing-header-actions .writing-save-button:disabl
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){padding-inline:12px;box-sizing:border-box}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header-actions{gap:3px}
 body.fomo-shell.long-writing .writing-header-actions .writing-outline-toggle svg{fill:none;stroke:currentColor;stroke-width:1.5}
+
+#finishNoteEditing{display:none!important}
+
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{
+  top:calc(60px + min(180px,30dvh));width:min(460px,calc(100vw - 24px));box-sizing:border-box;
+ }
+}
+
+.writing-quick-format{display:none}
+body.long-writing .writing-quick-format:not([hidden]){display:block;position:relative;order:15}
+.writing-quick-format>summary{list-style:none;cursor:pointer;border-radius:6px;padding:6px 7px;font-size:12px;color:var(--writing-muted)}
+.writing-quick-format>summary::-webkit-details-marker{display:none}
+.writing-quick-format>summary:hover,.writing-quick-format[open]>summary{background:var(--writing-tint);color:var(--writing-ink)}
+.writing-quick-format>div{position:absolute;right:0;top:calc(100% + 5px);width:180px;max-height:65dvh;overflow:auto;z-index:25;background:var(--writing-page);border:1px solid var(--writing-rule);border-radius:10px;padding:5px;box-shadow:0 4px 16px #0002}
+.writing-quick-format>div>div{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px 0}
+.writing-quick-format>div>div+div{border-top:1px solid var(--writing-rule)}
+.writing-quick-format button{border:0;border-radius:5px;background:transparent;color:var(--writing-ink);text-align:left;padding:6px;font:inherit;font-size:12px;cursor:pointer}
+.writing-quick-format button:hover,.writing-sidebar-tabs button[aria-pressed=true],.writing-library button[aria-pressed=true],.writing-library button:hover{background:var(--writing-tint);color:var(--writing-ink)}
+.writing-quick-format :is(summary,button):focus-visible,.writing-library :is(input,button):focus-visible,.writing-sidebar-tabs button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.writing-outline .writing-sidebar-tabs{display:flex;gap:3px;order:-1}
+.writing-outline .writing-sidebar-tabs button{padding:5px 8px}
+.writing-outline :is(nav,section,p)[hidden]{display:none!important}
+.writing-library input{width:100%;box-sizing:border-box;border:1px solid var(--writing-rule);border-radius:6px;padding:6px 8px;background:var(--writing-page);color:var(--writing-ink);font:inherit}
+.writing-library-filters{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}
+.writing-library-filters button{padding:5px 8px}
+.writing-library-rows{display:grid;gap:2px;min-width:0}
+.writing-library-rows button{min-width:0;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.writing-library small{display:block;padding:5px 8px}
+
+
+.writing-inline-field,.writing-table-tools{
+ position:fixed;z-index:26;box-sizing:border-box;background:var(--writing-page);
+ color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:8px;
+ box-shadow:0 4px 16px #0002;font:12px/1.5 var(--memo-font-family,sans-serif);
+}
+.writing-inline-field{width:min(340px,calc(100vw - 16px));padding:10px;max-height:calc(100dvh - 56px);overflow:auto}
+.writing-inline-field label{display:grid;gap:6px}
+.writing-inline-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:7px;border:1px solid var(--writing-rule);border-radius:5px;background:var(--writing-tint);color:inherit;font:inherit}
+.writing-inline-field textarea{resize:vertical;min-height:64px;max-height:35dvh}
+.writing-inline-field>div{display:flex;justify-content:flex-end;gap:5px;margin-top:7px}
+.writing-inline-field small{color:var(--writing-ink);overflow-wrap:anywhere}
+.writing-inline-field button,.writing-table-tools :is(summary,button){border:0;border-radius:5px;padding:4px 7px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.writing-inline-field button[type=submit],.writing-table-tools :is(summary,button):hover{background:var(--writing-tint)}
+.writing-table-tools[hidden],body:not(.long-writing) :is(.writing-table-tools,.writing-inline-field,.writing-caption-edit[data-empty=true]){display:none!important}
+.writing-table-tools summary{list-style:none}
+.writing-table-tools summary::-webkit-details-marker{display:none}
+.writing-table-tools details[open]{display:grid;max-height:50dvh;overflow:auto}
+.writing-table-tools details[open] button{display:block;text-align:left;width:100%;white-space:nowrap}
+body.long-writing .writing-caption-edit{border:0;background:transparent;padding:2px 4px;cursor:pointer;max-width:100%}
+body.long-writing .writing-caption-edit:hover{background:var(--writing-tint)}
+
+body:not(.long-writing) .writing-caption-edit{border:0;background:transparent;padding:0;pointer-events:none}
+
+body.long-writing .writing-quick-format{flex:none;white-space:nowrap}
+.writing-inline-field :is(input,textarea):focus-visible{outline:2px solid var(--green);outline-offset:0}

@@ -1,14 +1,14 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),root=path.resolve(__dirname,'..'),electron=require('electron');
 if(typeof electron==='string'){
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const child=require('node:child_process').spawn(electron,['--headless','--no-sandbox','--disable-gpu',__filename],{env,stdio:'inherit',windowsHide:true});const timer=setTimeout(()=>child.kill(),90000);child.on('exit',code=>{clearTimeout(timer);process.exitCode=code??1;});
+ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const child=require('node:child_process').spawn(electron,process.env.FOMO_NAV_VISIBLE==='1'?['--no-sandbox','--disable-gpu',__filename,'--fomo-dev-preview']:['--headless','--no-sandbox','--disable-gpu',__filename],{env,stdio:'inherit',windowsHide:true});const timer=setTimeout(()=>child.kill(),90000);child.on('exit',code=>{clearTimeout(timer);process.exitCode=code??1;});
 }else{
  const {app,BrowserWindow}=electron,Core=require('../dist/core.js'),directory=fs.mkdtempSync(path.join(root,'work/writing-navigation-')),id='20261210120000-0000000000000013';process.env.MEMOFLOW_DATA_DIR=directory;app.setAppPath(root);fs.mkdirSync(path.join(directory,'data'));
  const now='2026-12-10T12:00:00Z';fs.writeFileSync(path.join(directory,'data/state.json'),JSON.stringify(Core.upgrade({memos:[{id,content:'测试文稿',html:'<p>测试文稿</p>',images:[],created:now,updated:now}]})));
  const ev=(w,code)=>w.webContents.executeJavaScript(code,true),pause=ms=>new Promise(r=>setTimeout(r,ms));async function wait(check){for(let i=0;i<220;i++){if(await check())return;await pause(30);}throw Error('Navigation test timed out');}
  async function press(w,key,modifiers=[]){w.focus();w.webContents.sendInputEvent({type:'keyDown',keyCode:key,modifiers});w.webContents.sendInputEvent({type:'keyUp',keyCode:key,modifiers});await pause(50);}
  app.whenReady().then(async()=>{
-  let main;await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;});await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'));await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});await wait(()=>ev(note,'document.querySelector("#noteContent").textContent.includes("测试文稿")'));await ev(note,'document.querySelector("#noteWritingMode").click();document.querySelector("#composeNote").click()');let compose;await wait(()=>{compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html'));return compose;});await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.memoEditor&&document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
+  let main;await wait(()=>{main=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/index.html'));return main;});await wait(()=>ev(main,'!!document.querySelector("#memos .memo")'));await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});await wait(()=>ev(note,'document.querySelector("#noteContent").textContent.includes("测试文稿")'));await ev(note,'document.querySelector("#editNoteHere").click();document.querySelector("#noteWritingMode").click();document.querySelector("#composeNote").click()');let compose;await wait(()=>{compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html'));return compose;});await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.memoEditor&&document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
   const html='<h1>写作</h1><p>Alpha alpha a.b axb</p><p>重点<strong>目标</strong>词 目标词</p><p>左<img data-image-index="0">右 <a data-memo-id="'+id+'" href="fomo://note/'+id+'">↗ 内部引用</a></p>';
   for(const [win,selector]of [[note,'#noteEditor'],[compose,'#composeEditor']]){
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(html)});document.querySelector('${selector}').memoEditor.focusTextBlock(1,0)`);
@@ -39,8 +39,21 @@ if(typeof electron==='string'){
    await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===12'));
    await ev(win,'document.querySelectorAll(".writing-outline nav button")[5].click()');
    await wait(()=>ev(win,'document.querySelector(".writing-outline [aria-current=location]")?.textContent==="章节 5"'));
+   await press(win,'F',['control']);
+   assert.ok(await ev(win,'!document.querySelector(".writing-search-bar").hidden&&!document.querySelector(".writing-outline").hidden'),'find keeps the outline open');
+   await press(win,'Escape');
+   assert.ok(await ev(win,'document.querySelector(".writing-search-bar").hidden&&!document.querySelector(".writing-outline").hidden'),'Escape closes only find');
    const offset=await ev(win,`(()=>{const mount=document.querySelector('${selector}');const scroll=mount.closest('.note-window-content')||mount;return mount.querySelectorAll('h2')[5].getBoundingClientRect().top-scroll.getBoundingClientRect().top;})()`);
    assert.ok(Math.abs(offset-24)<=2,'chapter top offset '+offset);
+   const chapterTop=()=>ev(win,`(()=>{const e=document.querySelector('${selector}'),s=e.closest('.note-window-content')||e;return e.querySelectorAll('h2')[5].getBoundingClientRect().top-s.getBoundingClientRect().top})()`);
+   await ev(win,'document.querySelector(".writing-outline>div button").click()');
+   assert.ok(Math.abs(await chapterTop()-offset)<=2,'closing outline preserves chapter position');
+   await ev(win,'document.querySelector(".writing-outline-toggle").click()');
+   assert.ok(Math.abs(await chapterTop()-offset)<=2,'opening outline preserves chapter position');
+   win.setContentSize(800,720);
+   await wait(()=>ev(win,'innerWidth===800'));
+   await pause(100);
+   assert.ok(Math.abs(await chapterTop()-offset)<=8,'resizing preserves chapter position');
    fs.writeFileSync(path.join(directory,selector.slice(1)+'-outline.png'),(await win.webContents.capturePage()).toPNG());
    await ev(win,'document.querySelector(".writing-outline>div button").click()');assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());

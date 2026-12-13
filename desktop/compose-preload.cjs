@@ -1,6 +1,8 @@
 ﻿'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('memoCompose',{
+  writingLibrary:(filter,query)=>ipcRenderer.invoke('compose:writing-library',filter,query),
+  openWriting:(kind,id)=>ipcRenderer.invoke('compose:open-writing',kind,id),
   onWindowState:callback=>ipcRenderer.on('writing-window:state',(_event,state)=>callback(state)),
   windowAction:action=>ipcRenderer.invoke('compose:window-action',action),
   onPreviewReload:callback=>ipcRenderer.on('dev-preview:reload',()=>callback()),

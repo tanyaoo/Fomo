@@ -1,5 +1,5 @@
 import {installWritingWindowControls} from './writing-window-controls.js';
-import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures} from './writing-structures.js';
+import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
 import {createSearchBar,createOutline} from './writing-navigation.js';
 import {createCodeTools} from './writing-code-tools.js';
@@ -240,7 +240,27 @@ function create(element,options={}){
     return tr;
   };
   const decorations=new Plugin({state:{init:(_,state)=>tagDecorations(state.doc),apply:(tr,previous)=>tr.docChanged?tagDecorations(tr.doc):previous.map(tr.mapping,tr.doc)},props:{decorations:state=>decorations.getState(state)}});
-  const imageParagraphs=new Plugin({props:{decorations:state=>{const items=[];state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.paragraph&&node.childCount===1&&node.firstChild.type===schema.nodes.memo_image){items.push(Decoration.node(pos,pos+node.nodeSize,{class:'image-paragraph'}));const caption=node.firstChild.attrs.caption;if(caption)items.push(Decoration.widget(pos+node.nodeSize,()=>{const label=document.createElement('div');label.className='writing-image-caption';label.textContent=caption;return label;},{side:-1,key:'caption-'+caption}));}});return DecorationSet.create(state.doc,items);}}});
+  let imageDecorationDoc,imageDecorationSet;
+  const imageParagraphs=new Plugin({props:{decorations:state=>{
+    if(state.doc===imageDecorationDoc)return imageDecorationSet;
+    const items=[];
+    state.doc.descendants((node,pos)=>{
+      if(node.type!==schema.nodes.paragraph||node.childCount!==1||node.firstChild.type!==schema.nodes.memo_image)return;
+      items.push(Decoration.node(pos,pos+node.nodeSize,{class:'image-paragraph'}));
+      const caption=node.firstChild.attrs.caption;
+      items.push(Decoration.widget(pos+node.nodeSize,(view,getPosition)=>{
+        const button=document.createElement('button');
+        button.type='button';button.className='writing-image-caption writing-caption-edit';
+        button.textContent=caption||'添加图片说明';button.dataset.empty=String(!caption);
+        button.setAttribute('aria-label',caption?'编辑图片说明':'添加图片说明');
+        button.onclick=()=>view.nodeDOM(getPosition()-2)?.dispatchEvent(new Event('writing-edit-caption'));
+        return button;
+      },{side:-1,key:'caption-'+caption,stopEvent:()=>true}));
+    });
+    imageDecorationDoc=state.doc;
+    return imageDecorationSet=DecorationSet.create(state.doc,items);
+  }}});
+
   const hintPlugin=new Plugin({state:{init:()=>null,apply:(tr,previous)=>{const update=tr.getMeta(hintPlugin);if(update!==undefined)return update;if(previous===null)return null;const pos=tr.docChanged?tr.mapping.map(previous.pos,1):previous.pos;return pos<0||pos>tr.doc.content.size?null:{...previous,pos};}},props:{decorations:state=>{const hint=hintPlugin.getState(state);if(!hint||hint.pos>state.doc.content.size)return null;return DecorationSet.create(state.doc,[Decoration.widget(hint.pos,()=>{const span=document.createElement('span');span.className='tag-inline-hint';span.textContent=hint.text;span.contentEditable='false';span.setAttribute('aria-hidden','true');return span;},{side:1,key:'inline-hint-'+hint.text})]);}}});
   const searchPlugin=new Plugin({state:{init:()=>({query:'',caseSensitive:false,matches:[],active:-1,truncated:false}),apply:(tr,previous)=>{
     const update=tr.getMeta(searchPlugin);if(!update&&!tr.docChanged)return previous;
@@ -265,7 +285,7 @@ function create(element,options={}){
     tr.insert(end,schema.nodes.paragraph.create());
     tr.setSelection(TextSelection.create(tr.doc,end+1));
   };
-  function editStructure(kind,pos){
+  function editStructure(kind,pos,anchor){
     if(!editable)return false;
     const original=view.state.doc;
     const selection=view.state.selection;
@@ -292,7 +312,7 @@ function create(element,options={}){
       });
     }
     const linkText=linkRange?original.textBetween(linkRange.from,linkRange.to):api.selectedText();
-    structureDialog(kind,{body:incoming?.attrs.body||existingLink?.href,text:linkText},(body,label)=>{
+    const apply=(body,label)=>{
       if(!editable||view.state.doc!==original)return false;
       const tr=view.state.tr.setSelection(selection);
       if(incoming){
@@ -334,7 +354,15 @@ function create(element,options={}){
         addWritingContinuation(tr,block);
       }
       return commitStructure(tr);
-    },()=>view.focus());
+    };
+    if(anchor&&incoming&&['math','footnote'].includes(kind)&&document.body.classList.contains('long-writing')){
+      return editWritingField(anchor,{label:kind==='math'?'编辑公式':'编辑脚注',value:incoming.attrs.body,apply:body=>{
+        if(!body)throw Error('请输入内容');
+        validateStructure(kind,body);
+        return apply(body);
+      },onClose:()=>view.focus()});
+    }
+    structureDialog(kind,{body:incoming?.attrs.body||existingLink?.href,text:linkText},apply,()=>view.focus());
     return true;
   }
   const structureViews={
@@ -344,7 +372,7 @@ function create(element,options={}){
       const paint=()=>{
         const {kind,body}=current.attrs;
         const headings=kind==='toc'&&ready?api.headings().map(h=>({...h,go:()=>api.goToHeading(h.pos)})):[];
-        paintBlock(dom,kind,body,headings,kind!=='toc'&&editable?()=>editStructure(kind,getPos()):null);
+        paintBlock(dom,kind,body,headings,kind!=='toc'&&editable?()=>editStructure(kind,getPos(),dom):null);
       };
       const refresh=()=>{if(current.attrs.kind==='toc')paint();};
       element.addEventListener('writing-document-change',refresh);paint();
@@ -353,7 +381,7 @@ function create(element,options={}){
     },
     writing_footnote(node,_view,getPos){
       const dom=document.createElement('button');dom.type='button';dom.contentEditable='false';dom.className='writing-footnote';
-      dom.onclick=()=>{if(editable)editStructure('footnote',getPos());};
+      dom.onclick=()=>{if(editable)editStructure('footnote',getPos(),dom);};
       const update=next=>{
         if(next.type!==node.type)return false;
         dom.dataset.writingFootnote=next.attrs.label;dom.textContent='['+next.attrs.label+']';
@@ -432,15 +460,16 @@ function create(element,options={}){
     state:EditorState.create({schema,plugins:[history(),keymap(bindings),inputRules({rules:[highlightInputRule,new InputRule(/\*\*([^*\s][^*]*)\*\*$/,inlineMark('strong')),new InputRule(/~~([^~]+)~~$/,inlineMark('strike')),new InputRule(/(?<!\*)\*([^*\s][^*\n]*)\*$/,inlineMark('em')),new InputRule(/`([^`\n]+)`$/,inlineMark('code')),ruleInput,textblockTypeInputRule(/^(#{1,6})\s$/,schema.nodes.heading,match=>({level:match[1].length})),wrappingInputRule(/^\s*([-+*])\s$/,schema.nodes.bullet_list),wrappingInputRule(/^(\d+)\.\s$/,schema.nodes.ordered_list,match=>({order:+match[1]})),wrappingInputRule(/^>\s$/,schema.nodes.blockquote),tableInput,textblockTypeInputRule(/^```([a-zA-Z0-9_+-]{0,40})\s$/,schema.nodes.code_block,match=>({language:match[1]}))]}),keymap(baseKeymap),decorations,imageParagraphs,hintPlugin,searchPlugin,tableEditing()]}),
     attributes:{role:'textbox','aria-label':'记录想法','aria-multiline':'true',spellcheck:'false'},
     nodeViews:{...structureViews,memo_image:(node,_view,getPos)=>{const dom=document.createElement('img');dom.className='editor-inline-image';dom.src=options.imageSource?.(node.attrs.index)||'';dom.alt=node.attrs.caption||'笔记图片';dom.draggable=true;
-dom.addEventListener('dblclick',event=>{
+const editCaption=()=>{
  if(!editable||!document.body.classList.contains('long-writing'))return;
- event.preventDefault();event.stopPropagation();
  const pos=getPos(),original=view.state.doc;
- structureDialog('caption',{body:node.attrs.caption},caption=>{
+ editWritingField(dom,{label:'图片说明',value:node.attrs.caption,apply:caption=>{
   if(!editable||view.state.doc!==original)return false;
   return commitStructure(view.state.tr.setNodeMarkup(pos,undefined,{...node.attrs,caption}));
- },()=>view.focus());
-});
+ },onClose:()=>view.focus()});
+};
+dom.addEventListener('dblclick',event=>{if(editable&&document.body.classList.contains('long-writing')){event.preventDefault();event.stopPropagation();editCaption();}});
+dom.addEventListener('writing-edit-caption',editCaption);
 return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.setAttribute('aria-label','引用笔记 '+node.attrs.id);const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};},task_item:(node,_view,getPos)=>{const dom=document.createElement('li'),button=document.createElement('button'),contentDOM=document.createElement('div');button.type='button';button.className='writing-task-check';button.contentEditable='false';button.setAttribute('aria-label','标记任务完成');button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>{if(!editable)return;const pos=getPos(),current=view.state.doc.nodeAt(pos);if(current?.type!==schema.nodes.task_item)return;view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos,undefined,{checked:!current.attrs.checked})));view.dispatch(closeHistory(view.state.tr));});dom.append(button,contentDOM);const update=next=>{if(next.type!==schema.nodes.task_item)return false;dom.dataset.taskItem='true';dom.dataset.checked=String(next.attrs.checked);button.setAttribute('aria-pressed',String(next.attrs.checked));button.setAttribute('aria-label',next.attrs.checked?'标记任务未完成':'标记任务完成');return true;};update(node);return {dom,contentDOM,update};}},
     editable:()=>editable,
     transformPastedHTML:html=>window.MemoMarkup.clean(html,{images:true,tables:options.preserveTablesOnPaste===true}),
@@ -491,7 +520,7 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
       },
       compositionend:()=>{setTimeout(()=>{if(!view.isDestroyed)options.onSelection?.();},0);return false;}
     },
-    dispatchTransaction:transaction=>{const result=view.state.applyTransaction(transaction);view.updateState(result.state);syncEmpty();if(result.transactions.some(tr=>tr.docChanged))element.dispatchEvent(new CustomEvent('writing-document-change'));if(result.transactions.some(tr=>tr.docChanged)||transaction.getMeta(searchPlugin)!==undefined)element.dispatchEvent(new CustomEvent('writing-search-change'));if(!ready||transaction.getMeta(hintPlugin)!==undefined||transaction.getMeta(searchPlugin)!==undefined&&!transaction.docChanged)return;if(result.transactions.some(tr=>tr.docChanged))options.onChange?.();else options.onSelection?.();}
+    dispatchTransaction:transaction=>{const result=view.state.applyTransaction(transaction);view.updateState(result.state);if(transaction.selectionSet)element.dispatchEvent(new Event('writing-selection-change'));syncEmpty();if(result.transactions.some(tr=>tr.docChanged))element.dispatchEvent(new CustomEvent('writing-document-change'));if(result.transactions.some(tr=>tr.docChanged)||transaction.getMeta(searchPlugin)!==undefined)element.dispatchEvent(new CustomEvent('writing-search-change'));if(!ready||transaction.getMeta(hintPlugin)!==undefined||transaction.getMeta(searchPlugin)!==undefined&&!transaction.docChanged)return;if(result.transactions.some(tr=>tr.docChanged))options.onChange?.();else options.onSelection?.();}
   });
   ready=true;element.classList.add('structured-editor');element.setAttribute('data-structured-editor','true');syncEmpty();
   function runHeading(level){
@@ -508,6 +537,11 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     else tr.doc.nodesBetween(current.from,current.to,(node,pos)=>{if(node.isTextblock){if(node.textContent.trim())targets.push({node,pos});return false;}});
     for(const {node,pos} of targets){if(node.childCount&&node.firstChild.type===schema.nodes.memo_image&&!node.textContent.trim())continue;tr.setBlockType(pos,pos+node.nodeSize,schema.nodes.heading,{level});}
     if(!tr.docChanged)return false;view.focus();view.dispatch(tr.scrollIntoView());return true;
+  }
+  let textDoc,plainText,displayText;
+  function documentText(display=false){
+    if(textDoc!==view.state.doc){textDoc=view.state.doc;plainText=undefined;displayText=undefined;}
+    return display?(displayText??=textOf(textDoc,true)):(plainText??=textOf(textDoc));
   }
   const api={
     focusCodeBlock(dom){if(!view.dom.contains(dom)||dom.tagName!=='PRE')return false;const pos=view.posAtDOM(dom,0);view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));view.focus();return true;},
@@ -534,6 +568,10 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     },
     inTable(){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--)if($from.node(depth).type===schema.nodes.table)return true;return false;},
     insertTable(rows=3,columns=3){if(!editable||!Number.isInteger(rows)||!Number.isInteger(columns)||rows<1||rows>100||columns<1||columns>20)return false;const header=schema.nodes.table_header,cell=schema.nodes.table_cell,row=schema.nodes.table_row,paragraph=()=>schema.nodes.paragraph.create();const content=Array.from({length:rows},(_,r)=>row.create(null,Array.from({length:columns},()=> (r?cell:header).create(null,paragraph())))),table=schema.nodes.table.create(null,content),following=schema.nodes.paragraph.create(),at=view.state.selection.from,replaced=view.state.selection.to-at,tr=view.state.tr.replaceSelectionWith(table);if(at+table.nodeSize-replaced<=tr.doc.content.size)tr.insert(at+table.nodeSize-replaced,following);view.dispatch(closeHistory(tr));view.focus();const firstCell=view.dom.querySelector('th p,td p');if(firstCell){const range=document.createRange();range.selectNodeContents(firstCell);range.collapse(true);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}return true;},
+    tableCell(){
+      const node=view.domAtPos(view.state.selection.head).node;
+      return (node.nodeType===1?node:node.parentElement)?.closest("td,th");
+    },
     tableCommand(name){const command={rowBefore:addRowBefore,rowAfter:addRowAfter,deleteRow,columnBefore:addColumnBefore,columnAfter:addColumnAfter,deleteColumn,deleteTable,headerRow:toggleHeaderRow}[name];if(!command)return false;return run(command);},
     headings(){const headings=[];view.state.doc.descendants((node,pos)=>{if(node.type===schema.nodes.heading)headings.push({level:node.attrs.level,text:node.textContent,pos});});return headings;},
     goToHeading(pos){
@@ -571,8 +609,8 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
       if(selection.empty){const $pos=selection.$from,mark=schema.marks.link.isInSet($pos.marks())||schema.marks.link.isInSet($pos.nodeAfter?.marks||[]);if(mark){let offset=$pos.start();$pos.parent.forEach(node=>{const end=offset+node.nodeSize;if(mark.isInSet(node.marks)&&offset<=to&&end>=from){from=Math.min(from,offset);to=Math.max(to,end);}offset=end;});}else if(href){tr.insertText(href,from);to=from+href.length;}}
       tr.removeMark(from,to,schema.marks.link);if(href)tr.addMark(from,to,schema.marks.link.create({href}));tr.setStoredMarks([]);view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;
     },
-    getText:()=>textOf(view.state.doc),
-    getDisplayText:()=>textOf(view.state.doc,true),
+    getText:()=>documentText(),
+    getDisplayText:()=>documentText(true),
     getHTML:()=>{const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.doc.content));return holder.innerHTML;},
     getImageIndexes(){const indexes=[];view.state.doc.descendants(node=>{if(node.type.name==='memo_image')indexes.push(node.attrs.index);});return indexes;},
     insertImage(index){if(!editable||!Number.isInteger(index)||index<0)return;view.focus();const node=schema.nodes.memo_image.create({index}),paragraph=schema.nodes.paragraph,tr=view.state.tr;const {$from}=tr.selection;if($from.parent.type===paragraph){const pos=$from.before(),block=paragraph.create(null,node);if($from.parent.content.size===0)tr.replaceWith(pos,pos+$from.parent.nodeSize,block);else{tr.replaceSelection(new Slice(Fragment.from(block),0,0));}}else tr.replaceSelectionWith(node);view.dispatch(tr.scrollIntoView());this.ensureCaretParagraph();},
@@ -653,7 +691,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   for(const [name,label]of [['heading4','四级标题'],['heading5','五级标题'],['heading6','六级标题'],['inlineCode','行内代码'],['codeblock','代码块'],['rule','分隔线'],['table','插入表格']])if(!menu.querySelector('[data-format='+name+']')){const b=document.createElement('button');b.type='button';b.dataset.format=name;b.title=label;b.setAttribute('aria-label',label);menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   if(!menu.querySelector('[data-format=taskList]')){const b=document.createElement('button');b.type='button';b.dataset.format='taskList';b.title='任务列表';b.setAttribute('aria-label','任务列表');menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
@@ -678,8 +716,83 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   }
   const toolPanel=tools.querySelector('div');
   createSearchBar(element,editor,{menu,enabled,toolPanel});
-  createOutline(element,editor,{enabled});
+  if(mode){
+    const format=document.createElement('details');
+    format.className='writing-quick-format';
+    const trigger=document.createElement('summary');
+    trigger.textContent='格式';
+    const actions=document.createElement('div');
+    format.append(trigger,actions);
+    const groups=[
+      [['paragraph','正文'],...Array.from({length:6},(_,i)=>['heading'+(i+1),'标题 '+(i+1)])],
+      [['list','项目列表'],['number','编号列表'],['taskList','待办列表'],['quote','引用']],
+      [['link','链接'],['image','图片'],['table','表格']]
+    ];
+    for(const commands of groups){
+      const group=document.createElement('div');
+      for(const [command,label] of commands){
+        const button=document.createElement('button');
+        button.type='button';button.textContent=label;button.dataset.quickFormat=command;
+        button.onclick=()=>{
+          if(!enabled())return;
+          format.open=false;
+          if(command==='link')openLink();
+          else if(command==='image')element.dispatchEvent(new CustomEvent('writing-insert-image',{bubbles:true}));
+          else{if(command==='table')editor.insertTable();else editor.command(command);onFormat();editor.focus();}
+        };
+        group.append(button);
+      }
+      actions.append(group);
+    }
+    mode.before(format);
+    const sync=()=>{format.hidden=!document.body.classList.contains('long-writing')||!enabled();if(format.hidden)format.open=false;};
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+    element.addEventListener('writing-document-change',sync);
+    document.addEventListener('pointerdown',event=>{if(!format.contains(event.target))format.open=false;});
+    format.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();format.open=false;trigger.focus();}});
+    sync();
+  }
+  createOutline(element,outlineEditor,{enabled:navigationEnabled});
   createCodeTools(element,editor,{menu,enabled});
+  const tableTools=document.createElement('div');
+  tableTools.className='writing-table-tools';tableTools.hidden=true;
+  tableTools.setAttribute('role','toolbar');tableTools.setAttribute('aria-label','表格工具');
+  const tableOptions=document.createElement('details'),tableTrigger=document.createElement('summary');
+  tableTrigger.textContent='表格';tableTrigger.setAttribute('aria-label','当前单元格的表格操作');tableOptions.append(tableTrigger);tableTools.append(tableOptions);
+  for(const [command,label] of [['rowAfter','下方添加行'],['columnAfter','右侧添加列'],['headerRow','切换表头'],['deleteRow','删除当前行'],['deleteColumn','删除当前列']]){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;
+    button.onmousedown=event=>event.preventDefault();
+    button.onclick=()=>{tableOptions.open=false;if(enabled())editor.tableCommand(command);};
+    tableOptions.append(button);
+  }
+  document.body.append(tableTools);
+  const tableScroller=element.closest('.note-window-content')||element;
+  let tableFrame;
+  const positionTableTools=()=>{
+    if(tableFrame)return;
+    tableFrame=requestAnimationFrame(()=>{
+      tableFrame=null;
+      const cell=editor.tableCell();
+      const bounds=tableScroller.getBoundingClientRect();
+      const rect=cell?.getBoundingClientRect();
+      const show=enabled()&&document.body.classList.contains('long-writing')&&
+        (tableTools.contains(document.activeElement)||cell&&element.contains(cell)&&rect.bottom>bounds.top&&rect.top<bounds.bottom);
+      tableTools.hidden=!show;
+      if(!show){tableOptions.open=false;return;}
+      if(!cell||!element.contains(cell)||tableOptions.open)return;
+      tableTools.style.left=Math.max(8,Math.min(rect.right-tableTools.offsetWidth,innerWidth-tableTools.offsetWidth-8))+'px';
+      tableTools.style.top=Math.max(bounds.top,rect.top-tableTools.offsetHeight-4)+'px';
+    });
+  };
+  tableOptions.onkeydown=event=>{
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();tableOptions.open=false;editor.focus();}
+  };
+  for(const name of ['writing-selection-change','writing-document-change','focusin','pointerup'])element.addEventListener(name,positionTableTools);
+  tableScroller.addEventListener('scroll',positionTableTools,{passive:true});
+  window.addEventListener('resize',positionTableTools);
+  document.addEventListener('pointerdown',event=>{if(!tableTools.contains(event.target)){tableOptions.open=false;positionTableTools();}});
+
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,onMarkdown,getDocument});
   menu.classList.add('writing-context-menu');menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','文字格式');
   const copyPasteRow=document.createElement('div');copyPasteRow.className='context-copy-row';copyPasteRow.setAttribute('role','group');copyPasteRow.setAttribute('aria-label','复制与粘贴为');
