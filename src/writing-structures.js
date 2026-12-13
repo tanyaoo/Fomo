@@ -112,3 +112,58 @@ export function structureDialog(kind,initial,apply,close){
   };
   document.body.append(dialog);dialog.showModal();(linkText||field).focus();
 }
+
+
+let closeInlineEditor;
+export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,onClose}){
+  if(!anchor?.isConnected)return false;
+  closeInlineEditor?.(false);
+  const form=document.createElement('form');
+  form.className='writing-inline-field';
+  form.setAttribute('aria-label',label);
+  form.innerHTML='<label><span></span></label><small role="status"></small><div><button type="button">取消</button><button type="submit">应用</button></div>';
+  const field=document.createElement(multiline?'textarea':'input');
+  field.value=value||'';field.maxLength=maxLength;
+  form.querySelector('label span').textContent=label;
+  form.querySelector('label').append(field);
+  document.body.append(form);
+  const scroller=anchor.closest('.note-window-content,#composeEditor');
+  const place=()=>{
+    if(!anchor.isConnected){close(false);return;}
+    const rect=anchor.getBoundingClientRect();
+    const {width,height}=form.getBoundingClientRect();
+    form.style.left=Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px';
+    const below=Math.min(rect.bottom,innerHeight)+6;
+    form.style.top=Math.max(48,below+height<innerHeight-8?below:Math.min(rect.top-height-6,innerHeight-height-8))+'px';
+  };
+  const close=(focus=true)=>{
+    if(closeInlineEditor!==close)return;
+    closeInlineEditor=null;
+    window.removeEventListener('resize',place);
+    scroller?.removeEventListener('scroll',place);
+    window.removeEventListener('keydown',onKey,true);
+    form.remove();
+    if(focus)onClose?.();
+  };
+  const onKey=event=>{
+    if(!form.contains(event.target)||event.isComposing||event.keyCode===229)return;
+    event.stopImmediatePropagation();
+    if(event.key==='Escape'){event.preventDefault();close();}
+    if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();form.requestSubmit();}
+  };
+  closeInlineEditor=close;
+  window.addEventListener('resize',place);
+  scroller?.addEventListener('scroll',place,{passive:true});
+  window.addEventListener('keydown',onKey,true);
+  form.querySelector('button').onclick=()=>close();
+  form.onsubmit=event=>{
+    event.preventDefault();
+    try{
+      if(!apply(field.value.trim()))throw Error('无法应用修改，请重新打开编辑');
+      close();
+    }catch(error){form.querySelector('[role=status]').textContent=error.message;place();}
+  };
+  place();
+  field.focus({preventScroll:true});
+  return true;
+}

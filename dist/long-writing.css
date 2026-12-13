@@ -348,3 +348,30 @@ body.long-writing .writing-quick-format:not([hidden]){display:block;position:rel
 .writing-library-rows{display:grid;gap:2px;min-width:0}
 .writing-library-rows button{min-width:0;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .writing-library small{display:block;padding:5px 8px}
+
+
+.writing-inline-field,.writing-table-tools{
+ position:fixed;z-index:26;box-sizing:border-box;background:var(--writing-page);
+ color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:8px;
+ box-shadow:0 4px 16px #0002;font:12px/1.5 var(--memo-font-family,sans-serif);
+}
+.writing-inline-field{width:min(340px,calc(100vw - 16px));padding:10px;max-height:calc(100dvh - 56px);overflow:auto}
+.writing-inline-field label{display:grid;gap:6px}
+.writing-inline-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:7px;border:1px solid var(--writing-rule);border-radius:5px;background:var(--writing-tint);color:inherit;font:inherit}
+.writing-inline-field textarea{resize:vertical;min-height:64px;max-height:35dvh}
+.writing-inline-field>div{display:flex;justify-content:flex-end;gap:5px;margin-top:7px}
+.writing-inline-field small{color:var(--writing-ink);overflow-wrap:anywhere}
+.writing-inline-field button,.writing-table-tools :is(summary,button){border:0;border-radius:5px;padding:4px 7px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.writing-inline-field button[type=submit],.writing-table-tools :is(summary,button):hover{background:var(--writing-tint)}
+.writing-table-tools[hidden],body:not(.long-writing) :is(.writing-table-tools,.writing-inline-field,.writing-caption-edit[data-empty=true]){display:none!important}
+.writing-table-tools summary{list-style:none}
+.writing-table-tools summary::-webkit-details-marker{display:none}
+.writing-table-tools details[open]{display:grid;max-height:50dvh;overflow:auto}
+.writing-table-tools details[open] button{display:block;text-align:left;width:100%;white-space:nowrap}
+body.long-writing .writing-caption-edit{border:0;background:transparent;padding:2px 4px;cursor:pointer;max-width:100%}
+body.long-writing .writing-caption-edit:hover{background:var(--writing-tint)}
+
+body:not(.long-writing) .writing-caption-edit{border:0;background:transparent;padding:0;pointer-events:none}
+
+body.long-writing .writing-quick-format{flex:none;white-space:nowrap}
+.writing-inline-field :is(input,textarea):focus-visible{outline:2px solid var(--green);outline-offset:0}
