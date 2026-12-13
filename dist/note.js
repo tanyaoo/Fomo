@@ -1,5 +1,64 @@
 (() => {
   // src/writing-navigation.js
+  function createReadingSearch(root, scroller) {
+    let query = "", caseSensitive = false, matches = [], active = -1, truncated = false;
+    const paint = () => {
+      CSS.highlights.set("writing-reading-hits", new Highlight(...matches));
+      CSS.highlights.set("writing-reading-current", new Highlight(...active >= 0 ? [matches[active]] : []));
+    };
+    return {
+      searchState: () => ({ query, caseSensitive, count: matches.length, active, truncated }),
+      setSearch(value, sensitive = false) {
+        query = value;
+        caseSensitive = sensitive;
+        matches = [];
+        active = -1;
+        truncated = false;
+        if (query) {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (node2) => node2.parentElement.closest("button,script,style,.katex-mathml") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+          const nodes = [];
+          let text = "", node;
+          while (node = walker.nextNode()) {
+            nodes.push({ node, start: text.length });
+            text += node.textContent;
+          }
+          const escaped = Array.from(query, (character) => "\\^$.*+?()[]{}|".includes(character) ? "\\" + character : character).join("");
+          const pattern = new RegExp(escaped, sensitive ? "gu" : "giu");
+          for (const match of text.matchAll(pattern)) {
+            if (matches.length === 2e3) {
+              truncated = true;
+              break;
+            }
+            const from = match.index, to = from + match[0].length;
+            const first = nodes.findLast((item) => item.start <= from), last = nodes.findLast((item) => item.start < to);
+            if (!first || !last) continue;
+            const range = document.createRange();
+            range.setStart(first.node, from - first.start);
+            range.setEnd(last.node, to - last.start);
+            matches.push(range);
+          }
+          active = matches.length ? 0 : -1;
+        }
+        paint();
+        return this.searchState();
+      },
+      nextSearch(direction = 1) {
+        if (!matches.length) return false;
+        active = (active + direction + matches.length) % matches.length;
+        paint();
+        scroller.scrollTop += matches[active].getBoundingClientRect().top - scroller.getBoundingClientRect().top - 32;
+        return true;
+      },
+      getSelection: () => null,
+      restoreSelection: () => {
+      },
+      selectedText: () => getSelection()?.toString() || "",
+      focus() {
+        root.setAttribute("tabindex", "-1");
+        root.focus({ preventScroll: true });
+      }
+    };
+  }
   function captureWritingPosition(scroller, root) {
     const top = scroller.getBoundingClientRect().top;
     const blocks = [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0);
@@ -159,10 +218,13 @@
       const button = $("#noteSaveStatus");
       button.hidden = !longMode || !editing || !state;
       button.dataset.state = state || "";
-      button.textContent = state === "saving" ? "\u6B63\u5728\u4FDD\u5B58\u2026" : state === "saved" ? "\u5DF2\u4FDD\u5B58" : state === "error" ? "\u4FDD\u5B58\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "";
+      button.textContent = state === "saving" ? "\u6B63\u5728\u4FDD\u5B58\u2026" : state === "committed" ? "\u6587\u7A3F\u5DF2\u4FDD\u5B58" : state === "saved" ? "\u8349\u7A3F\u5DF2\u5907\u4EFD" : state === "error" ? "\u4FDD\u5B58\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "";
       button.disabled = state !== "error";
-      if (state === "saved") savedStatusTimer = setTimeout(() => {
-        if (button.dataset.state === "saved") button.hidden = true;
+      button.title = button.textContent;
+      button.setAttribute("aria-label", button.textContent);
+      button.innerHTML = state === "error" ? "!" : state === "saving" ? "\u25CC" : "\u2713";
+      if (state === "saved" || state === "committed") savedStatusTimer = setTimeout(() => {
+        if (button.dataset.state === state) button.hidden = true;
       }, 2200);
     }
     function queueDraft() {
@@ -254,17 +316,31 @@
         return Math.max(0, readingHeadings().findLastIndex((node) => node.getBoundingClientRect().top <= top));
       }
     };
+    const readingSearch = createReadingSearch($("#noteContent"), document.querySelector(".note-window-content"));
+    const searchEditor = new Proxy(memoEditor, { get(target, key) {
+      const owner = editing ? target : readingSearch;
+      const value = owner[key];
+      return typeof value === "function" ? value.bind(owner) : value;
+    } });
     const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getDocument: () => MemoEditor.imageDocument(memoEditor, editImages), onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, outlineEditor, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
+    }, enabled: () => editing && !saving && !reading, outlineEditor, searchEditor, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
     const finishEditing = document.createElement("button");
     finishEditing.id = "finishNoteEditing";
     finishEditing.type = "button";
     finishEditing.hidden = true;
+    const readingToggle = document.createElement("button");
+    readingToggle.id = "writingReadEdit";
+    readingToggle.type = "button";
+    readingToggle.onclick = () => {
+      if (editing) finishEditing.click();
+      else startEditing();
+    };
+    $("#noteWritingMode").before(readingToggle);
     $("#closeNote").before(finishEditing);
     MemoEditor.installWritingWindowControls(window.memoNote);
     const fontZoom = MemoEditor.createFontZoom();
@@ -402,7 +478,10 @@
       }
     }
     function showEditing(on) {
+      readingSearch.setSearch("");
+      memoEditor.setSearch("");
       editing = on;
+      syncReadEdit();
       finishEditing.hidden = !on || !longMode;
       if (!on) {
         dirty = false;
@@ -439,9 +518,11 @@
       fragment.querySelectorAll("a[data-memo-id]").forEach((link) => link.textContent = "fomo://note/" + link.dataset.memoId);
       return { index, offset: fragment.textContent.length };
     }
+    let retainedEdit = null;
     function startEditing(position = null) {
       if (!currentMemo || currentMemo.deleted || !memoEditor) return;
       if (editing || saving) return;
+      const explicitPosition = !!position;
       const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteContent")) : null;
       if (!position && anchor?.block) {
         const selector = "p,h1,h2,h3,h4,h5,h6,pre,li:not(:has(p,h1,h2,h3,h4,h5,h6,pre))";
@@ -473,17 +554,20 @@
       memoEditor.setEditable(true);
       showEditing(true);
       renderEditImages();
-      memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
+      const resume = retainedEdit && retainedEdit.id === currentMemo.id && retainedEdit.html === (currentMemo.html || "");
+      if (!resume) memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html || MemoEditor.plainHTML(currentMemo.content), editImages));
       dirty = false;
       draftReady = true;
       setNoteSaveStatus("");
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
+      if (resume && !explicitPosition) memoEditor.restoreSelection(retainedEdit.selection);
       if (anchor) restoreWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor"), anchor);
     }
     const noteScroller = $(".note-window-content");
     async function returnToReading(scrollTop) {
       const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor")) : null;
+      retainedEdit = currentMemo && MemoEditor.imageDocument(memoEditor, editImages).html === (currentMemo.html || "") ? { id: currentMemo.id, html: currentMemo.html || "", selection: memoEditor.getSelection() } : null;
       showEditing(false);
       currentMemo = null;
       await load();
@@ -516,7 +600,7 @@
           syncNativeState();
         } else await returnToReading(scrollTop);
         $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
-        setNoteSaveStatus("saved");
+        setNoteSaveStatus("committed");
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         }, 1800);
@@ -584,7 +668,15 @@
         actions.hidden = false;
       }
     }
+    function syncReadEdit() {
+      readingToggle.hidden = !longMode;
+      readingToggle.disabled = saving || reading || !!currentMemo?.deleted;
+      readingToggle.title = editing ? "\u5B8C\u6210\u7F16\u8F91\u5E76\u9605\u8BFB" : "\u7F16\u8F91\u6587\u7A3F";
+      readingToggle.setAttribute("aria-label", readingToggle.title);
+      readingToggle.innerHTML = editing ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m5 12 4 4L19 6"/></svg>' : window.memoIcons.edit || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>';
+    }
     function updateWritingMode() {
+      syncReadEdit();
       finishEditing.hidden = !editing || !longMode;
       placeSaveActions();
       const button = $("#noteWritingMode");
@@ -600,7 +692,7 @@
       if (draftError) {
         setNoteSaveStatus("saving");
         queueDraft();
-      }
+      } else void saveEditing({ keepEditing: true });
     };
     $("#noteWritingMode").onclick = async () => {
       const button = $("#noteWritingMode");
@@ -676,6 +768,7 @@
     }
     function syncEditControls() {
       syncNativeState();
+      syncReadEdit();
       $("#saveNote").disabled = saving || reading;
       $("#cancelNote").disabled = saving;
       $("#noteImage").disabled = saving || reading;

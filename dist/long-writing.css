@@ -375,3 +375,27 @@ body:not(.long-writing) .writing-caption-edit{border:0;background:transparent;pa
 
 body.long-writing .writing-quick-format{flex:none;white-space:nowrap}
 .writing-inline-field :is(input,textarea):focus-visible{outline:2px solid var(--green);outline-offset:0}
+
+
+/* Navigation occupies its own band and leaves the article unobstructed. */
+body.fomo-shell.long-writing #writingReadEdit{order:35;width:30px;min-width:30px;height:30px;padding:6px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center}
+body.fomo-shell #writingReadEdit[hidden]{display:none!important}
+body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){width:24px;min-width:24px;padding:0;font-size:14px}
+body.fomo-shell.long-writing .writing-search-bar{top:48px;left:12px;right:12px;width:auto;box-sizing:border-box;border-radius:0;border:0;border-bottom:1px solid var(--writing-rule);box-shadow:none;background:var(--writing-page);padding:8px 12px;animation:none}
+body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(48px + var(--writing-search-height,0px))}
+body.fomo-shell.note-window.long-writing.writing-search-open .note-window-content{margin-top:var(--writing-search-height,0px);height:calc(100dvh - 48px - var(--writing-search-height,0px))}
+body.fomo-shell.long-writing.writing-search-open .writing-outline{top:calc(54px + var(--writing-search-height,0px));max-height:calc(100dvh - 70px - var(--writing-search-height,0px))}
+body.fomo-shell.long-writing .writing-outline nav button[hidden]{display:none!important}
+.writing-outline-disclosure{display:inline-grid;place-items:center;width:20px;height:22px;vertical-align:middle;margin-left:-5px;margin-right:2px}
+.writing-outline-disclosure svg{width:10px!important;height:10px!important}
+.writing-outline button[aria-expanded=false] .writing-outline-disclosure svg{transform:rotate(-90deg)}
+::highlight(writing-reading-hits){background:color-mix(in srgb,#4d9169 25%,transparent);color:inherit}
+::highlight(writing-reading-current){background:#c5a447;color:#151914}
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open.writing-search-open #trayComposer{top:calc(60px + min(180px,30dvh) + var(--writing-search-height,0px))}
+ body.fomo-shell.note-window.long-writing.writing-outline-open.writing-search-open .note-window-content{margin-top:calc(min(180px,30dvh) + var(--writing-search-height,0px));height:calc(100dvh - 60px - min(180px,30dvh) - var(--writing-search-height,0px))}
+}
+
+body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{top:48px;left:12px;right:12px;width:auto}
+body.fomo-shell.long-writing.writing-reading .writing-quick-format{display:none!important}
+body.fomo-shell.long-writing.writing-reading .writing-save-actions{display:none!important}
