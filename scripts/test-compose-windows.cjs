@@ -49,8 +49,7 @@ if(!process.versions.electron){
       const original=compose.window.getBounds(),selection=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection()');
       await ev(compose,'document.querySelector("#newCompose").click()');await wait(()=>compose.sessions.size===2);
       const second=[...compose.sessions].find(s=>s!==compose);await ready(second);
-      await ready(second);
-    assert.equal(await text(second),'');assert.equal(await text(compose),'第一篇未发布草稿');
+      assert.equal(await text(second),'');assert.equal(await text(compose),'第一篇未发布草稿');
       assert.deepEqual(compose.window.getBounds(),original);assert.deepEqual(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection()'),selection);
       const next=second.window.getBounds(),area=screen.getDisplayMatching(original).workArea;
       assert.equal(next.x,Math.min(original.x+original.width+12,area.x+area.width-next.width));
@@ -74,6 +73,7 @@ if(!process.versions.electron){
     await Promise.all([...compose.sessions].map(s=>ev(s,'document.querySelector("#send").click()')));
     await wait(async()=>(await store.readState()).memos.length===3);
     await wait(()=>[...compose.sessions].filter(session=>session.window).length===1&&!!second.window);
+    await ready(second);
     assert.equal(await text(second),'第二篇独立草稿');
     second.window.close();
     await wait(()=>!compose.hasOpenWindows());
