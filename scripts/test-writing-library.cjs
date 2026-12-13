@@ -26,10 +26,11 @@ if(typeof electron==='string'){
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows [aria-current=page]").textContent.includes("当前文稿")'));
     await ev(note,'document.querySelector(".writing-library-action").click()');
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===68'));
+    note.show();note.focus();await pause(100);
     await ev(note,'document.querySelector(".writing-library-rows button").focus();document.querySelector(".writing-library-rows").dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true,cancelable:true}))');
-    assert.ok(await ev(note,'document.activeElement===document.querySelector(".writing-library-rows").lastElementChild'));
+    await wait(()=>ev(note,'document.activeElement===document.querySelector(".writing-library-rows").lastElementChild'));
     await ev(note,'document.querySelector(".writing-library input").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true}))');
-    assert.ok(await ev(note,'document.activeElement===document.querySelector(".writing-library-rows").firstElementChild'));
+    await wait(()=>ev(note,'document.activeElement===document.querySelector(".writing-library-rows").firstElementChild'));
 
     if(process.env.FOMO_LIBRARY_VISIBLE==='1'){
       const themeStore=new FileStore(path.join(directory,'data'));
