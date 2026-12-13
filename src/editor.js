@@ -678,6 +678,42 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   }
   const toolPanel=tools.querySelector('div');
   createSearchBar(element,editor,{menu,enabled,toolPanel});
+  if(mode){
+    const format=document.createElement('details');
+    format.className='writing-quick-format';
+    const trigger=document.createElement('summary');
+    trigger.textContent='格式';
+    const actions=document.createElement('div');
+    format.append(trigger,actions);
+    const groups=[
+      [['paragraph','正文'],...Array.from({length:6},(_,i)=>['heading'+(i+1),'标题 '+(i+1)])],
+      [['list','项目列表'],['number','编号列表'],['taskList','待办列表'],['quote','引用']],
+      [['link','链接'],['image','图片'],['table','表格']]
+    ];
+    for(const commands of groups){
+      const group=document.createElement('div');
+      for(const [command,label] of commands){
+        const button=document.createElement('button');
+        button.type='button';button.textContent=label;button.dataset.quickFormat=command;
+        button.onclick=()=>{
+          if(!enabled())return;
+          format.open=false;
+          if(command==='link')openLink();
+          else if(command==='image')element.dispatchEvent(new CustomEvent('writing-insert-image',{bubbles:true}));
+          else{if(command==='table')editor.insertTable();else editor.command(command);onFormat();editor.focus();}
+        };
+        group.append(button);
+      }
+      actions.append(group);
+    }
+    mode.before(format);
+    const sync=()=>{format.hidden=!document.body.classList.contains('long-writing')||!enabled();if(format.hidden)format.open=false;};
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+    element.addEventListener('writing-document-change',sync);
+    document.addEventListener('pointerdown',event=>{if(!format.contains(event.target))format.open=false;});
+    format.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();format.open=false;trigger.focus();}});
+    sync();
+  }
   createOutline(element,outlineEditor,{enabled:navigationEnabled});
   createCodeTools(element,editor,{menu,enabled});
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,onMarkdown,getDocument});

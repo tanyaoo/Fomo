@@ -28,6 +28,14 @@ class ComposeWindow {
     handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
     handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
     handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
+    handle('compose:writing-library',(event,filter,query)=>{authorize(event);return require('./writing-library.cjs').listWriting(this.manager.getStore(),filter,query);});
+    handle('compose:open-writing',async(event,kind,id)=>{
+      authorize(event);
+      if(kind==='compose')return this.manager.openWritingDraft(id,this.window.getBounds());
+      const state=await this.getStore().readState();
+      if(kind!=='note'||!state.memos.some(note=>note.id===id&&!note.deleted))throw Error('文稿已不存在');
+      return this.onShowPublished(id,this.window.getBounds());
+    });
     handle('compose:recent-writing',async event=>{authorize(event);const state=await this.getStore().readState();return state.memos.filter(m=>!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created)).slice(0,12).map(m=>({id:m.id,title:(m.content||'').split(/\r?\n/).map(s=>s.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,50)||'图片文稿',updated:m.updated||m.created}));});
     handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
     handle('compose:close',event=>{authorize(event);this.close();return true;});
@@ -60,6 +68,21 @@ class ComposeWindow {
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
       try{return await session.open(null,anchor);}catch(error){session.close();manager.sessions.delete(session);throw error;}
     });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
+  }
+  async openWritingDraft(id,anchor){
+    const {SESSION}=require('./writing-library.cjs');
+    if(typeof id!=='string'||(id!==''&&!SESSION.test(id)))throw Error('草稿无效');
+    if(!this.canOpen())return false;
+    if(id==='')return this.open(null,anchor,false);
+    const active=[...this.sessions].find(session=>session.sessionId===id);
+    if(active)return active.open(null,anchor,false);
+    const store=new FileStore(path.join(this.getStore().directory,'compose-drafts',id));
+    const draft=await store.readComposeDraft();
+    if(!draft||(!draft.content.trim()&&!draft.images.length))throw Error('草稿已不存在');
+    const existing=[...this.sessions].find(session=>session.sessionId===id);
+    if(existing)return existing.open(null,anchor,false);
+    const session=new ComposeWindow({...this.options,manager:this,sessionId:id});
+    return session.open(null,anchor,false);
   }
   async restoreWindows(anchor){
     if(this.manager!==this||this.recovering)return;this.recovering=true;

@@ -41,9 +41,58 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel}){
 
 export function createOutline(element,editor,{enabled}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
- const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文章大纲';toggle.setAttribute('aria-label','文章大纲');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
  const nav=panel.querySelector('nav'),scroller=element.closest('.note-window-content')||element;let headings=[],signature='',timer,frame;
+ const welcome=panel.querySelector('p');
+ const library=document.createElement('section');
+ library.className='writing-library';library.hidden=true;
+ library.innerHTML='<input type="search" aria-label="搜索文稿" placeholder="搜索文稿"><div class="writing-library-filters" aria-label="筛选文稿"></div><div class="writing-library-rows"></div><small role="status"></small>';
+ panel.append(library);
+ const header=panel.firstElementChild,tabs=document.createElement('span');
+ tabs.className='writing-sidebar-tabs';
+ header.querySelector('strong').remove();
+ header.append(tabs);
+ const outlineTab=document.createElement('button'),libraryTab=document.createElement('button');
+ for(const [button,label] of [[outlineTab,'大纲'],[libraryTab,'文稿']]){
+   button.type='button';button.textContent=label;tabs.append(button);
+ }
+ const bridge=window.memoCompose||window.memoNote;
+ const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
+ let filter='recent',request=0,searchTimer;
+ async function loadLibrary(){
+   const revision=++request;
+   status.textContent='正在读取…';rows.replaceChildren();
+   try{
+     const result=await bridge.writingLibrary(filter,query.value);
+     if(revision!==request)return;
+     for(const row of result.rows){
+       const button=document.createElement('button');
+       button.type='button';button.textContent=row.title;button.title=row.title;
+       button.onclick=async()=>{
+         try{if(!await bridge.openWriting(row.kind,row.id))throw Error('当前无法打开文稿');}
+         catch(error){status.textContent=error.message;}
+       };
+       rows.append(button);
+     }
+     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?'':'没有匹配的文稿';
+   }catch(error){if(revision===request)status.textContent=error.message;}
+ }
+ const filters=library.querySelector('.writing-library-filters');
+ for(const [value,label] of [['recent','最近'],['drafts','草稿'],['favorites','收藏']]){
+   const button=document.createElement('button');
+   button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(value===filter));
+   button.onclick=()=>{filter=value;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
+   filters.append(button);
+ }
+ query.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadLibrary,130);};
+ const showTab=showLibrary=>{
+   library.hidden=!showLibrary;nav.hidden=showLibrary;welcome.hidden=showLibrary||headings.length>0;
+   outlineTab.setAttribute('aria-pressed',String(!showLibrary));libraryTab.setAttribute('aria-pressed',String(showLibrary));
+   if(showLibrary)void loadLibrary();else refresh();
+ };
+ outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);
+ outlineTab.setAttribute('aria-pressed','true');libraryTab.setAttribute('aria-pressed','false');
  let current=-1, jump=null;
  const root=()=>scroller.querySelector('#noteContent:not([hidden])')||element.querySelector('.ProseMirror')||element;
  const position=()=>captureWritingPosition(scroller,root());
@@ -73,10 +122,10 @@ export function createOutline(element,editor,{enabled}){
      if(button){const rect=button.getBoundingClientRect();if(rect.bottom>bounds.bottom)panel.scrollTop+=rect.bottom-bounds.bottom;else if(rect.top<bounds.top)panel.scrollTop+=rect.top-bounds.top;}
    }
  };
- const refresh=()=>{if(panel.hidden)return;headings=editor.headings();const next=JSON.stringify(headings);if(next!==signature){signature=next;current=-1;jump=null;const selected=[...nav.children].indexOf(document.activeElement);nav.replaceChildren();for(const heading of headings){const b=document.createElement('button');b.type='button';b.textContent=heading.text||'未命名标题';b.title=b.textContent;b.dataset.level=String(heading.level);b.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';b.dataset.position=String(heading.pos);b.onclick=()=>{if(editor.goToHeading(heading.pos)){jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();}};nav.append(b);}if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();}panel.querySelector('p').hidden=headings.length>0;mark();};
+ const refresh=()=>{if(panel.hidden)return;headings=editor.headings();const next=JSON.stringify(headings);if(next!==signature){signature=next;current=-1;jump=null;const selected=[...nav.children].indexOf(document.activeElement);nav.replaceChildren();for(const heading of headings){const b=document.createElement('button');b.type='button';b.textContent=heading.text||'未命名标题';b.title=b.textContent;b.dataset.level=String(heading.level);b.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';b.dataset.position=String(heading.pos);b.onclick=()=>{if(editor.goToHeading(heading.pos)){jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();}};nav.append(b);}if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();}welcome.hidden=!library.hidden||headings.length>0;mark();};
  const close=()=>{const previous=position();document.body.classList.remove('writing-outline-open');panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});restore(previous);anchor=position();};
  const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
- toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();refresh();(nav.querySelector('[aria-current]')||nav.querySelector('button')||panel.querySelector('div button')).focus({preventScroll:true});};panel.querySelector('button').onclick=close;
+ toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden);(library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children],index=buttons.indexOf(document.activeElement);let next;if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
  panel.addEventListener('keydown',event=>{
    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}

@@ -6,9 +6,17 @@ const {FloatTray}=require('./float-tray.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const VIEW='fomo://app/note.html';
 class NoteWindows {
-  constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds}){
+  constructor({root,getStore,onEdit,onCompose,onSaved,getComposeBounds,onOpenWritingDraft}){
     this.root=root;this.getStore=getStore;this.onEdit=onEdit;this.onCompose=onCompose;this.getComposeBounds=getComposeBounds;this.onSaved=onSaved;this.windows=new Map();this.floatTray=new FloatTray({root,getStore,onOpen:id=>this.open(id,false)});
     const authorize=event=>{const entry=this.windows.get(event.sender.id);if(!entry||event.senderFrame!==entry.window.webContents.mainFrame||event.senderFrame.url!==VIEW)throw Error('拒绝非笔记窗口请求');return entry;};
+    ipcMain.handle('note-window:writing-library',(event,filter,query)=>{authorize(event);return require('./writing-library.cjs').listWriting(this.getStore(),filter,query);});
+    ipcMain.handle('note-window:open-writing',async(event,kind,id)=>{
+      const entry=authorize(event);
+      if(kind==='compose')return onOpenWritingDraft(id,entry.window.getBounds());
+      const state=await this.getStore().readState();
+      if(kind!=='note'||!state.memos.some(note=>note.id===id&&!note.deleted))throw Error('文稿已不存在');
+      return this.open(id,false);
+    });
     ipcMain.handle('note-window:window-action',(event,action)=>require('./writing-window-controls.cjs').windowAction(authorize(event).window,action));
     ipcMain.handle('note-window:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
     ipcMain.handle('note-window:write-clipboard',(event,payload)=>{authorize(event);return require('./writing-files.cjs').writeClipboard(payload);});
