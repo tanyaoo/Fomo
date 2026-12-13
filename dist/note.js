@@ -1,4 +1,22 @@
 (() => {
+  // src/writing-navigation.js
+  function captureWritingPosition(scroller, root) {
+    const top = scroller.getBoundingClientRect().top;
+    const blocks = [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0);
+    const index = blocks.findIndex((node) => node.getBoundingClientRect().bottom > top + 1);
+    const block = blocks[index], rect = block?.getBoundingClientRect();
+    return { block, index, offset: rect ? (top - rect.top) / rect.height : 0, scrollTop: scroller.scrollTop };
+  }
+  function restoreWritingPosition(scroller, root, position) {
+    const block = position.block?.parentElement === root ? position.block : [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0)[position.index];
+    if (!block) {
+      scroller.scrollTop = position.scrollTop;
+      return;
+    }
+    const rect = block.getBoundingClientRect();
+    scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top + rect.height * position.offset;
+  }
+
   // src/note-metadata.js
   function absoluteNoteDate(value) {
     const d = new Date(value);
@@ -424,6 +442,13 @@
     function startEditing(position = null) {
       if (!currentMemo || currentMemo.deleted || !memoEditor) return;
       if (editing || saving) return;
+      const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteContent")) : null;
+      if (!position && anchor?.block) {
+        const selector = "p,h1,h2,h3,h4,h5,h6,pre,li:not(:has(p,h1,h2,h3,h4,h5,h6,pre))";
+        const block = anchor.block.matches(selector) ? anchor.block : anchor.block.querySelector(selector);
+        const index = [...$("#noteContent").querySelectorAll(selector)].filter((node) => !node.closest(".annotation-parent")).indexOf(block);
+        if (index >= 0) position = { index, offset: 0 };
+      }
       let sourceLine = 0;
       if (position && currentMemo.annotationOf) {
         const normalized = window.MemoMarkup.referenceBody(currentMemo);
@@ -454,15 +479,18 @@
       setNoteSaveStatus("");
       syncNativeState();
       memoEditor.focusTextBlock((position?.index ?? 0) + sourceLine, position?.offset ?? 0);
+      if (anchor) restoreWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor"), anchor);
     }
     const noteScroller = $(".note-window-content");
     async function returnToReading(scrollTop) {
+      const anchor = longMode ? captureWritingPosition(noteScroller, $("#noteEditor").querySelector(".ProseMirror") || $("#noteEditor")) : null;
       showEditing(false);
       currentMemo = null;
       await load();
       if (editing || !currentMemo) return;
       updateWritingMode();
-      noteScroller.scrollTop = scrollTop;
+      if (anchor) restoreWritingPosition(noteScroller, $("#noteContent"), anchor);
+      else noteScroller.scrollTop = scrollTop;
       $("#noteEditor").dispatchEvent(new Event("writing-document-change"));
       $("#noteWritingMode").focus({ preventScroll: true });
     }

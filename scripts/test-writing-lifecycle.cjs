@@ -9,7 +9,7 @@ if(typeof electron==='string'){
  const {app,BrowserWindow}=electron,Core=require('../dist/core.js');
  const dir=fs.mkdtempSync(path.join(root,'work/writing-lifecycle-'));process.env.MEMOFLOW_DATA_DIR=dir;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);fs.mkdirSync(path.join(dir,'data'));
  const id='20261213080000-0000000000000001',now=new Date().toISOString();
- fs.writeFileSync(path.join(dir,'data/state.json'),JSON.stringify(Core.upgrade({memos:[{id,content:'原有文稿',html:'<h1>原有文稿</h1><p>原文保留</p>',images:[],created:now,updated:now}]})));
+ fs.writeFileSync(path.join(dir,'data/state.json'),JSON.stringify(Core.upgrade({memos:[{id,content:'原有文稿',html:'<h1>原有文稿</h1>'+('<p>原文保留</p>'.repeat(55))+'<h2>阅读定位</h2>'+('<p>原文保留</p>'.repeat(55)),images:[],created:now,updated:now}]})));
  const pause=ms=>new Promise(r=>setTimeout(r,ms)),ev=(w,c)=>w.webContents.executeJavaScript(c,true);
  async function wait(f){for(let i=0;i<200;i++){if(await f())return;await pause(30);}throw Error('lifecycle timeout');}
  let reopen;electron.globalShortcut.register=(key,callback)=>{if(key==='CommandOrControl+Shift+N')reopen=callback;return true;};
@@ -19,8 +19,15 @@ if(typeof electron==='string'){
  await ev(main,`memoDesktop.openNote('${id}')`);let note;await wait(()=>note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html')));await wait(()=>ev(note,'document.querySelector("#noteContent h1")'));
  await ev(note,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
  assert.ok(await ev(note,'!document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").hidden&&!document.querySelector("#noteContent").hidden'));
- await ev(note,'document.querySelector(".writing-outline-toggle").click()');assert.equal(await ev(note,'document.querySelectorAll(".writing-outline nav button").length'),1);
+ await ev(note,'document.querySelector(".writing-outline-toggle").click()');assert.equal(await ev(note,'document.querySelectorAll(".writing-outline nav button").length'),2);
+ await ev(note,'document.querySelector(".writing-outline nav button:last-child").click()');
+ const chapterTop=selector=>ev(note,`document.querySelector('${selector} h2').getBoundingClientRect().top-document.querySelector('.note-window-content').getBoundingClientRect().top`);
+ const readingTop=await chapterTop('#noteContent');
  await ev(note,'document.querySelector("#editNoteHere").click()');await wait(()=>ev(note,'document.body.classList.contains("note-editing")'));assert.equal(await ev(note,'document.querySelector("#noteEditor").getAttribute("contenteditable")'),'true');
+ assert.ok(Math.abs(await chapterTop('#noteEditor')-readingTop)<=8,'read to edit keeps the same chapter');
+ await ev(note,'document.querySelector("#finishNoteEditing").click()');
+ await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#noteContent").hidden'));
+ await wait(async()=>Math.abs(await chapterTop('#noteContent')-readingTop)<=8);
  await ev(note,'document.querySelector("#composeNote").click()');let compose;await wait(()=>compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html')));await wait(()=>ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));
  await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setHTML("<h1>新文稿</h1><p>第一段</p>");document.querySelector("#send").click()');await wait(()=>state().memos.length===2);await wait(()=>ev(compose,'document.querySelector("#status").textContent==="文稿已保存"'));

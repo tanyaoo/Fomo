@@ -321,3 +321,9 @@ body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header
 body.fomo-shell.long-writing .writing-header-actions .writing-outline-toggle svg{fill:none;stroke:currentColor;stroke-width:1.5}
 
 #finishNoteEditing{display:none!important}
+
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{
+  top:calc(60px + min(180px,30dvh));width:min(460px,calc(100vw - 24px));box-sizing:border-box;
+ }
+}

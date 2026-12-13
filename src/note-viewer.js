@@ -1,3 +1,4 @@
+import {captureWritingPosition,restoreWritingPosition} from './writing-navigation.js';
 import {absoluteNoteDate} from './note-metadata.js';
 import {installMediaFeedback} from './media-feedback.js';
 installMediaFeedback();
@@ -107,6 +108,13 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   function startEditing(position=null){
     if(!currentMemo||currentMemo.deleted||!memoEditor)return;
     if(editing||saving)return;
+    const anchor=longMode?captureWritingPosition(noteScroller,$('#noteContent')):null;
+    if(!position&&anchor?.block){
+      const selector='p,h1,h2,h3,h4,h5,h6,pre,li:not(:has(p,h1,h2,h3,h4,h5,h6,pre))';
+      const block=anchor.block.matches(selector)?anchor.block:anchor.block.querySelector(selector);
+      const index=[...$('#noteContent').querySelectorAll(selector)].filter(node=>!node.closest('.annotation-parent')).indexOf(block);
+      if(index>=0)position={index,offset:0};
+    }
     let sourceLine=0;
     if(position&&currentMemo.annotationOf){
       const normalized=window.MemoMarkup.referenceBody(currentMemo);
@@ -119,14 +127,17 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     memoEditor.setEditable(true);showEditing(true);renderEditImages();
     memoEditor.setHTML(MemoEditor.prepareImages(currentMemo.html||MemoEditor.plainHTML(currentMemo.content),editImages));
     dirty=false;draftReady=true;setNoteSaveStatus('');syncNativeState();memoEditor.focusTextBlock((position?.index??0)+sourceLine,position?.offset??0);
+    if(anchor)restoreWritingPosition(noteScroller,$('#noteEditor').querySelector('.ProseMirror')||$('#noteEditor'),anchor);
   }
   const noteScroller=$('.note-window-content');
   async function returnToReading(scrollTop){
+    const anchor=longMode?captureWritingPosition(noteScroller,$('#noteEditor').querySelector('.ProseMirror')||$('#noteEditor')):null;
     showEditing(false);
     currentMemo=null;
     await load();
     if(editing||!currentMemo)return;
-    updateWritingMode();noteScroller.scrollTop=scrollTop;
+    updateWritingMode();
+    if(anchor)restoreWritingPosition(noteScroller,$('#noteContent'),anchor);else noteScroller.scrollTop=scrollTop;
     $('#noteEditor').dispatchEvent(new Event('writing-document-change'));
     // A toolbar control stays reachable without scrolling the article back up.
     $('#noteWritingMode').focus({preventScroll:true});
