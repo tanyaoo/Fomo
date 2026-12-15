@@ -8,6 +8,11 @@ export function installWritingWindowControls(bridge){
   document.querySelector('#writingMode,#noteWritingMode')?.classList.add('writing-mode-button');
   document.querySelector('#writingSaveStatus,#noteSaveStatus')?.classList.add('writing-save-status');
   close.classList.add('writing-close-button');
+  const saveIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h12l4 4v14H3V3Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>';
+  const saveButton=document.querySelector('#send,#saveNote'),originalSaveIcon=saveButton.innerHTML;
+  const syncSaveIcon=()=>{const icon=document.body.classList.contains('long-writing')?saveIcon:originalSaveIcon;if(saveButton.innerHTML!==icon)saveButton.innerHTML=icon;};
+  new MutationObserver(syncSaveIcon).observe(document.body,{attributes:true,attributeFilter:['class']});syncSaveIcon();
+
   const minimize=document.createElement('button'),maximize=document.createElement('button');
   const full=document.createElement('button');
   full.dataset.writingAction='fullscreen';
@@ -45,7 +50,15 @@ export function installWritingWindowControls(bridge){
       const button=document.createElement('button');button.type='button';button.dataset.headerAction=id;button.textContent=title;
       button.onclick=()=>{tools.open=false;source.click();};secondary.append(button);pairs.push({source,button,title,id});
     }
-    panel.prepend(secondary);
+    const documentGroup=document.createElement('div'),windowGroup=document.createElement('div'),discardGroup=document.createElement('div');
+    for(const group of [documentGroup,windowGroup,discardGroup])group.className='writing-menu-group';
+    for(const button of [...panel.children])if(button.tagName==='BUTTON'&&button!==full)documentGroup.append(button);
+    for(const {button,id} of pairs){
+      if(['cancelCompose','cancelNote'].includes(id))discardGroup.append(button);
+      else if(['pinCompose','floatNote'].includes(id))windowGroup.append(button);
+      else documentGroup.append(button);
+    }
+    windowGroup.append(full);secondary.append(documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
       for(const {source,button,title,id}of pairs){
@@ -75,6 +88,7 @@ export function installWritingWindowControls(bridge){
   full.onclick=()=>{full.closest('details').open=false;run('fullscreen');};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
+    if(event.key==='Escape'&&document.querySelector('.writing-inline-field,.writing-search-bar:not([hidden]),.writing-window-tools[open],.writing-quick-format[open],.writing-context-menu:not([hidden])'))return;
     if(event.key==='F11'||event.key==='Escape'&&state.fullscreen){
       event.preventDefault();event.stopImmediatePropagation();
       run(event.key==='F11'?'fullscreen':'exit-fullscreen');

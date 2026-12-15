@@ -7,7 +7,12 @@ async function entries(directory){
   try{return await fs.readdir(directory,{withFileTypes:true});}
   catch(error){if(error.code==='ENOENT')return [];throw error;}
 }
-function title(content){return (content||'').split(/\r?\n/).map(line=>line.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,80)||'无标题文稿';}
+function title(content,html){
+  const heading=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html||'')?.[1];
+  if(!heading)return '无标题文稿';
+  return heading.replace(/<[^>]*>/g,'').replace(/&(amp|lt|gt|quot|apos|nbsp);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '})[name]).trim().slice(0,80)||'无标题文稿';
+}
+
 async function listWriting(store,filter,query,limit=60){
   const state=await store.readState();
   const notes=state.memos.filter(m=>!m.deleted);
@@ -20,7 +25,7 @@ async function listWriting(store,filter,query,limit=60){
         const draft=await read();
         if(!draft||(!draft.content.trim()&&!draft.images.length))return;
         if(draft.base&&draft.content.trim()===draft.base.content.trim()&&draft.html===(draft.base.html||'')&&JSON.stringify(draft.images)===JSON.stringify(draft.base.images))return;
-        rows.push({id,kind,title:title(draft.content),content:draft.content});
+        rows.push({id,kind,title:title(draft.content,draft.html),summary:draft.content.slice(0,80),content:draft.content});
       }catch{failed++;}
     };
     await addDraft(()=>store.readComposeDraft(),'compose','');
@@ -36,7 +41,7 @@ async function listWriting(store,filter,query,limit=60){
   }else{
     rows=notes.filter(note=>filter!=='favorites'||note.starred)
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
-      .map(note=>({id:note.id,kind:'note',title:title(note.content),content:note.content,updated:note.updated||note.created}));
+      .map(note=>({id:note.id,kind:'note',title:title(note.content,note.html),summary:title(note.content,note.html)==='无标题文稿'?note.content.slice(0,80):'',content:note.content,updated:note.updated||note.created}));
   }
   const matches=rows.filter(row=>!term||row.content.toLocaleLowerCase().includes(term));
   const count=Math.max(60,Math.min(600,Number.isInteger(limit)?limit:60));

@@ -124,8 +124,8 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
  const bridge=window.memoCompose||window.memoNote;
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
  let savedSidebar={};
- try{savedSidebar=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');}catch{}
- let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60;
+ try{const value=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');if(value&&typeof value==='object')savedSidebar=value;}catch{}
+ let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
  query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
  const remember=()=>{try{localStorage.setItem('fomo-writing-sidebar',JSON.stringify({filter,query:query.value}));}catch{}};
  const more=document.createElement('button'),retry=document.createElement('button');
@@ -141,22 +141,26 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
      const fragment=document.createDocumentFragment();
      for(const row of result.rows){
        const button=document.createElement('button'),title=document.createElement('span');
-       button.type='button';title.textContent=row.title;title.className='writing-library-title';button.append(title);button.title=row.title;
+       button.type='button';title.textContent=row.title;title.className='writing-library-title';button.append(title);button.title=row.title+'（Shift+单击在新窗口打开）';
        button.dataset.writingKey=row.kind+':'+row.id;
        const current=result.current?.kind===row.kind&&result.current.id===row.id;
        if(current){button.setAttribute('aria-current','page');button.setAttribute('aria-label',row.title+'，当前文稿');}
        const meta=document.createElement('span');meta.className='writing-library-meta';
-       meta.textContent=current?'当前文稿':filter==='drafts'?'未提交草稿':row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+       meta.textContent=current?'当前文稿':filter==='drafts'?(row.summary||'未提交草稿'):row.summary?row.summary:row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
        if(meta.textContent)button.append(meta);
-       button.onclick=async()=>{
-         if(current)return;
+       button.onclick=async event=>{
+         if(current||opening)return;
+         opening=true;const editable=element.getAttribute('contenteditable')==='true';
+         if(editable)element.memoEditor?.setEditable(false);
          button.disabled=true;status.textContent='正在打开…';
          try{
            await beforeOpenWriting();
-           if(!await bridge.openWriting(row.kind,row.id))throw Error('当前无法打开文稿');
+           if(!await bridge.openWriting(row.kind,row.id,event.shiftKey))throw Error('当前无法打开文稿');
            status.textContent='';
+           if(!event.shiftKey&&innerWidth<760)close();
+           else if(!event.shiftKey)void loadLibrary();
          }catch(error){status.textContent=error.message;}
-         finally{button.disabled=false;}
+         finally{opening=false;button.disabled=false;if(editable&&!element.hidden)element.memoEditor?.setEditable(true);}
        };
        fragment.append(button);
      }
@@ -172,6 +176,7 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
  more.onclick=()=>{limit+=60;void loadLibrary();};
  retry.onclick=()=>void loadLibrary();
  rows.onkeydown=event=>{
+   if(event.key==='Enter'&&event.shiftKey&&document.activeElement?.dataset.writingKey){event.preventDefault();document.activeElement.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));return;}
    const buttons=[...rows.children],index=buttons.indexOf(document.activeElement);
    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)||!buttons.length)return;
    event.preventDefault();

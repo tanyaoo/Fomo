@@ -73,7 +73,7 @@ if(!process.versions.electron){
    assert.ok(await ev(win,"document.querySelector('.writing-menu-stat').textContent.startsWith('字数：')"),'menu word count has a label');
    assert.ok(await ev(win,"document.querySelector('#writingReadEdit').getBoundingClientRect().height>=28"),JSON.stringify(await ev(win,"(()=>{let b=document.querySelector('.writing-save-button');return {height:b.getBoundingClientRect().height,className:b.className,body:document.body.className};})()")));
    await ev(win,"document.querySelector('.writing-window-tools summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}))");
-   assert.ok(await ev(win,"!!document.activeElement.dataset.headerAction"),'keyboard enters more actions');
+   assert.ok(await ev(win,"document.activeElement.matches('.writing-window-tools button')"),'keyboard enters more actions');
    const pin=bridge==='memoCompose'?'pinCompose':'floatNote';
    await ev(win,`document.querySelector('[data-header-action=${pin}]').click()`);
    await wait(()=>win.isAlwaysOnTop(),'menu pins native window');

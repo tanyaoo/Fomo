@@ -1,3 +1,5 @@
+import {installReadingSettings} from './writing-reading-settings.js';
+import {confirmDiscard,createSaveFailure} from './writing-feedback.js';
 import {installWritingWindowControls} from './writing-window-controls.js';
 import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
@@ -629,6 +631,18 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
       if(selection.empty){const $pos=selection.$from,mark=schema.marks.link.isInSet($pos.marks())||schema.marks.link.isInSet($pos.nodeAfter?.marks||[]);if(mark){let offset=$pos.start();$pos.parent.forEach(node=>{const end=offset+node.nodeSize;if(mark.isInSet(node.marks)&&offset<=to&&end>=from){from=Math.min(from,offset);to=Math.max(to,end);}offset=end;});}else if(href){tr.insertText(href,from);to=from+href.length;}}
       tr.removeMark(from,to,schema.marks.link);if(href)tr.addMark(from,to,schema.marks.link.create({href}));tr.setStoredMarks([]);view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;
     },
+    getTitle(){let title=null;view.state.doc.descendants(node=>{if(title===null&&node.type===schema.nodes.heading&&node.attrs.level===1)title=node.textContent;});return title||'';},
+    renameTitle(value){
+      if(!editable||!value.trim()||value.length>200)return false;
+      let heading=null;view.state.doc.descendants((node,pos)=>{if(!heading&&node.type===schema.nodes.heading&&node.attrs.level===1)heading={node,pos};});
+      const tr=view.state.tr;
+      if(heading){
+        let atomic=false;heading.node.descendants(node=>{if(node.isAtom&&!node.isText)atomic=true;});
+        if(atomic)return false;
+        tr.replaceWith(heading.pos+1,heading.pos+heading.node.nodeSize-1,schema.text(value.trim()));
+      }else tr.insert(0,schema.nodes.heading.create({level:1},schema.text(value.trim())));
+      return commitStructure(tr);
+    },
     getText:()=>documentText(),
     getDisplayText:()=>documentText(true),
     getHTML:()=>{const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.doc.content));return holder.innerHTML;},
@@ -711,7 +725,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve()}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   for(const [name,label]of [['heading4','四级标题'],['heading5','五级标题'],['heading6','六级标题'],['inlineCode','行内代码'],['codeblock','代码块'],['rule','分隔线'],['table','插入表格']])if(!menu.querySelector('[data-format='+name+']')){const b=document.createElement('button');b.type='button';b.dataset.format=name;b.title=label;b.setAttribute('aria-label',label);menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   if(!menu.querySelector('[data-format=taskList]')){const b=document.createElement('button');b.type='button';b.dataset.format='taskList';b.title='任务列表';b.setAttribute('aria-label','任务列表');menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
@@ -774,6 +788,16 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     tools.addEventListener('keydown',event=>{if(event.key==='Escape'&&tools.open){event.stopPropagation();tools.open=false;tools.querySelector('summary').focus();}});
   }
   const toolPanel=tools.querySelector('div');
+  const rename=document.createElement('button');rename.type='button';rename.textContent='重命名文稿';rename.dataset.writingAction='rename';
+  rename.onclick=()=>{
+    tools.open=false;const target=onRename();if(!target)return;
+    const dialog=document.createElement('dialog');dialog.className='writing-link-dialog';dialog.setAttribute('aria-label','重命名文稿');
+    dialog.innerHTML='<form><label>文首一级标题<input maxlength="200" required></label><p role="status">仅修改第一个一级标题；没有一级标题时会在文首添加。</p><div><button type="button">取消</button><button type="submit">应用</button></div></form>';
+    dialog.querySelector('input').value=target.getTitle();dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.querySelector('form').onsubmit=event=>{event.preventDefault();if(target.renameTitle(dialog.querySelector('input').value))dialog.close();else dialog.querySelector('[role=status]').textContent='标题无法修改，请检查标题是否含图片或引用，并在正文中编辑';};
+    dialog.addEventListener('keydown',event=>event.stopPropagation());dialog.onclose=()=>{dialog.remove();target.focus();};
+    document.body.append(dialog);dialog.showModal();dialog.querySelector('input').focus();dialog.querySelector('input').select();
+  };toolPanel.append(rename);
   createSearchBar(element,searchEditor,{menu,enabled:navigationEnabled,canReplace:enabled,toolPanel});
   if(mode){
     const format=document.createElement('details');
@@ -1003,10 +1027,10 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
 }
 
 function createFontZoom(){
-  let base=14,offset=0;
-  const apply=()=>{const size=Math.max(13,Math.min(32,base+offset));document.body.style.setProperty('--memo-font-size',size+'px');document.body.style.setProperty('--memo-tag-font-size',Math.max(11,size-2)+'px');return size;};
-  return {setBase(size){base=size;return apply();},handle(event){if(event.isComposing||event.keyCode===229||!(event.ctrlKey||event.metaKey)||event.altKey)return false;let step=null;if(['+','='].includes(event.key)||['Equal','NumpadAdd'].includes(event.code))step=1;if(['-','_'].includes(event.key)||['Minus','NumpadSubtract'].includes(event.code))step=-1;const reset=event.key==='0'||['Digit0','Numpad0'].includes(event.code);if(step===null&&!reset)return false;event.preventDefault();event.stopImmediatePropagation();offset=reset?0:Math.max(13,Math.min(32,base+offset+step))-base;apply();return true;}};
+  let base=14,offset=0,preferred=null;
+  const apply=()=>{const size=preferred??Math.max(13,Math.min(32,base+offset));document.body.style.setProperty('--memo-font-size',size+'px');document.body.style.setProperty('--memo-tag-font-size',Math.max(11,size-2)+'px');return size;};
+  return {setSize(size){preferred=Math.max(13,Math.min(32,size));return apply();},reset(){preferred=null;offset=0;return apply();},setBase(size){base=size;return apply();},handle(event){if(event.isComposing||event.keyCode===229||!(event.ctrlKey||event.metaKey)||event.altKey)return false;let step=null;if(['+','='].includes(event.key)||['Equal','NumpadAdd'].includes(event.code))step=1;if(['-','_'].includes(event.key)||['Minus','NumpadSubtract'].includes(event.code))step=-1;const reset=event.key==='0'||['Digit0','Numpad0'].includes(event.code);if(step===null&&!reset)return false;event.preventDefault();event.stopImmediatePropagation();const current=preferred??base+offset;preferred=null;offset=reset?0:Math.max(13,Math.min(32,current+step))-base;const size=apply();document.dispatchEvent(new CustomEvent('writing-font-size-change',{detail:{size,reset}}));return true;}};
 }
 
 window.MemoMarkdown=WritingMarkdown;
-window.MemoEditor={installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+window.MemoEditor={installReadingSettings,confirmDiscard,createSaveFailure,installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

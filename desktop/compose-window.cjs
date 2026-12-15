@@ -34,12 +34,14 @@ class ComposeWindow {
       const draft=await this.getStore().readComposeDraft();
       return {...result,current:draft?.base?{kind:'note',id:draft.base.id}:{kind:'compose',id:this.sessionId||''}};
     });
-    handle('compose:open-writing',async(event,kind,id)=>{
+    handle('compose:open-writing',async(event,kind,id,newWindow=false)=>{
       authorize(event);
       if(kind==='compose')return this.manager.openWritingDraft(id,this.window.getBounds());
       const state=await this.getStore().readState();
       if(kind!=='note'||!state.memos.some(note=>note.id===id&&!note.deleted))throw Error('文稿已不存在');
-      return this.onShowPublished(id,this.window.getBounds());
+      const shown=await this.onShowPublished(id,this.window.getBounds());
+      if(shown&&!newWindow)await this.handlers.get('compose:close')(event);
+      return shown;
     });
     handle('compose:recent-writing',async event=>{authorize(event);const state=await this.getStore().readState();return state.memos.filter(m=>!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created)).slice(0,12).map(m=>({id:m.id,title:(m.content||'').split(/\r?\n/).map(s=>s.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,50)||'图片文稿',updated:m.updated||m.created}));});
     handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
@@ -186,6 +188,12 @@ class ComposeWindow {
     const sizes=images.map(src=>{const data=src.slice(src.indexOf(',')+1);return data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0);});
     if(sizes.some(size=>size>8*1024*1024))throw Error('单张图片请不超过 8 MB');
     if(sizes.reduce((sum,size)=>sum+size,0)>32*1024*1024)throw Error('图片总大小请不超过 32 MB');
+    if(payload.asCopy===true){
+      const store=this.getStore(),state=await store.readState(),now=new Date().toISOString();
+      const memo={id:createMemoId(),content,html:payload.html,images,created:now,updated:now,deleted:false,starred:false,references:[]};
+      memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
+      await store.save(state,desired);this.onSaved?.(memo.id);return {copy:true,memo};
+    }
     const store=this.getStore(),submissionId=payload.submissionId||createMemoId();
     if(payload.submissionId){const draft=await store.readComposeDraft();if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images))throw Error('草稿已变化，请重新保存');}
     const state=await store.readState(),desired=JSON.parse(JSON.stringify(state)),now=new Date().toISOString(),existing=state.memos.find(item=>item.id===submissionId);

@@ -36,7 +36,7 @@ body:is(.compose-window.long-writing,.note-window).dark :is(#composeEditor,#note
 body.fomo-shell.note-window #noteSaveActions{display:flex;align-items:center;gap:6px;flex:none}
 body.fomo-shell.note-window #noteSaveActions[hidden]{display:none}
 body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote{width:34px;min-width:34px;height:28px;min-height:28px;padding:0;margin:0;border-radius:6px;background:var(--green);color:#fff}
-body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote svg{width:11px;height:11px;margin:0;transform:rotate(45deg)}
+body.fomo-shell.note-window.long-writing .note-window-toolbar #saveNote svg{width:15px;height:15px;margin:0;transform:none}
 body.fomo-shell.note-window.long-writing .note-window-toolbar #cancelNote{width:auto;min-width:0;height:22px;min-height:22px;padding:2px 4px;font-size:12px}
 body.fomo-shell.note-window.long-writing.note-editing #noteFormatBar{display:none!important}
 body.fomo-shell.note-window.long-writing.note-editing .note-window-content{margin-bottom:16px;border-radius:12px}
@@ -455,3 +455,24 @@ body.long-writing .writing-library :is(input,.writing-library-filters,.writing-l
 }
 
 body.fomo-shell.note-window.long-writing #editNoteHere{display:none}
+
+body.fomo-shell.long-writing .writing-header-actions :is(#send,#saveNote) svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
+body.fomo-shell.long-writing #writingReadEdit svg{fill:none;stroke:currentColor;stroke-width:1.7}
+.writing-save-failure{border:1px solid var(--writing-rule);border-radius:8px;padding:10px;margin:8px 0;color:var(--writing-ink);background:var(--writing-tint);font-size:13px}
+.writing-save-failure[hidden]{display:none}
+.writing-save-failure p{margin:0 0 8px}
+.writing-save-failure>div{display:flex;flex-wrap:wrap;gap:6px}
+.writing-save-failure button{padding:6px 9px;border:1px solid var(--writing-rule);border-radius:5px;background:var(--writing-page);color:inherit}
+
+.writing-window-tools .writing-menu-group{display:grid;padding-block:4px;border-bottom:1px solid var(--line)}
+.writing-window-tools .writing-menu-group:last-child{border-bottom:0}
+.writing-window-tools .writing-menu-group button{display:block;width:100%;height:auto;min-height:30px;padding:6px 9px;text-align:start;border:0;background:transparent;color:inherit;font:inherit}
+.writing-window-tools [data-header-action=cancelNote],.writing-window-tools [data-header-action=cancelCompose]{color:var(--danger,#b54d46)}
+body.fomo-shell.compose-window.long-writing #trayComposer,body.fomo-shell.note-window.long-writing .note-window-content{width:min(var(--writing-column-width,708px),100%);max-width:var(--writing-column-width,708px)}
+@media(min-width:760px){
+ body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{width:min(var(--writing-column-width,708px),calc(100% - 240px));margin-left:calc(224px + max(0px,(100% - 240px - var(--writing-column-width,708px))/2))}
+}
+.writing-reading-settings [data-fields]{display:grid;gap:14px;justify-content:normal}
+.writing-reading-settings label{display:grid;grid-template-columns:1fr auto;align-items:center}
+.writing-reading-settings input[type=range]{grid-column:1;padding:0!important;accent-color:var(--green)}
+.writing-reading-settings output{grid-column:2;grid-row:2;min-width:36px;text-align:end}

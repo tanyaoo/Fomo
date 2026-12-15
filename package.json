@@ -77,6 +77,7 @@
     "test:writing-structures": "node scripts/test-writing-structures.cjs",
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
     "test:writing-library": "node scripts/test-writing-library.cjs",
+    "test:writing-refinement": "node scripts/test-writing-refinement.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",
     "test:writing-links": "node scripts/test-writing-links.cjs",
     "test:writing-lifecycle": "node scripts/test-writing-lifecycle.cjs",

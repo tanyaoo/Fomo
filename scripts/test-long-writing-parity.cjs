@@ -35,7 +35,7 @@ await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!docu
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeSave);
 await ev(note,`document.querySelector('#writingReadEdit').click();document.querySelector('#noteEditor').memoEditor.insertText('待取消');document.querySelector('.note-window-content').scrollTop=1200`);
 const beforeCancel=await ev(note,visibleParagraph('#noteEditor'));
-await ev(note,`document.querySelector('#cancelNote').click()`);
+await ev(note,`document.querySelector('#cancelNote').click();document.querySelector('.writing-discard-dialog [data-confirm-discard]')?.click()`);
 await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!document.querySelector('#writingReadEdit').disabled`));
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeCancel);
 assert.ok(await ev(note,`!document.querySelector('#noteContent').textContent.includes('待取消')&&document.activeElement.id==='noteWritingMode'`));
