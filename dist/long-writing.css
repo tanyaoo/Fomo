@@ -516,3 +516,7 @@ body.fomo-shell.long-writing .writing-markdown-dialog button[hidden]{display:non
  body.fomo-shell.long-writing header .writing-header-actions{gap:1px}
  body.fomo-shell.long-writing .writing-markdown-dialog button{padding:7px 9px}
 }
+
+body.fomo-shell.note-window #saveNote.save-as-document{width:auto!important;min-width:max-content!important;padding:0 9px!important;white-space:nowrap}
+body.fomo-shell.note-window #saveNote.save-as-document svg{display:none}
+body.fomo-shell.note-window #saveNote.save-as-document::after{content:"保存为文稿";font-size:12px}

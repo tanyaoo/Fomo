@@ -173,8 +173,8 @@ class FileStore {
   readNoteDraft(id) {
     return this.serialize(async()=>{const value=await this.readJSON(this.noteDraftFile(id));return value===undefined?null:this.validateNoteDraft(id,value);});
   }
-  writeNoteDraft(id,value) {
-    return this.serialize(async()=>{const file=this.noteDraftFile(id);this.validateNoteDraft(id,value);const existing=await this.readJSON(file);if(existing!==undefined)this.validateNoteDraft(id,existing);await atomicWrite(file,JSON.stringify(value),this.io);return value;});
+  writeNoteDraft(id,value,{createOnly=false}={}) {
+    return this.serialize(async()=>{const file=this.noteDraftFile(id);this.validateNoteDraft(id,value);const existing=await this.readJSON(file);if(createOnly&&existing!==undefined)throw Error('已有独立窗口草稿，请先打开处理，当前编辑已保留');if(existing!==undefined)this.validateNoteDraft(id,existing);await atomicWrite(file,JSON.stringify(value),this.io);return value;});
   }
   clearNoteDraftIfMatches(id,expected) {
     return this.serialize(async()=>{const file=this.noteDraftFile(id),current=await this.readJSON(file);if(current===undefined)return true;this.validateNoteDraft(id,current);if(JSON.stringify(current)!==JSON.stringify(expected))return false;await this.io.unlink(file);return true;});

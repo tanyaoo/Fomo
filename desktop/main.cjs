@@ -356,6 +356,10 @@ async function start() {
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
+  handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
+  handle('desktop:writing-drafts',(query,limit)=>require('./writing-library.cjs').listWriting(store,'drafts',query,limit));
+  handle('desktop:resume-writing',id=>composeWindow.openWritingDraft(id,null));
   handle('desktop:open-note',(id,floating)=>noteWindows.open(id,floating));
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));
   handle('desktop:set-titlebar-theme',(dark,dimmed=false,imagePreview=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean'||typeof imagePreview!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:imagePreview?(dark?'#080808':'#6a6967'):dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
@@ -541,6 +545,8 @@ async function start() {
   const openInsight=()=>{showMain();window.webContents.send('desktop:open-insight');};
   const quitApp=()=>{explicitQuit=true;if(window&&!window.isDestroyed())window.close();else app.quit();};
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '文稿库', click: () => {showMain();window.webContents.send('desktop:show-documents');} },
+    { label: '新建文稿', click: () => composeWindow.newWindow(null,{}).catch(error=>dialog.showErrorBox('无法新建文稿',error.message)) },
     { label: '新建笔记', accelerator: 'Ctrl+Shift+N', click: () => composeWindow.open() },
     { label: '打开主界面', accelerator: 'Ctrl+Shift+O', click: showMain },
     { label: '打开洞察', accelerator: 'Alt+Shift+A', click: openInsight },

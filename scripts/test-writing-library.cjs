@@ -11,7 +11,7 @@ if(typeof electron==='string'){
   const directory=fs.mkdtempSync(path.join(root,'work/writing-library-')),id='20261214080000-0000000000000001';
   process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);
   fs.mkdirSync(path.join(directory,'data'));
-  const notes=Array.from({length:68},(_,i)=>({id:i?'20261214070000-'+i.toString(16).padStart(16,'0'):id,content:i?'额外文稿'+i:'当前文稿',html:i?'<p>额外文稿'+i+'</p>':'<h1>当前文稿</h1>'+Array.from({length:160},(_,n)=>'<p>阅读位置 '+n+'，持续写作的正文。</p>').join(''),images:[],starred:i<2,created:'2026-12-14T00:00:00Z',updated:i?'2026-12-13T00:00:00Z':'2026-12-14T00:00:00Z'}));
+  const notes=Array.from({length:68},(_,i)=>({form:'document',id:i?'20261214070000-'+i.toString(16).padStart(16,'0'):id,content:i?'额外文稿'+i:'当前文稿',html:i?'<p>额外文稿'+i+'</p>':'<h1>当前文稿</h1>'+Array.from({length:160},(_,n)=>'<p>阅读位置 '+n+'，持续写作的正文。</p>').join(''),images:[],starred:i<2,created:'2026-12-14T00:00:00Z',updated:i?'2026-12-13T00:00:00Z':'2026-12-14T00:00:00Z'}));
   fs.writeFileSync(path.join(directory,'data/state.json'),JSON.stringify(Core.upgrade({memos:notes})));
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),ev=(win,code)=>win.webContents.executeJavaScript(code,true);
   async function wait(check){for(let i=0;i<240;i++){if(await check())return;await pause(30);}throw Error('Writing library timeout');}
@@ -20,7 +20,7 @@ if(typeof electron==='string'){
     await wait(()=>ev(main,'!!window.memoDesktop'));await ev(main,`memoDesktop.openNote('${id}')`);
     let note;await wait(()=>note=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().endsWith('/note.html')));
     await wait(()=>ev(note,'document.querySelector("#noteContent h1")'));
-    await ev(note,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
+    await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
     await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs button:last-child").click()');
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===60'));
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows [aria-current=page]").textContent.includes("当前文稿")'));

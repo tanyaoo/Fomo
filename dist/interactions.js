@@ -1131,6 +1131,10 @@
         add(menu, "edit", "\u7F16\u8F91", "edit");
         add(menu, "copy", "\u590D\u5236", "copy");
         menu.append(document.createElement("hr"));
+        if (window.memoDesktop?.expandWriting) {
+          if (window.MemoCore.isDocument(m)) add(menu, "demote", "\u79FB\u56DE\u77ED\u7B14\u8BB0");
+          else add(menu, "expand-writing", "\u5C55\u5F00\u5199\u4F5C");
+        }
         if (window.memoDesktop) add(menu, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
         add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
         const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");

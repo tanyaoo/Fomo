@@ -1,4 +1,4 @@
-export function installWritingWindowControls(bridge){
+export function installWritingWindowControls(bridge,expansion){
   if(!bridge?.windowAction)return;
   const close=document.querySelector('#closeCompose,#closeNote');
   if(!close)return;
@@ -68,6 +68,12 @@ export function installWritingWindowControls(bridge){
       else if(['pinCompose','floatNote'].includes(id))windowGroup.append(button);
       else documentGroup.append(button);
     }
+    const expand=document.createElement('button');
+    if(expansion){
+      expand.type='button';expand.textContent='展开写作';expand.dataset.headerAction='expandWriting';
+      expand.onclick=()=>{tools.open=false;expansion.run();};
+      documentGroup.append(expand);
+    }
     const files=document.createElement('div');files.className='writing-menu-group';
     for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
       if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
@@ -75,6 +81,7 @@ export function installWritingWindowControls(bridge){
     windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
+      if(expansion)expand.hidden=!expansion.available();
       for(const {source,button,title,id}of pairs){
         button.disabled=source.disabled;button.hidden=id==='cancelNote'?!document.body.classList.contains('note-editing'):id!=='recentWriting'&&source.hidden;
         const toggle=id==='pinCompose'||id==='floatNote';

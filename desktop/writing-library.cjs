@@ -7,11 +7,7 @@ async function entries(directory){
   try{return await fs.readdir(directory,{withFileTypes:true});}
   catch(error){if(error.code==='ENOENT')return [];throw error;}
 }
-function title(content,html){
-  const heading=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html||'')?.[1];
-  if(!heading)return '无标题文稿';
-  return heading.replace(/<[^>]*>/g,'').replace(/&(amp|lt|gt|quot|apos|nbsp);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '})[name]).trim().slice(0,80)||'无标题文稿';
-}
+const {isDocument,documentTitle}=require('../dist/core.js');
 
 async function listWriting(store,filter,query,limit=60){
   const state=await store.readState();
@@ -24,8 +20,8 @@ async function listWriting(store,filter,query,limit=60){
       try{
         const draft=await read();
         if(!draft||(!draft.content.trim()&&!draft.images.length))return;
-        if(draft.base&&draft.content.trim()===draft.base.content.trim()&&draft.html===(draft.base.html||'')&&JSON.stringify(draft.images)===JSON.stringify(draft.base.images))return;
-        rows.push({id,kind,title:title(draft.content,draft.html),summary:draft.content.slice(0,80),content:draft.content});
+        if(!draft.promote&&!draft.references?.length&&draft.base&&draft.content.trim()===draft.base.content.trim()&&draft.html===(draft.base.html||'')&&JSON.stringify(draft.images)===JSON.stringify(draft.base.images))return;
+        rows.push({id,kind,baseId:draft.base?.id||'',title:documentTitle(draft),summary:draft.content.slice(0,80),content:draft.content});
       }catch{failed++;}
     };
     await addDraft(()=>store.readComposeDraft(),'compose','');
@@ -39,12 +35,14 @@ async function listWriting(store,filter,query,limit=60){
       await addDraft(()=>store.readNoteDraft(note.id),'note',note.id);
     }
   }else{
-    rows=notes.filter(note=>filter!=='favorites'||note.starred)
+    rows=notes.filter(isDocument).filter(note=>filter!=='favorites'||note.starred)
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
-      .map(note=>({id:note.id,kind:'note',title:title(note.content,note.html),summary:title(note.content,note.html)==='无标题文稿'?note.content.slice(0,80):'',content:note.content,updated:note.updated||note.created}));
+      .map(note=>({id:note.id,kind:'note',title:documentTitle(note),summary:note.content.replace(documentTitle(note),'').trim().slice(0,80),content:note.content,updated:note.updated||note.created}));
   }
   const matches=rows.filter(row=>!term||row.content.toLocaleLowerCase().includes(term));
-  const count=Math.max(60,Math.min(600,Number.isInteger(limit)?limit:60));
+  const requested=Number.isInteger(limit)?Math.max(60,limit):60;
+  const count=filter==='drafts'?requested:Math.min(600,requested);
+  if(filter==='drafts'&&limit===0)return {draftIds:rows.map(d=>d.baseId||d.id).filter(Boolean)};
   return {failed,total:matches.length,rows:matches.slice(0,count).map(({content,...row})=>row)};
 
 }

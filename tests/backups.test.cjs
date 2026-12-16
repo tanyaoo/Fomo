@@ -4,6 +4,24 @@ const {FileStore}=require('../desktop/file-store.cjs'),Core=require('../dist/cor
 async function fixture(t){const parent=path.resolve(__dirname,'../work');await fs.mkdir(parent,{recursive:true});const directory=await fs.mkdtemp(path.join(parent,'backup-test-'));t.after(async()=>{if(!path.resolve(directory).startsWith(parent+path.sep))throw Error('Unsafe test cleanup');await fs.rm(directory,{recursive:true,force:true});});let time=Date.parse('2026-10-22T00:00:00Z');const store=new FileStore(directory,{now:()=>time});await store.init();return {store,directory,tick:minutes=>time+=minutes*60000};}
 const memo=(id,text)=>({id,content:text,html:'<p>'+text+'</p>',images:[],created:'2026-10-22T00:00:00.000Z',updated:'2026-10-22T00:00:00.000Z',deleted:false,starred:false});
 async function add(store,id,text){const base=await store.readState();return store.save(base,{...Core.clone(base),memos:[...base.memos,memo(id,text)]});}
+test('writing forms round trip without reclassifying legacy notes or creating body history',async t=>{
+ const {store}=await fixture(t),empty=await store.readState();
+ const short={...memo('short','记'.repeat(1000)),form:'note',references:['document']};
+ const doc={...memo('document','十字以内'),form:'document',starred:true};
+ const old=memo('legacy','旧笔记');
+ const original=await store.save(empty,{...Core.clone(empty),memos:[short,doc,old]});
+ assert.deepEqual(original.memos.filter(Core.isDocument).map(m=>m.id),['document']);
+ assert.equal(Core.resolveRef(original.memos,'legacy').form,undefined);
+ const id=(await store.backupNow()).snapshots.find(s=>s.kind==='manual').id;
+ const changed=Core.clone(original);changed.memos.find(m=>m.id==='legacy').form='document';
+ const classified=await store.save(original,changed);
+ assert.deepEqual(classified.history,original.history);
+ assert.deepEqual(classified.memos.find(m=>m.id==='legacy'),{...original.memos.find(m=>m.id==='legacy'),form:'document'});
+ const restored=await store.restoreBackup(await store.previewBackup(id));
+ assert.deepEqual(restored.memos,original.memos);
+ assert.equal(Core.relationships(restored.memos,'short').outgoing[0].id,'document');
+ assert.throws(()=>Core.validate({memos:[{...short,form:'other'}]}),/分类/);
+});
 test('backup and restore preserve old ID aliases',async t=>{
  const {store}=await fixture(t),base=await store.readState(),note={...memo('20261202063052-abababababababab','保留'),legacyIds:['old-id']};
  await store.save(base,{...base,memos:[note]});const id=(await store.backupNow()).snapshots.find(s=>s.kind==='manual').id;

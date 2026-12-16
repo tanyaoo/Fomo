@@ -28,7 +28,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     console.error('Isolated UI diagnostic: '+JSON.stringify(await evaluate(`({text:document.querySelector('#editor')?.textContent,model:document.querySelector('#editor')?.value,html:document.querySelector('#editor')?.innerHTML,count:document.querySelectorAll('.memo').length,disabled:document.querySelector('#saveMemo')?.disabled,status:document.querySelector('#noteStatus')?.textContent,toast:document.querySelector('#toast')?.textContent,open:document.querySelector('#dialog')?.open,dark:document.body.classList.contains('dark'),prompt:!!document.querySelector('#dialogDiscardPrompt'),theme:document.querySelector('#themeInput')?.value,pending:settingsPending,busy:busy,disabled:document.querySelector('#closeDialog')?.disabled})`)));
     throw Error('UI condition timed out: ' + code);
   }
-  await until('document.querySelector("#editor").isContentEditable && document.querySelector("#viewTitle").textContent === "全部笔记"');
+  await until('document.querySelector("#editor").isContentEditable && document.querySelector("#viewTitle").textContent === "全部内容"');
   assert.equal(await evaluate('typeof require'), 'undefined');
   assert.equal(window.webContents.getLastWebPreferences().sandbox, true);
   assert.equal(window.webContents.getLastWebPreferences().contextIsolation, true);
@@ -146,7 +146,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     await until('document.querySelectorAll(".memo").length === 1');
     const active = (await getStore().readState()).memos[0];
     await fs.access(path.join(getStore().directory, 'Memos', active.id + '.md'));
-    await until('document.querySelector("#viewTitle").textContent === "全部笔记"');
+    await until('document.querySelector("#viewTitle").textContent === "全部内容"');
     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const screenshot = await capturePage();
     await fs.writeFile(path.join(userDirectory, '../desktop-smoke.png'), screenshot.toPNG());
