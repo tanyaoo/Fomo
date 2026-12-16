@@ -94,10 +94,11 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
    apply();
  });
  document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!bar.hidden&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
- for(const [action,label,replace] of [['find','查找（Ctrl+F）',false],['replace','替换（Ctrl+H）',true]]){
+ for(const [action,label,replace] of [['find','查找',false],['replace','替换',true]]){
   const button=document.createElement('button');button.type='button';button.dataset.writingAction=action;button.textContent=label;
+  const hint=document.createElement('kbd');hint.textContent=replace?'Ctrl+H':'Ctrl+F';button.append(hint);
   button.onclick=()=>{toolPanel.parentElement.open=false;open(replace);};
-  if(replace){const sync=()=>{button.hidden=!canReplace();};element.addEventListener('writing-document-change',sync);sync();}
+  if(replace){const sync=()=>{button.hidden=!canReplace();};toolPanel.parentElement.addEventListener('toggle',sync);element.addEventListener('writing-document-change',sync);sync();}
   toolPanel.append(button);
  }
  return {open,close};
@@ -105,7 +106,7 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
 
 export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Promise.resolve()}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
- const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.list;mode.before(toggle);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML='<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M8 3v14"/></svg>';mode.closest('header').prepend(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
  const nav=panel.querySelector('nav'),scroller=element.closest('.note-window-content')||element;let headings=[],signature='',timer,frame;
  const welcome=panel.querySelector('p');

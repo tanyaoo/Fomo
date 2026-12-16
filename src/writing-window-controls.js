@@ -25,7 +25,8 @@ export function installWritingWindowControls(bridge){
     state=next;
     const restore=state.maximized||state.fullscreen;
     label(maximize,restore?'还原窗口':'最大化窗口',restore?'restoreWindow':'maximize');
-    full.textContent=state.fullscreen?'退出全屏（F11）':'全屏（F11）';
+    full.textContent=state.fullscreen?'退出全屏':'全屏';
+    const key=document.createElement('kbd');key.textContent='F11';full.append(key);
   }
   async function run(action){
     try{const next=await bridge.windowAction(action);if(action==='state')update(next);}
@@ -39,11 +40,26 @@ export function installWritingWindowControls(bridge){
   close.before(minimize,maximize);
   const tools=document.querySelector('.writing-window-tools'),panel=tools?.querySelector(':scope > div');
   panel?.append(full);
+  // Keep both popovers anchored to their triggers even when the title bar is crowded.
+  const menus=[tools,document.querySelector('.writing-quick-format')].filter(Boolean);
+  function positionMenu(menu){
+    if(!menu.open)return;
+    const rect=menu.querySelector('summary').getBoundingClientRect();
+    const popup=menu.querySelector('div');
+    popup.style.right=Math.round(Math.max(8,Math.min(innerWidth-rect.right,innerWidth-popup.offsetWidth-8)))+'px';
+    popup.style.top=Math.round(rect.bottom+5)+'px';
+  }
+  for(const menu of menus)menu.addEventListener('toggle',()=>{
+    if(!menu.open)return;
+    for(const other of menus)if(other!==menu)other.open=false;
+    positionMenu(menu);
+  });
+  window.addEventListener('resize',()=>menus.forEach(positionMenu));
   if(tools&&panel){
     const summary=tools.querySelector('summary');
     summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
     const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
-    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['finishNoteEditing','完成编辑并阅读'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const sources=[['recentWriting','最近文稿'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
     const pairs=[];
     for(const [id,title]of sources){
       const source=document.getElementById(id);if(!source)continue;
@@ -58,7 +74,11 @@ export function installWritingWindowControls(bridge){
       else if(['pinCompose','floatNote'].includes(id))windowGroup.append(button);
       else documentGroup.append(button);
     }
-    windowGroup.append(full);secondary.append(documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
+    const files=document.createElement('div');files.className='writing-menu-group';
+    for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
+      if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
+    }
+    windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
       for(const {source,button,title,id}of pairs){

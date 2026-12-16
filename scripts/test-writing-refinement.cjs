@@ -15,6 +15,67 @@ if(!process.versions.electron){
   let main,note;await wait(()=>main=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().includes('/index.html')));await wait(()=>ev(main,'!!window.memoDesktop'));
   await ev(main,`memoDesktop.openNote('${id}')`);await wait(()=>note=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().endsWith('/note.html')));await wait(()=>ev(note,'!!document.querySelector("#noteContent h1")'));
   note.show();note.focus();await ev(note,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
+  const {dialog}=require('electron'),exportPath=path.join(directory,'reading.md');
+  const originalSave=dialog.showSaveDialog;
+  dialog.showSaveDialog=async(_win,options)=>{
+   assert.equal(options.defaultPath,'原有文稿.md');
+   return {canceled:false,filePath:exportPath};
+  };
+  const checkMenu=async(win,selector)=>{
+   await ev(win,`document.querySelector('${selector} summary').click()`);
+   await pause(100);
+   assert.ok(await ev(win,`(()=>{const panel=document.querySelector('${selector}[open]>div'),rect=panel.getBoundingClientRect();return rect.left>=7&&rect.right<=innerWidth-7&&rect.bottom<=innerHeight&&rect.height>100&&panel.scrollWidth<=panel.clientWidth;})()`),selector+' fits window');
+   await ev(win,`document.querySelector('${selector}').open=false`);
+  };
+  for(const width of [380,420,1040]){
+   note.setContentSize(width,690);
+   await checkMenu(note,'.writing-window-tools');
+  }
+  await ev(note,'document.querySelector("[data-writing-action=viewMarkdown]").click()');
+  const source=await ev(note,'document.querySelector(".writing-source-dialog[open] textarea").value');
+  assert.match(source,/# 原有文稿/);assert.match(source,/正文保留/);
+  await ev(note,'document.querySelector(".writing-source-dialog button").click()');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,shiftKey:true,cancelable:true}))');
+  await wait(()=>fs.existsSync(exportPath));dialog.showSaveDialog=originalSave;
+  assert.equal(fs.readFileSync(exportPath,'utf8'),source);
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"o",ctrlKey:true,cancelable:true}))');
+  assert.ok(await ev(note,'document.querySelector(".writing-markdown-dialog[open] [type=submit]").hidden'));
+  const input='# 独立打开\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
+  await ev(note,`(()=>{
+   const picker=document.querySelector('.writing-markdown-dialog input'),data=new DataTransfer();
+   data.items.add(new File([${JSON.stringify(input)}],'独立打开.md',{type:'text/markdown'}));
+   picker.files=data.files;picker.dispatchEvent(new Event('change'));
+  })()`);
+  await wait(()=>ev(note,`document.querySelector('.writing-markdown-dialog textarea').value===${JSON.stringify(input)}`));
+  await ev(note,'document.querySelector(".writing-markdown-dialog [data-new]").click()');
+  const findLong=async exclude=>{
+   let win;await wait(()=>win=BrowserWindow.getAllWindows().find(w=>w!==exclude&&w.webContents.getURL().includes('compose.html')));
+   await wait(()=>ev(win,'document.body.classList.contains("long-writing")&&!!document.querySelector("#composeEditor").memoEditor'));
+   return win;
+  };
+  const opened=await findLong();
+  assert.ok(await ev(opened,'document.querySelector("#composeEditor h1")?.textContent==="独立打开"&&!!document.querySelector("#composeEditor table")'));
+  opened.setContentSize(420,650);
+  await checkMenu(opened,'.writing-quick-format');await checkMenu(opened,'.writing-window-tools');
+  const secondPath=path.join(directory,'draft.md');
+  dialog.showSaveDialog=async()=>({canceled:false,filePath:secondPath});
+  opened.focus();await pause(100);
+  opened.webContents.sendInputEvent({type:'keyDown',keyCode:'S',modifiers:['control','shift']});
+  opened.webContents.sendInputEvent({type:'keyUp',keyCode:'S',modifiers:['control','shift']});
+  await wait(()=>fs.existsSync(secondPath));dialog.showSaveDialog=originalSave;
+  assert.match(fs.readFileSync(secondPath,'utf8'),/# 独立打开/);
+  await pause(200);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'data/state.json'),'utf8')).memos.length,1,'export must not also save the new document');
+  await ev(opened,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"n",ctrlKey:true,cancelable:true}))');
+  const blank=await findLong(opened);
+  assert.equal(await ev(blank,'document.querySelector("#composeEditor").memoEditor.getText().trim()'),'');
+  assert.match(await ev(opened,'document.querySelector("#composeEditor").memoEditor.getText()'),/独立打开/);
+  for(const child of [blank,opened]){
+   await ev(child,'document.querySelector("#closeCompose").click()');await wait(()=>child.isDestroyed());
+  }
+  assert.ok(await ev(note,'!document.body.classList.contains("note-editing")&&document.querySelector("#noteContent").textContent.includes("正文保留")'));
+  console.log('PASS: menu bounds, reading source and export, independent Markdown import, blank long document and original note');
+  note.show();note.focus();
   await ev(note,'document.querySelector("#writingReadEdit").click();document.querySelector("#noteEditor").memoEditor.insertText("未提交的修改");document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
   assert.ok(await ev(note,'document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").textContent.includes("未提交的修改")'),'Escape preserves editing');
   await ev(note,'document.querySelector("#cancelNote").click()');await wait(()=>ev(note,'!!document.querySelector(".writing-discard-dialog[open]")'));
@@ -54,6 +115,15 @@ if(!process.versions.electron){
   await ev(compose,'document.querySelector("#send").click()');await wait(()=>ev(compose,'!!document.querySelector(".writing-save-failure:not([hidden])")'));FileStore.prototype.save=save;
   await ev(compose,'document.querySelectorAll(".writing-save-failure button")[1].click()');await wait(async()=>(await store.readState()).memos.length===3);await wait(()=>ev(compose,'!document.querySelectorAll(".writing-save-failure button")[1].disabled'));
   assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getText()'),'新建副本保留内容');
+  // Simulate loss of the editor window without acknowledging the conflict or discarding the draft.
+  note.destroy();
+  assert.match((await store.readNoteDraft(id)).content,/未提交的修改/);
+  const remaining=new Set(BrowserWindow.getAllWindows());
+  await ev(main,`memoDesktop.openNote('${id}')`);
+  await wait(()=>note=BrowserWindow.getAllWindows().find(win=>!remaining.has(win)&&win.webContents.getURL().endsWith('/note.html')));
+  await wait(()=>ev(note,'document.querySelector("#noteEditor")?.textContent.includes("未提交的修改")'));
+  assert.equal((await store.readState()).memos.find(memo=>memo.id===id).content,'其他窗口已保存');
+  note.destroy();
   console.log('PASS: Escape, discard cancellation, rename undo, reading settings at both widths/themes, persistent save retry, conflict version and copy preserve original plus recovery draft');console.log('Evidence: '+directory);app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});
  require('../desktop/main.cjs');

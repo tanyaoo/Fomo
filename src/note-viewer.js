@@ -59,7 +59,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     const value=owner[key];
     return typeof value==='function'?value.bind(owner):value;
   }});
-  const formatting=MemoEditor.createFormatMenu($('#noteEditor'),memoEditor,{getDocument:()=>MemoEditor.imageDocument(memoEditor,editImages),onMarkdown:parsed=>{editImages=parsed.images;memoEditor.insertHTML(parsed.html);renderEditImages();},enabled:()=>editing&&!saving&&!reading,outlineEditor,searchEditor,onRename:()=>{if(saving||reading)return null;startEditing();return memoEditor;},beforeOpenWriting:flushDraft,navigationEnabled:()=>longMode&&!saving&&!reading,onClipboard:action=>window.memoNote.editClipboard(action),onFormat:()=>{$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);},onCopyAs:action=>window.memoNote.writeClipboard(action),onReadClipboardText:()=>window.memoNote.readClipboardText()});
+  const formatting=MemoEditor.createFormatMenu($('#noteEditor'),memoEditor,{getImages:()=>editImages,getDocument:()=>editing?MemoEditor.imageDocument(memoEditor,editImages):{html:currentMemo.html||MemoEditor.plainHTML(currentMemo.content),images:currentMemo.images,title:longDocumentTitle()},onMarkdown:parsed=>{editImages=parsed.images;memoEditor.insertHTML(parsed.html);renderEditImages();},enabled:()=>editing&&!saving&&!reading,outlineEditor,searchEditor,onRename:()=>{if(saving||reading)return null;startEditing();return memoEditor;},beforeOpenWriting:flushDraft,navigationEnabled:()=>longMode&&!saving&&!reading,onClipboard:action=>window.memoNote.editClipboard(action),onFormat:()=>{$('#noteCharCount').textContent=String(memoEditor.getDisplayText().length);},onCopyAs:action=>window.memoNote.writeClipboard(action),onReadClipboardText:()=>window.memoNote.readClipboardText()});
   const finishEditing=document.createElement('button');
   finishEditing.id='finishNoteEditing';
   finishEditing.type='button';
@@ -246,7 +246,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     readingToggle.disabled=saving||reading||!!currentMemo?.deleted;
     readingToggle.title=editing?'完成编辑并阅读':'编辑文稿';
     readingToggle.setAttribute('aria-label',readingToggle.title);
-    readingToggle.innerHTML=editing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>':window.memoIcons.edit||'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>';
+    readingToggle.innerHTML=editing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>';
   }
   function updateWritingMode(){
     syncReadEdit();

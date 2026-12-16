@@ -19,6 +19,7 @@ class ComposeWindow {
     this.canOpen=canOpen||(()=>true);this.detaching=false;
     const authorize=event=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw Error('拒绝非新建窗口请求');};
     handle('compose:window-action',(event,action)=>{authorize(event);return require('./writing-window-controls.cjs').windowAction(this.window,action);});
+    handle('compose:new-document',(event,payload)=>{authorize(event);return this.manager.newWindow(this.window.getBounds(),payload??{});});
     handle('compose:new-window',async event=>{authorize(event);return this.manager.newWindow(this.window.getBounds());});
     handle('compose:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
     handle('compose:edit-clipboard',(event,action)=>{authorize(event);if(!['cut','copy','paste'].includes(action))throw Error('不支持的编辑操作');this.window.webContents[action]();return true;});
@@ -82,13 +83,19 @@ class ComposeWindow {
   hasOpenWindows(){return !!this.manager.creating||[...this.manager.sessions].some(session=>session.detaching||session.opening||(session.window&&!session.window.isDestroyed()));}
   closeAll(){for(const session of [...this.manager.sessions])session.close();}
   async defaultBounds(){return this.window&&!this.window.isDestroyed()?(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()):this.readBounds();}
-  async newWindow(anchor){
+  async newWindow(anchor,initial=null){
     const manager=this.manager;manager.creating=(manager.creating||0)+1;
     const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
       if(!manager.canOpen())return false;
-      if(!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
+      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
-      try{return await session.open(null,anchor);}catch(error){session.close();manager.sessions.delete(session);throw error;}
+      try{
+        if(initial){
+          const {content='',html='',images=[]}=initial;
+          await session.getStore().composeDraft({content,html,images,submissionId:createMemoId(),longMode:true,startLong:true,scrollTop:0,selection:{anchor:1,head:1}});
+        }
+        return await session.open(null,anchor,!initial);
+      }catch(error){session.close();manager.sessions.delete(session);throw error;}
     });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
   }
   async openWritingDraft(id,anchor){

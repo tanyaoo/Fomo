@@ -725,7 +725,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,getImages,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor}={}){
   if(!menu){menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;for(const [name,label]of [['paragraph','正文'],['heading1','一级标题'],['heading2','二级标题'],['heading3','三级标题'],['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['list','无序列表'],['number','有序列表'],['quote','引用'],['clear','清除格式']]){const button=document.createElement('button');button.type='button';button.dataset.format=name;button.title=label;button.setAttribute('aria-label',label);menu.append(button);}document.body.append(menu);}
   for(const [name,label]of [['heading4','四级标题'],['heading5','五级标题'],['heading6','六级标题'],['inlineCode','行内代码'],['codeblock','代码块'],['rule','分隔线'],['table','插入表格']])if(!menu.querySelector('[data-format='+name+']')){const b=document.createElement('button');b.type='button';b.dataset.format=name;b.title=label;b.setAttribute('aria-label',label);menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
   if(!menu.querySelector('[data-format=taskList]')){const b=document.createElement('button');b.type='button';b.dataset.format='taskList';b.title='任务列表';b.setAttribute('aria-label','任务列表');menu.insertBefore(b,menu.querySelector('[data-format=clear]'));}
@@ -803,13 +803,14 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     const format=document.createElement('details');
     format.className='writing-quick-format';
     const trigger=document.createElement('summary');
-    trigger.innerHTML=formatIcon('paragraph');trigger.title='段落与插入';trigger.setAttribute('aria-label','段落与插入');
+    trigger.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M2 5V3h10v2M7 3v14M4 17h6M12 10V8h6v2M15 8v9"/></svg>';trigger.title='段落与插入';trigger.setAttribute('aria-label','段落与插入');
     const actions=document.createElement('div');
     format.append(trigger,actions);
     const groups=[
       [['paragraph','正文'],...Array.from({length:6},(_,i)=>['heading'+(i+1),'标题 '+(i+1)])],
+      [['bold','加粗'],['italic','斜体'],['underline','下划线'],['strike','删除线'],['highlight','高亮'],['inlineCode','行内代码']],
       [['list','项目列表'],['number','编号列表'],['taskList','待办列表'],['quote','引用']],
-      [['link','链接'],['image','图片'],['table','表格'],['codeblock','代码块'],['math','公式'],['footnote','脚注']]
+      [['link','链接'],['image','图片'],['table','表格'],['codeblock','代码块'],['math','公式'],['footnote','脚注'],['rule','分隔线'],['linkref','链接引用'],['toc','内容目录'],['yaml','文稿元数据']]
     ];
     for(const commands of groups){
       const group=document.createElement('div');
@@ -822,7 +823,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
           if(command==='link')openLink();
           else if(command==='image')element.dispatchEvent(new CustomEvent('writing-insert-image',{bubbles:true}));
           else if(command==='table')openTablePicker();
-          else if(command==='math'||command==='footnote')editor.insertStructure(command);
+          else if(['math','footnote','linkref','toc','yaml'].includes(command))editor.insertStructure(command);
           else{editor.command(command);onFormat();editor.focus();}
         };
         group.append(button);
@@ -833,7 +834,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     const sync=()=>{
       for(const button of actions.querySelectorAll('[data-quick-format]')){
         const command=button.dataset.quickFormat;
-        button.setAttribute('aria-pressed',String(editor.isActive(command)));
+        if(!['image','table','math','footnote','rule','linkref','toc','yaml'].includes(command))button.setAttribute('aria-pressed',String(editor.isActive(command)));
       }
       format.hidden=!document.body.classList.contains('long-writing')||!enabled();if(format.hidden)format.open=false;};
     new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -842,6 +843,14 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     document.addEventListener('pointerdown',event=>{if(!format.contains(event.target))format.open=false;});
     format.addEventListener('keydown',event=>{
       if(event.isComposing||event.keyCode===229)return;
+      if(['ArrowLeft','ArrowRight'].includes(event.key)&&format.open){
+        const button=document.activeElement;
+        if(button.matches('[data-quick-format]')){
+          event.preventDefault();
+          (event.key==='ArrowLeft'?button.previousElementSibling:button.nextElementSibling)?.focus();
+        }
+        return;
+      }
       if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
         const buttons=[...actions.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);
         event.preventDefault();format.open=true;
@@ -892,7 +901,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   window.addEventListener('resize',positionTableTools);
   document.addEventListener('pointerdown',event=>{if(!tableTools.contains(event.target)){tableOptions.open=false;positionTableTools();}});
 
-  if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,onMarkdown,getDocument});
+  if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages});
   menu.classList.add('writing-context-menu');menu.setAttribute('role','toolbar');menu.setAttribute('aria-label','文字格式');
   const copyPasteRow=document.createElement('div');copyPasteRow.className='context-copy-row';copyPasteRow.setAttribute('role','group');copyPasteRow.setAttribute('aria-label','复制与粘贴为');
   const copyPasteButton=document.createElement('button');copyPasteButton.type='button';copyPasteButton.className='context-submenu';copyPasteButton.dataset.writingAction='copyAs';copyPasteButton.setAttribute('aria-haspopup','true');copyPasteButton.setAttribute('aria-expanded','false');copyPasteButton.innerHTML='<span class="context-copy-label">复制／粘贴为…</span><span class="context-arrow" aria-hidden="true">▸</span>';
@@ -1033,4 +1042,4 @@ function createFontZoom(){
 }
 
 window.MemoMarkdown=WritingMarkdown;
-window.MemoEditor={installReadingSettings,confirmDiscard,createSaveFailure,installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+window.MemoEditor={documentText:html=>textOf(parseDocument(html)),installReadingSettings,confirmDiscard,createSaveFailure,installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('memoCompose',{
   windowAction:action=>ipcRenderer.invoke('compose:window-action',action),
   onPreviewReload:callback=>ipcRenderer.on('dev-preview:reload',()=>callback()),
   newWindow:()=>ipcRenderer.invoke('compose:new-window'),
+  newDocument:payload=>ipcRenderer.invoke('compose:new-document',payload),
   copyText:value=>ipcRenderer.invoke('compose:copy-text',value),
   editClipboard:action=>ipcRenderer.invoke('compose:edit-clipboard',action),
   writeClipboard:payload=>ipcRenderer.invoke('compose:write-clipboard',payload),
