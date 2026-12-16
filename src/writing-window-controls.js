@@ -40,8 +40,6 @@ export function installWritingWindowControls(bridge){
   close.before(minimize,maximize);
   const tools=document.querySelector('.writing-window-tools'),panel=tools?.querySelector(':scope > div');
   panel?.append(full);
-  // Keep both popovers anchored to their triggers even when the title bar is crowded.
-  const menus=[tools,document.querySelector('.writing-quick-format')].filter(Boolean);
   function positionMenu(menu){
     if(!menu.open)return;
     const rect=menu.querySelector('summary').getBoundingClientRect();
@@ -49,13 +47,9 @@ export function installWritingWindowControls(bridge){
     popup.style.right=Math.round(Math.max(8,Math.min(innerWidth-rect.right,innerWidth-popup.offsetWidth-8)))+'px';
     popup.style.top=Math.round(rect.bottom+5)+'px';
   }
-  for(const menu of menus)menu.addEventListener('toggle',()=>{
-    if(!menu.open)return;
-    for(const other of menus)if(other!==menu)other.open=false;
-    positionMenu(menu);
-  });
-  window.addEventListener('resize',()=>menus.forEach(positionMenu));
   if(tools&&panel){
+    tools.addEventListener('toggle',()=>positionMenu(tools));
+    window.addEventListener('resize',()=>positionMenu(tools));
     const summary=tools.querySelector('summary');
     summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
     const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
@@ -109,7 +103,7 @@ export function installWritingWindowControls(bridge){
   full.onclick=()=>{full.closest('details').open=false;run('fullscreen');};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
-    if(event.key==='Escape'&&document.querySelector('.writing-inline-field,.writing-search-bar:not([hidden]),.writing-window-tools[open],.writing-quick-format[open],.writing-context-menu:not([hidden])'))return;
+    if(event.key==='Escape'&&document.querySelector('.writing-inline-field,.writing-search-bar:not([hidden]),.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
     if(event.key==='F11'||event.key==='Escape'&&state.fullscreen){
       event.preventDefault();event.stopImmediatePropagation();
       run(event.key==='F11'?'fullscreen':'exit-fullscreen');

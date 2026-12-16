@@ -1,0 +1,170 @@
+// The two long-writing windows share one set of format and insertion controls.
+export function buildWritingMenu(menu,icon){
+  const codeActions=[...menu.querySelectorAll('[data-writing-action=codeLanguage],[data-writing-action=copyCode]')];
+  menu.replaceChildren();
+  menu.classList.add('writing-context-menu');
+  menu.setAttribute('role','toolbar');
+  menu.setAttribute('aria-label','编辑与排版');
+
+  function button(parent,key,value,label,hint=''){
+    const item=document.createElement('button');
+    item.type='button';item.dataset[key]=value;
+    item.textContent=label;
+    if(hint){
+      const shortcut=document.createElement('span');
+      shortcut.className='hint';shortcut.textContent=hint;item.append(shortcut);
+    }
+    parent.append(item);
+    return item;
+  }
+  function row(className,label){
+    const group=document.createElement('div');
+    group.className=className;
+    group.setAttribute('role','group');group.setAttribute('aria-label',label);
+    menu.append(group);
+    return group;
+  }
+  function submenu(id,label){
+    const group=row('context-submenu-group',label);
+    const trigger=button(group,'writingAction',id,label);
+    trigger.className='context-submenu';
+    trigger.setAttribute('aria-expanded','false');
+    const list=document.createElement('div');
+    list.className='context-copy-row';list.id=menu.id+'-'+id;
+    list.setAttribute('role','group');list.setAttribute('aria-label',label);
+    trigger.setAttribute('aria-controls',list.id);
+    group.append(list);
+    const back=button(list,'back',id,label);
+    back.setAttribute('aria-label','返回上一级');
+    return list;
+  }
+  const edit=row('context-edit-row','编辑');
+  for(const [name,label,key] of [['cut','剪切','X'],['copy','复制','C'],['paste','粘贴','V'],['undo','撤销','Z'],['redo','重做','Y']]){
+    const item=button(edit,'editAction',name,label);
+    item.title=label+'（Ctrl+'+key+'）';item.setAttribute('aria-label',label);
+    item.innerHTML=icon(name);
+  }
+  const copy=submenu('copyAs','复制与粘贴');
+  button(copy,'writingAction','copyAsMarkdown','复制为 Markdown','Ctrl+Shift+C');
+  button(copy,'writingAction','copyAsHTML','复制为 HTML 代码');
+  button(copy,'writingAction','copyAsPlain','复制为纯文本');
+  button(copy,'writingAction','pastePlain','粘贴为纯文本','Ctrl+Shift+V').className='context-section';
+
+  const formats=row('context-format-row','常用格式');
+  for(const [name,label,key] of [['bold','加粗','B'],['italic','斜体','I'],['inlineCode','行内代码'],['link','链接','K'],['quote','引用'],['list','项目列表','Shift+8'],['number','编号列表','Shift+7'],['taskList','待办列表']]){
+    const item=button(formats,'format',name,label);
+    item.title=key?label+'（Ctrl+'+key+'）':label;
+    item.insertAdjacentHTML('afterbegin',icon(name));
+  }
+
+  const paragraphs=submenu('paragraphMenu','段落');
+  button(paragraphs,'format','paragraph','正文');
+  for(let level=1;level<=6;level++){
+    const item=button(paragraphs,'format','heading'+level,'一二三四五六'[level-1]+'级标题');
+    item.insertAdjacentHTML('afterbegin',icon('heading'+level));
+  }
+  const insert=submenu('insertMenu','插入');
+  for(const [name,label,key] of [
+    ['image','图片','Ctrl+Shift+I'],['table','表格…','Ctrl+T'],['codeblock','代码块','Ctrl+Shift+K'],
+    ['math','公式块'],['rule','水平分隔线'],['footnote','脚注'],['linkref','链接引用'],
+    ['toc','内容目录'],['frontmatter','文稿元数据 · YAML'],['before','在上方插入段落'],['after','在下方插入段落']
+  ]){
+    const item=button(insert,'insertItem',name,label,key);
+    if(name==='footnote'||name==='before')item.className='context-section';
+  }
+  const more=submenu('moreMenu','更多格式');
+  for(const [name,label,hint] of [['underline','下划线','Ctrl+U'],['strike','删除线'],['highlight','高亮','Ctrl+Shift+H'],['clear','清除格式']]){
+    const item=button(more,'format',name,label,hint);
+    item.insertAdjacentHTML('afterbegin',icon(name));
+  }
+  for(const item of codeActions){
+    item.textContent=item.title;
+    more.append(item);
+  }
+  return {codeActions,paragraphs};
+}
+
+export function installMenuNavigation(menu,editor){
+  let current=null,timer;
+  const clamp=(value,extent,limit)=>Math.max(8,Math.min(value,limit-extent-8));
+  function closeGroup(focus=false){
+    clearTimeout(timer);
+    if(!current)return;
+    const trigger=current.firstElementChild;
+    trigger.setAttribute('aria-expanded','false');
+    delete current.dataset.open;
+    delete menu.dataset.drill;
+    current=null;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  function openGroup(group,keyboard=false){
+    closeGroup();
+    current=group;
+    const [trigger,list]=group.children;
+    trigger.setAttribute('aria-expanded','true');group.dataset.open='true';
+    const root=menu.getBoundingClientRect(),side=menu.dataset.side;
+    const left=side==='left'?root.left-list.offsetWidth+1:side==='right'?root.right-1:root.left;
+    if(side==='inside')menu.dataset.drill='true';
+    list.style.left=clamp(left,list.offsetWidth,innerWidth)+'px';
+    list.style.top=clamp(side==='inside'?root.top:trigger.getBoundingClientRect().top-6,list.offsetHeight,innerHeight)+'px';
+    list.scrollTop=0;
+    if(keyboard)list.querySelector('button:not([data-back],[disabled],[hidden])')?.focus();
+  }
+  for(const group of menu.querySelectorAll('.context-submenu-group')){
+    const [trigger,list]=group.children;
+    trigger.onclick=event=>openGroup(group,event.detail===0);
+    list.querySelector('[data-back]').onclick=()=>closeGroup(true);
+    trigger.onpointerenter=event=>{
+      clearTimeout(timer);
+      if(event.pointerType!=='mouse'||current===group)return;
+      // With no room beside the parent, wait for a click before changing pages.
+      if(menu.dataset.side==='inside')return;
+      timer=setTimeout(()=>openGroup(group),115);
+    };
+    trigger.onpointerleave=()=>clearTimeout(timer);
+    list.onpointerenter=()=>clearTimeout(timer);
+  }
+  for(const row of menu.querySelectorAll('.context-format-row,.context-edit-row')){
+    row.onpointerenter=()=>{
+      clearTimeout(timer);
+      if(current)timer=setTimeout(()=>closeGroup(),180);
+    };
+  }
+  menu.addEventListener('scroll',()=>{if(!menu.dataset.drill)closeGroup();});
+  const hide=()=>{closeGroup();menu.hidden=true;};
+  function show(x,y,keyboard){
+    closeGroup();menu.hidden=false;menu.scrollTop=0;
+    menu.style.left=clamp(x,menu.offsetWidth,innerWidth)+'px';
+    menu.style.top=clamp(y,menu.offsetHeight,innerHeight)+'px';
+    // Both panels share the same width. Choose the side before displaying the arrows.
+    const root=menu.getBoundingClientRect();
+    menu.dataset.side=root.right+root.width<=innerWidth-8?'right':root.left>=root.width+8?'left':'inside';
+    if(keyboard)menu.querySelector('button:not(:disabled)')?.focus();
+  }
+  menu.addEventListener('keydown',event=>{
+    clearTimeout(timer);
+    const active=document.activeElement,list=active.closest('.context-copy-row');
+    if(event.key==='ArrowRight'&&active.matches('.context-submenu')){
+      event.preventDefault();openGroup(active.parentElement,true);return;
+    }
+    if(event.key==='ArrowLeft'&&list){event.preventDefault();closeGroup(true);return;}
+    if(event.key==='Tab'){hide();editor.focus();return;}
+    const keys=['ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','End'];
+    if(!keys.includes(event.key))return;
+    event.preventDefault();
+    if(!list)closeGroup();
+    const items=[...(list||menu).querySelectorAll('button:not([disabled],[hidden],[data-back])')]
+      .filter(item=>item.closest('.context-copy-row')===list);
+    const index=items.indexOf(active),step=['ArrowDown','ArrowRight'].includes(event.key)?1:-1;
+    const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+items.length+step)%items.length;
+    items[next]?.focus();
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||menu.hidden)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(current)closeGroup(true);
+    else{hide();editor.focus();}
+  },true);
+  window.addEventListener('blur',hide);
+  return {hide,show};
+}

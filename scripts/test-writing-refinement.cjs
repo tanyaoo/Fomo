@@ -56,7 +56,27 @@ if(!process.versions.electron){
   const opened=await findLong();
   assert.ok(await ev(opened,'document.querySelector("#composeEditor h1")?.textContent==="独立打开"&&!!document.querySelector("#composeEditor table")'));
   opened.setContentSize(420,650);
-  await checkMenu(opened,'.writing-quick-format');await checkMenu(opened,'.writing-window-tools');
+  for(const win of [note,opened])assert.ok(await ev(win,'!document.querySelector(".writing-quick-format,header [title=段落与插入]")'));
+  await checkMenu(opened,'.writing-window-tools');
+  const menuTest=await ev(opened,`(()=>{
+    const root=document.querySelector('#composeEditor'),menu=document.querySelector('#composeContextMenu');
+    root.memoEditor.restoreSelection({anchor:1,head:3});
+    const key=(node,key,shiftKey=false)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true}));
+    const trigger=menu.querySelector('[data-writing-action=insertMenu]');
+    const initial=root.memoEditor.getSelection();
+    root.dispatchEvent(new MouseEvent('contextmenu',{clientX:innerWidth-1,clientY:innerHeight-1,bubbles:true,cancelable:true}));
+    trigger.click();
+    const panel=trigger.nextElementSibling,rect=panel.getBoundingClientRect();
+    const inside=menu.dataset.drill==='true'&&rect.left>=7&&rect.top>=7&&rect.right<=innerWidth-7&&rect.bottom<=innerHeight-7&&rect.width>150;
+    panel.querySelector('[data-back]').click();
+    const returned=!menu.hidden&&document.activeElement===trigger&&!menu.dataset.drill;
+    key(trigger,'ArrowRight');key(document.activeElement,'Escape');
+    const firstEscape=!menu.hidden&&trigger.getAttribute('aria-expanded')==='false'&&document.activeElement===trigger;
+    key(trigger,'Escape');
+    const restored=menu.hidden&&JSON.stringify(root.memoEditor.getSelection())===JSON.stringify(initial);
+    return {inside,returned,firstEscape,restored};
+  })()`);
+  assert.deepEqual(menuTest,{inside:true,returned:true,firstEscape:true,restored:true});
   const secondPath=path.join(directory,'draft.md');
   dialog.showSaveDialog=async()=>({canceled:false,filePath:secondPath});
   opened.focus();await pause(100);

@@ -30,7 +30,14 @@ if(typeof electron==='string'){
  await wait(async()=>Math.abs(await chapterTop('#noteContent')-readingTop)<=8);
  await ev(note,'document.querySelector("#composeNote").click()');let compose;await wait(()=>compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html')));await wait(()=>ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));
  await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
- const apply=command=>ev(compose,`document.querySelector('.writing-quick-format summary').click();document.querySelector('[data-quick-format="${command}"]').click()`);
+ const apply=command=>ev(compose,`(()=>{
+   document.querySelector('#composeEditor').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+   const menu=document.querySelector('#composeContextMenu');
+   const button=menu.querySelector('[data-format="${command}"],[data-insert-item="${command}"]');
+   button.closest('.context-submenu-group')?.querySelector('.context-submenu').click();
+   if(!button.getClientRects().length)throw Error('context action hidden');
+   button.click();
+ })()`);
  for(const [command,selector] of [['heading2','h2'],['list','ul'],['number','ol'],['quote','blockquote'],['table','table']]){
    await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("格式测试");document.querySelector("#composeEditor").memoEditor.focusEnd()');
    await apply(command);
