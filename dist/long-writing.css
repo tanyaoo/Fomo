@@ -476,3 +476,7 @@ body.fomo-shell.compose-window.long-writing #trayComposer,body.fomo-shell.note-w
 .writing-reading-settings label{display:grid;grid-template-columns:1fr auto;align-items:center}
 .writing-reading-settings input[type=range]{grid-column:1;padding:0!important;accent-color:var(--green)}
 .writing-reading-settings output{grid-column:2;grid-row:2;min-width:36px;text-align:end}
+
+body.fomo-shell .writing-window-tools .writing-menu-group{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;width:100%;gap:0}
+body.fomo-shell .writing-window-tools .writing-menu-group button{width:100%;min-width:0;height:auto;min-height:32px;white-space:nowrap;line-height:1.5;text-align:left;display:block;padding:6px 9px}
+

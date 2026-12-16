@@ -62,12 +62,13 @@ export function installWritingWindowControls(bridge){
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
       for(const {source,button,title,id}of pairs){
-        button.disabled=source.disabled;button.hidden=id!=='recentWriting'&&source.hidden;
+        button.disabled=source.disabled;button.hidden=id==='cancelNote'?!document.body.classList.contains('note-editing'):id!=='recentWriting'&&source.hidden;
         const toggle=id==='pinCompose'||id==='floatNote';
         button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
         if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
       }
-      const count=document.querySelector('#charCount,#noteCharCount');
+      const reading=document.body.classList.contains('note-window')&&!document.body.classList.contains('note-editing');
+      const count=reading?null:document.querySelector('#charCount,#noteCharCount');
       stats.textContent=count?.textContent?.trim()?`字数：${count.textContent.trim()}`:'';
       stats.hidden=!stats.textContent;
     }
