@@ -185,6 +185,12 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
    buttons[next]?.focus();
  };
  query.onkeydown=event=>{if(event.key==='ArrowDown'&&rows.firstElementChild){event.preventDefault();rows.firstElementChild.focus();}};
+ if(bridge?.localWriting){
+   const local=document.createElement('button');
+   local.type='button';local.className='writing-library-action writing-local-files';local.textContent='本地文件与文件夹…';
+   local.onclick=()=>bridge.localWriting().catch(error=>{status.textContent=error.message;});
+   more.after(local);
+ }
  const filters=library.querySelector('.writing-library-filters');
  for(const [value,label] of [['recent','最近'],['drafts','草稿'],['favorites','收藏']]){
    const button=document.createElement('button');

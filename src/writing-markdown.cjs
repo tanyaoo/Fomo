@@ -189,4 +189,24 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
  ];
  return (result+(definitions.length?'\n\n'+definitions.join('\n\n'):'')).trim();
 }
-module.exports={fromMarkdown,toMarkdown,safeURL};
+
+function renderLocal(text){
+  // Local documents are untrusted. Never give Chromium a live URL from Markdown.
+  const md=new MarkdownIt({html:false,linkify:false});
+  for(const [type,attr] of [['image','src'],['link_open','href']]){
+    const render=md.renderer.rules[type]||((tokens,i,options,env,self)=>self.renderToken(tokens,i,options));
+    md.renderer.rules[type]=(tokens,i,...rest)=>{
+      const index=tokens[i].attrIndex(attr);
+      if(index>=0)tokens[i].attrs[index][0]='data-local-'+attr;
+      return render(tokens,i,...rest);
+    };
+  }
+  const meta=/^---\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\n|$)/.exec(text)?.[0]||'';
+  const offset=meta.split('\n').length-1;
+  md.renderer.rules.heading_open=(tokens,i,options,env,self)=>{
+    tokens[i].attrSet('data-line',String(tokens[i].map[0]+offset));
+    return self.renderToken(tokens,i,options);
+  };
+  return md.render(text.slice(meta.length));
+}
+module.exports={fromMarkdown,toMarkdown,safeURL,renderLocal};

@@ -76,6 +76,7 @@
     "test:writing-continuity": "node scripts/test-writing-continuity.cjs",
     "test:writing-structures": "node scripts/test-writing-structures.cjs",
     "test:writing-navigation": "node scripts/test-writing-navigation.cjs",
+    "test:local-writing": "node scripts/test-local-writing.cjs",
     "test:writing-forms": "node scripts/test-writing-forms.cjs",
     "test:writing-library": "node scripts/test-writing-library.cjs",
     "test:writing-refinement": "node scripts/test-writing-refinement.cjs",

@@ -91,6 +91,7 @@ function setupWriting(){
    if(action==='short'||action==='docs'){setView('all','',{writingScope:action});return;}
    if(action==='scope'){writingScope=id;libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
+   if(action==='files'){await desktop.localWriting();return;}
    if(action==='new'){if(!await desktop.newDocument())toast('暂时无法新建文稿');return;}
    if(action==='organize'){organizeWriting();return;}
    if(action==='resume'){if(!await desktop.resumeWriting(id))toast('未能打开草稿');return;}
@@ -160,7 +161,7 @@ function renderWriting(list){
   b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
  }
  bar.hidden=!(inTag||lib);
- bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['最近','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('organize','整理历史文稿')+writingButton('new','新建文稿','plus','createDoc'):inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
+ bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['最近','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('organize','整理历史文稿')+writingButton('files','本地文件')+writingButton('new','新建文稿','plus','createDoc'):inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
  if(!isWritingList())return;
  const drafts=lib&&libraryTab==='drafts',star=lib&&libraryTab==='star';

@@ -78,6 +78,12 @@ export function installWritingWindowControls(bridge,expansion){
     for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
       if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
     }
+    if(bridge.localWriting){
+      const local=document.createElement('button');
+      local.type='button';local.textContent='本地 Markdown…';local.dataset.writingAction='localFiles';
+      local.onclick=()=>{tools.open=false;bridge.localWriting().catch(error=>alert(error.message));};
+      files.prepend(local);
+    }
     windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){

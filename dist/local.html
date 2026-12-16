@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>本地写作 · Fomo</title>
+<link rel="stylesheet" href="local.css">
+<script defer src="icons.js"></script>
+<script defer src="local.js"></script>
+</head>
+<body>
+<header>
+  <button id="toggle" data-icon="sidebar" title="文件栏 (Ctrl+B)" aria-controls="sidebar"></button>
+  <strong id="name">本地写作</strong><span id="status" role="status"></span>
+  <div id="modes" hidden><button data-mode="edit">源码</button><button data-mode="split">分栏</button><button data-mode="read">阅读</button></div>
+  <button id="save" title="保存到磁盘 (Ctrl+S)" disabled>保存</button>
+  <details id="more"><summary title="更多操作" aria-label="更多操作" data-icon="more"></summary>
+    <div class="popup">
+      <button id="new">新建 Markdown<kbd>Ctrl+N</kbd></button>
+      <button id="open">打开文件…<kbd>Ctrl+O</kbd></button>
+      <button id="mount">添加文件夹…</button>
+      <hr>
+      <button id="saveAs" data-doc>另存为新文件…<kbd>Ctrl+Shift+S</kbd></button>
+      <button id="move" data-doc>重命名或移动…</button>
+      <button id="reload" data-doc>放弃修改并重读</button>
+      <button id="find" data-doc>查找<kbd>Ctrl+F</kbd></button>
+      <button id="close" data-doc>关闭文稿<kbd>Ctrl+W</kbd></button>
+      <hr>
+      <button id="fullscreen">全屏<kbd>F11</kbd></button>
+      <button id="main">回到 Fomo 文稿库</button>
+    </div>
+  </details>
+</header>
+<div id="workspace">
+  <aside id="sidebar">
+    <div id="sections" hidden><button id="filesTab" aria-pressed="true">文件</button><button id="outlineTab" aria-pressed="false">大纲</button></div>
+    <div id="outline" hidden></div>
+    <div id="browser">
+    <div class="row"><button id="quickOpen">打开文件</button><button id="add" title="添加文件夹" data-icon="folderPlus"></button><button id="create" title="新建 Markdown" data-icon="plus"></button></div>
+    <input id="search" type="search" placeholder="搜索文件名" aria-label="搜索文件名">
+    <div id="list">
+      <h2>文件夹 <button id="refresh" title="刷新文件夹" data-icon="refresh"></button></h2>
+      <div id="tree"></div>
+      <h2>最近打开</h2><div id="recent"></div>
+    </div>
+    </div>
+  </aside>
+  <main>
+    <div id="notice" hidden role="alert"><span></span><button title="关闭提示" data-icon="close"></button></div>
+    <div id="welcome">
+      <div class="mark" data-icon="file"></div><h1>本地写作</h1>
+      <p>直接编辑 Markdown 文件，独立于 Fomo 笔记库。</p>
+      <div class="row"><button id="start" class="primary">打开文件</button><button id="startFolder">添加文件夹</button><button id="startNew">新建文稿</button></div>
+    </div>
+    <div id="findbar" hidden><input type="search" aria-label="查找文稿内容" placeholder="查找文稿内容"><small></small>
+      <button id="prev" title="上一个" data-icon="back"></button><button id="next" title="下一个" data-icon="next"></button><button id="endFind" title="关闭查找" data-icon="close"></button></div>
+    <div id="pages" hidden><textarea id="source" spellcheck="false" aria-label="Markdown 源码"></textarea><article id="preview" tabindex="0" aria-label="阅读预览"></article></div>
+    <footer hidden><span id="path"></span><span id="count"></span><span id="format"></span></footer>
+  </main>
+</div>
+<dialog id="folderDialog"><form method="dialog"><strong>新建文件夹</strong><input id="folderName" required placeholder="文件夹名称" aria-label="文件夹名称"><div class="row"><button formnovalidate value="cancel">取消</button><button value="ok" class="primary">创建</button></div></form></dialog>
+<dialog id="conflict">
+  <h3>原文件已变化</h3><p id="reason"></p>
+  <div id="versions"><label>当前内容<textarea readonly></textarea></label><label>磁盘内容<textarea readonly></textarea></label></div>
+  <div class="row"><button id="later">继续编辑</button><button id="disk">重新读取</button><button id="reconnect">重新定位…</button><button id="copy" class="primary">另存为…</button></div>
+</dialog>
+</body></html>
