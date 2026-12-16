@@ -40,6 +40,45 @@ function createLocalWindow({profile,dataDir,theme,canOpen,showMain}){
     })();
     try{return await opening;}finally{opening=null;}
   }
+  // Main-window search receives display names and opaque ids only. Recheck the
+  // current roots before handing a result to the local editor.
+  let searchRevision=0;
+  const results=new Map();
+  async function search(query){
+    const revision=++searchRevision;
+    results.clear();
+    const term=String(query||'').trim().slice(0,200);
+    if(!term)return null;
+    const index=await new LocalFiles(profile,dataDir).init();
+    const cancelled=()=>revision!==searchRevision||!canOpen();
+    const rows=[];
+    let skipped=0,limited=false;
+    for(const folder of index.book.roots){
+      if(cancelled())return null;
+      const root=index.entry(folder);
+      let group;
+      try{group=await index.list(root.id,term,cancelled);}
+      catch{skipped++;continue;}
+      if(!group||cancelled())return null;
+      skipped+=group.skipped;
+      limited||=!!group.limited;
+      for(const row of group.rows){
+        if(results.has(row.id))continue;
+        if(rows.length===100){limited=true;break;}
+        results.set(row.id,row.path);
+        rows.push({id:row.id,name:row.name,location:path.join(root.name,row.relative)});
+      }
+      if(rows.length>=100){limited=true;break;}
+    }
+    return {rows,skipped,limited,roots:index.book.roots.length};
+  }
+  async function openResult(id){
+    const file=results.get(id);
+    if(!file)throw Error('搜索结果已过期，请重新搜索');
+    await open();
+    if(closing||!win||!files.isMounted(file))throw Error('请重新添加文件夹后再打开');
+    if(files.current?.file!==file)win.webContents.send('local:open-result',files.entry(file).id);
+  }
   function requestClose(done){
     if(opening){opening.then(()=>requestClose(done),done);return;}
     if(!isOpen()){done();return;}
@@ -132,6 +171,6 @@ function createLocalWindow({profile,dataDir,theme,canOpen,showMain}){
       return {error:({ENOENT:'找不到原文件或目录，请检查路径',EACCES:'没有访问权限，请另存副本',EPERM:'文件只读或被占用，请另存副本',EEXIST:'名称已存在，请换一个名称',EXDEV:'跨磁盘移动请使用另存为',ENOSPC:'磁盘空间不足'})[error.code]||error.message};
     }
   });
-  return {open,isOpen,requestClose};
+  return {open,isOpen,requestClose,search,openResult};
 }
 module.exports={createLocalWindow};

@@ -15,7 +15,19 @@ async function listWriting(store,filter,query,limit=60){
   const term=String(query||'').slice(0,200).trim().toLocaleLowerCase();
   let rows=[];
   let failed=0;
-  if(filter==='drafts'){
+  if(filter==='material'){
+    const note=notes.find(m=>m.id===query&&!isDocument(m));
+    if(!note)throw Error('素材已删除或归入文稿，请刷新后重试');
+    return {source:{id:note.id,created:note.created,content:note.content.slice(0,1024)}};
+  }
+  if(filter==='materials'){
+    rows=notes.filter(m=>!isDocument(m)).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
+      .map(m=>{
+        const title=documentTitle(m),offset=term?m.content.toLocaleLowerCase().indexOf(term):-1;
+        const summary=offset>=title.length?m.content.slice(Math.max(0,offset-12),offset+60):m.content.replace(title,'').trim().slice(0,72);
+        return {id:m.id,kind:'note',title,summary,content:m.content,updated:m.updated||m.created};
+      });
+  }else if(filter==='drafts'){
     const addDraft=async(read,kind,id)=>{
       try{
         const draft=await read();

@@ -94,9 +94,10 @@ class LocalFiles {
     this.paths.set(id,file);
     return {id,name:path.basename(file)||file,path:file};
   }
+  isMounted(file){return this.book.roots.some(r=>inside(r,file));}
   lookup(id){
     const file=this.paths.get(id);
-    if(!file||!(this.book.recent.includes(file)||this.book.roots.some(r=>inside(r,file))))throw Error('访问权限已变化，请重新选择');
+    if(!file||!(this.book.recent.includes(file)||this.isMounted(file)))throw Error('访问权限已变化，请重新选择');
     return file;
   }
   async update(next){
@@ -124,7 +125,7 @@ class LocalFiles {
   }
   async list(id,query='',cancelled=()=>false){
     const root=this.lookup(id),term=query.toLowerCase().trim(),result=[],queue=[root];
-    if(!this.book.roots.some(r=>inside(r,root)))throw Error('请先添加文件夹');
+    if(!this.isMounted(root))throw Error('请先添加文件夹');
     let skipped=0,seen=0;
     for(const folder of queue){
       if(cancelled())return null;
@@ -151,7 +152,7 @@ class LocalFiles {
   }
   async folder(id,name){
     const parent=this.lookup(id);
-    if(!this.book.roots.some(r=>inside(r,parent)))throw Error('请先添加文件夹');
+    if(!this.isMounted(parent))throw Error('请先添加文件夹');
     const dest=path.join(parent,checkName(name));
     await this.check(dest,true);await fs.mkdir(dest);
     return this.entry(dest);

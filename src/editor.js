@@ -475,7 +475,7 @@ const editCaption=()=>{
 };
 dom.addEventListener('dblclick',event=>{if(editable&&document.body.classList.contains('long-writing')){event.preventDefault();event.stopPropagation();editCaption();}});
 dom.addEventListener('writing-edit-caption',editCaption);
-return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.setAttribute('aria-label','引用笔记 '+node.attrs.id);const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};},task_item:(node,_view,getPos)=>{const dom=document.createElement('li'),button=document.createElement('button'),contentDOM=document.createElement('div');button.type='button';button.className='writing-task-check';button.contentEditable='false';button.setAttribute('aria-label','标记任务完成');button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>{if(!editable)return;const pos=getPos(),current=view.state.doc.nodeAt(pos);if(current?.type!==schema.nodes.task_item)return;view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos,undefined,{checked:!current.attrs.checked})));view.dispatch(closeHistory(view.state.tr));});dom.append(button,contentDOM);const update=next=>{if(next.type!==schema.nodes.task_item)return false;dom.dataset.taskItem='true';dom.dataset.checked=String(next.attrs.checked);button.setAttribute('aria-pressed',String(next.attrs.checked));button.setAttribute('aria-label',next.attrs.checked?'标记任务未完成':'标记任务完成');return true;};update(node);return {dom,contentDOM,update};}},
+return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.title=node.attrs.label||node.attrs.id;dom.setAttribute('aria-label','引用笔记 '+dom.title);dom.dataset.excerpt=dom.title.replace(/^\d{4}-\d\d-\d\d /,'');const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};},task_item:(node,_view,getPos)=>{const dom=document.createElement('li'),button=document.createElement('button'),contentDOM=document.createElement('div');button.type='button';button.className='writing-task-check';button.contentEditable='false';button.setAttribute('aria-label','标记任务完成');button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>{if(!editable)return;const pos=getPos(),current=view.state.doc.nodeAt(pos);if(current?.type!==schema.nodes.task_item)return;view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos,undefined,{checked:!current.attrs.checked})));view.dispatch(closeHistory(view.state.tr));});dom.append(button,contentDOM);const update=next=>{if(next.type!==schema.nodes.task_item)return false;dom.dataset.taskItem='true';dom.dataset.checked=String(next.attrs.checked);button.setAttribute('aria-pressed',String(next.attrs.checked));button.setAttribute('aria-label',next.attrs.checked?'标记任务未完成':'标记任务完成');return true;};update(node);return {dom,contentDOM,update};}},
     editable:()=>editable,
     transformPastedHTML:html=>window.MemoMarkup.clean(html,{images:true,tables:options.preserveTablesOnPaste===true}),
     handlePaste:(_view,event,slice)=>{
@@ -697,6 +697,17 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     selectAll(){const end=Math.max(1,view.state.doc.content.size-1);view.focus();view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc,1,end)));},
     queryAtCursor(){const {empty,$from,from}=view.state.selection;if(!empty||!$from.parent.isTextblock)return null;const before=$from.parent.textBetween(0,$from.parentOffset,'','\ufffc');const ref=/(?:^|[\s\S])@([^\n@#]*)$/.exec(before);if(ref)return{kind:'reference',query:ref[1],from:from-ref[1].length-1,to:from};const tag=/(?:^|\s)#([^\s#@]*)$/.exec(before);return tag?{kind:'tag',query:tag[1],from:from-tag[1].length-1,to:from}:null;},
     insertReference(memo,range){if(!editable||!validId(memo.id))return;view.focus();const from=range?.from??view.state.selection.from,to=range?.to??view.state.selection.to,node=schema.nodes.memo_reference.create({id:memo.id,label:referenceLabel(memo)});let tr=view.state.tr.replaceWith(from,to,node).insertText(' ',from+1);tr=tr.setSelection(TextSelection.create(tr.doc,from+2)).setStoredMarks([]);view.dispatch(tr.scrollIntoView());},
+    insertMaterial(memo){
+      const {selection}=view.state;
+      if(!editable||!validId(memo?.id)||!(selection instanceof TextSelection)||
+        !selection.$to.parent.canReplaceWith(selection.$to.index(),selection.$to.index(),schema.nodes.memo_reference)||selection.$to.parent.type.spec.code)return false;
+      // A sidebar action must never overwrite a selection in the document.
+      const at=selection.to;
+      view.dispatch(closeHistory(view.state.tr));
+      api.insertReference(memo,{from:at,to:at});
+      view.dispatch(closeHistory(view.state.tr));
+      return true;
+    },
     getReferenceIds(){return window.MemoCore.memoIds(textOf(view.state.doc));},
     removeReference(id){const ranges=[];view.state.doc.descendants((node,pos)=>{if(node.type.name==='memo_reference'){if(node.attrs.id===id)ranges.push([pos,pos+node.nodeSize]);return false;}if(!node.isTextblock)return;const {text,positions}=inlineSnapshot(node,pos);for(const match of text.matchAll(/https?:\/\/[^\s<>\ufffc]+|(?:fomo|writeboom|memo-flow):\/\/note\/[a-zA-Z0-9-]+/g)){if(window.MemoCore.memoIdFromToken(match[0])===id)ranges.push([positions[match.index],positions[match.index+match[0].length-1]+1]);}});const merged=[];for(const [from,to]of ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){const last=merged.at(-1);if(last&&from<=last[1])last[1]=Math.max(last[1],to);else merged.push([from,to]);}let tr=view.state.tr;for(const [from,to]of merged.reverse())tr=tr.delete(from,to);if(tr.docChanged)view.dispatch(closeHistory(tr));},
     isComposing:()=>view.composing,
@@ -799,7 +810,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     document.body.append(dialog);dialog.showModal();dialog.querySelector('input').focus();dialog.querySelector('input').select();
   };toolPanel.append(rename);
   createSearchBar(element,searchEditor,{menu,enabled:navigationEnabled,canReplace:enabled,toolPanel});
-  createOutline(element,outlineEditor,{enabled:navigationEnabled,beforeOpenWriting});
+  createOutline(element,outlineEditor,{enabled:navigationEnabled,beforeOpenWriting,canInsert:enabled});
   createCodeTools(element,editor,{menu,enabled});
   const tableTools=document.createElement('div');
   tableTools.className='writing-table-tools';tableTools.hidden=true;

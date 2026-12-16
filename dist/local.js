@@ -31,6 +31,15 @@ function status(text){
   $('#status').classList.toggle('dirty',warning||dirty);
   document.title=(dirty?'● ':'')+(doc?.name||'本地写作')+' · Fomo';
 }
+let requestedFile;
+function takeRequest(){
+  if(!requestedFile||busy||document.querySelector('dialog[open]'))return;
+  const id=requestedFile;
+  requestedFile=null;
+  switchTo('open',{id});
+}
+window.localFiles.onResult(id=>{requestedFile=id;takeRequest();});
+document.addEventListener('close',()=>queueMicrotask(takeRequest),true);
 async function run(fn){
   if(busy)return;
   busy=true;source.readOnly=true;$('#more').open=false;notice();
@@ -39,6 +48,7 @@ async function run(fn){
   finally{
     busy=false;source.readOnly=false;
     if(quit){quit=false;requestClose();}
+    else takeRequest();
   }
 }
 function sidebar(open){

@@ -302,7 +302,16 @@ body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header
 .writing-outline :is(nav,section,p)[hidden]{display:none!important}
 .writing-library input{width:100%;box-sizing:border-box;border:1px solid var(--writing-rule);border-radius:6px;padding:6px 8px;background:var(--writing-page);color:var(--writing-ink);font:inherit}
 .writing-library-filters{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}
-.writing-library-filters button{padding:5px 8px}
+.writing-library-filters button{padding:5px 2px;flex:1;white-space:nowrap}
+body.long-writing .structured-editor .editor-reference-label{display:none}
+body.long-writing .structured-editor .editor-reference-preview{color:var(--writing-ink);background:var(--writing-tint);border-radius:5px;padding:0 5px;margin:0 2px;vertical-align:middle;max-width:min(100%,20em)}
+body.long-writing .structured-editor .editor-reference-preview::after{content:attr(data-excerpt);overflow:hidden;text-overflow:ellipsis}
+.writing-material{display:flex;align-items:center;gap:2px}
+body.long-writing .writing-material button[data-writing-key]{flex:1;min-width:0}
+body.long-writing .writing-material button.insert-material{flex:none;width:28px;height:28px;padding:6px;color:var(--green);border-radius:7px}
+body.long-writing.dark .writing-library :is(.insert-material,.writing-local-files){color:#95caa4}
+body.long-writing .writing-material .insert-material svg{width:16px;height:16px}
+.writing-material .insert-material:disabled{opacity:.35}
 .writing-library-rows{display:grid;gap:2px;min-width:0}
 .writing-library-rows button{min-width:0;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .writing-library small{display:block;padding:5px 8px}

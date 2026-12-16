@@ -243,6 +243,8 @@ async function start() {
     canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,
     showMain:()=>{showMainWindow();window.webContents.send('desktop:show-documents');}
   });
+  handle('desktop:local-search',query=>local.search(query));
+  handle('desktop:local-open-result',id=>local.openResult(id));
   ipcMain.handle('local:launch',event=>{
     const sender=event.sender;
     if(event.senderFrame!==sender.mainFrame||!(sender===window.webContents||noteWindows.windows.has(sender.id)||

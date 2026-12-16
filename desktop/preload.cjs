@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   onUpdateAborted: callback => ipcRenderer.on('desktop:update-aborted', () => callback()),
   onShowUpdates: callback => ipcRenderer.on('desktop:show-updates', () => callback()),
   onShowDocuments: callback => ipcRenderer.on('desktop:show-documents',()=>callback()),
+  searchLocal:query=>ipcRenderer.invoke('desktop:local-search',query),
+  openLocalResult:id=>ipcRenderer.invoke('desktop:local-open-result',id),
   localWriting:()=>ipcRenderer.invoke('local:launch'),
   newDocument: payload => ipcRenderer.invoke('desktop:new-document',payload),
   expandWriting: (id,draft) => ipcRenderer.invoke('desktop:expand-writing',id,draft),

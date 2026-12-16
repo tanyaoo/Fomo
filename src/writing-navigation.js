@@ -104,7 +104,7 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  return {open,close};
 }
 
-export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Promise.resolve()}){
+export function createOutline(element,editor,{enabled,canInsert,beforeOpenWriting=()=>Promise.resolve()}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
  const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML='<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M8 3v14"/></svg>';mode.closest('header').prepend(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
@@ -126,13 +126,50 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
  let savedSidebar={};
  try{const value=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');if(value&&typeof value==='object')savedSidebar=value;}catch{}
+ let materialQuery='';
  let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
  query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
- const remember=()=>{try{localStorage.setItem('fomo-writing-sidebar',JSON.stringify({filter,query:query.value}));}catch{}};
+ let documentQuery=query.value;
+ const remember=()=>{
+   if(filter==='materials'){materialQuery=query.value;return;}
+   documentQuery=query.value;
+   try{localStorage.setItem('fomo-writing-sidebar',JSON.stringify({filter,query:documentQuery}));}catch{}
+ };
  const more=document.createElement('button'),retry=document.createElement('button');
  more.type=retry.type='button';more.className=retry.className='writing-library-action';
  more.hidden=retry.hidden=true;retry.textContent='重试';status.setAttribute('role','status');
  library.append(more,retry);
+ function materialRow(row,button,current){
+   const group=document.createElement('div'),insert=document.createElement('button');
+   group.className='writing-material';
+   button.title='在新窗口查看原笔记 · '+row.title;
+   button.onclick=async()=>{
+     try{await bridge.openWriting('note',row.id,true);}catch(error){status.textContent=error.message;}
+   };
+   insert.type='button';insert.className='insert-material';insert.innerHTML=window.memoIcons.link;
+   insert.title=current?'不能引用当前笔记':'在光标处插入引用';
+   insert.setAttribute('aria-label',insert.title+' · '+row.title);
+   insert.disabled=current;
+   insert.onclick=async()=>{
+     if(opening||current)return;
+     if(!canInsert()){status.textContent='请先切换到编辑，在正文中放置光标';return;}
+     const revision=request;
+     opening=true;insert.disabled=true;
+     try{
+       const result=await bridge.writingLibrary('material',row.id);
+       if(revision!==request||panel.hidden||library.hidden||filter!=='materials')return;
+       if(result.current?.id===row.id||!canInsert()||!element.memoEditor.insertMaterial(result.source)){
+         status.textContent='请把光标放在可编辑的正文段落中';return;
+       }
+       status.textContent='已插入引用，可用 Ctrl+Z 撤销';
+       if(innerWidth<760)close();
+       element.memoEditor.focus();
+     }catch(error){status.textContent=error.message;}
+     finally{opening=false;insert.disabled=false;}
+   };
+   group.append(button,insert);
+   return group;
+ }
  async function loadLibrary(){
    const revision=++request,focused=document.activeElement?.dataset.writingKey;
    status.textContent='正在读取…';rows.setAttribute('aria-busy','true');retry.hidden=true;more.disabled=true;
@@ -149,6 +186,9 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
        const meta=document.createElement('span');meta.className='writing-library-meta';
        meta.textContent=current?'当前文稿':filter==='drafts'?(row.summary||'未提交草稿'):row.summary?row.summary:row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
        if(meta.textContent)button.append(meta);
+       if(filter==='materials'){
+         fragment.append(materialRow(row,button,current));continue;
+       }
        button.onclick=async event=>{
          if(current||opening)return;
          opening=true;const editable=element.getAttribute('contenteditable')==='true';
@@ -166,10 +206,10 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
        fragment.append(button);
      }
      rows.replaceChildren(fragment);
-     if(focused)[...rows.children].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
+     if(focused)[...rows.querySelectorAll('[data-writing-key]')].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
      more.hidden=!Number.isInteger(result.total)||result.rows.length>=result.total||result.rows.length>=600;
      more.textContent='显示更多（'+result.rows.length+'/'+result.total+'）';
-     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':'没有匹配的文稿';
+     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':filter==='materials'?'没有匹配的短笔记':'没有匹配的文稿';
      retry.hidden=!result.failed;
    }catch(error){if(revision===request){status.textContent=error.message;retry.hidden=false;}}
    finally{if(revision===request){rows.setAttribute('aria-busy','false');more.disabled=false;}}
@@ -178,13 +218,13 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
  retry.onclick=()=>void loadLibrary();
  rows.onkeydown=event=>{
    if(event.key==='Enter'&&event.shiftKey&&document.activeElement?.dataset.writingKey){event.preventDefault();document.activeElement.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));return;}
-   const buttons=[...rows.children],index=buttons.indexOf(document.activeElement);
+   const buttons=[...rows.querySelectorAll('[data-writing-key]')],index=buttons.indexOf(document.activeElement);
    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)||!buttons.length)return;
    event.preventDefault();
    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?Math.min(index+1,buttons.length-1):Math.max(0,index-1);
    buttons[next]?.focus();
  };
- query.onkeydown=event=>{if(event.key==='ArrowDown'&&rows.firstElementChild){event.preventDefault();rows.firstElementChild.focus();}};
+ query.onkeydown=event=>{if(event.key==='ArrowDown'){event.preventDefault();rows.querySelector('[data-writing-key]')?.focus();}};
  if(bridge?.localWriting){
    const local=document.createElement('button');
    local.type='button';local.className='writing-library-action writing-local-files';local.textContent='本地文件与文件夹…';
@@ -192,10 +232,17 @@ export function createOutline(element,editor,{enabled,beforeOpenWriting=()=>Prom
    more.after(local);
  }
  const filters=library.querySelector('.writing-library-filters');
- for(const [value,label] of [['recent','最近'],['drafts','草稿'],['favorites','收藏']]){
+ for(const [value,label] of [['recent','最近'],['drafts','草稿'],['materials','素材'],['favorites','收藏']]){
    const button=document.createElement('button');
    button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(value===filter));
-   button.onclick=()=>{filter=value;limit=60;remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
+   button.dataset.filter=value;
+   if(value==='materials')button.title='搜索短笔记并引用原文';
+   button.onclick=()=>{
+     clearTimeout(searchTimer);remember();filter=value;limit=60;
+     query.value=value==='materials'?materialQuery:documentQuery;
+     query.placeholder=value==='materials'?'搜索短笔记素材':'搜索文稿';
+     query.setAttribute('aria-label',query.placeholder);
+     remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
  query.oninput=()=>{clearTimeout(searchTimer);limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};

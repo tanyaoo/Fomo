@@ -66,6 +66,7 @@ try {state=await MemoStore.init(legacy);if(/^WriteBoom(?: |$)/.test(state.profil
 if(window.FomoPreviewBridge?.readOnly){document.body.classList.add('preview-read-only');const previewEditor=$('#editor');previewEditor.setAttribute('contenteditable','false');previewEditor.setAttribute('aria-readonly','true');previewEditor.dataset.placeholder='现在的想法是...';$('#composer').querySelectorAll('button,input').forEach(control=>{control.disabled=true;});}
 const TRASH_RETENTION_DAYS=30;
 const writingEnabled=!!desktop?.expandWriting;
+let includeLocal=false;
 let writingScope='all',libraryTab='all',libraryRevision=0;
 if(writingEnabled){
  try{const last=localStorage.getItem('fomo.writingScope');if(['short','docs'].includes(last))writingScope=last;}catch{}
@@ -91,6 +92,7 @@ function setupWriting(){
    if(action==='short'||action==='docs'){setView('all','',{writingScope:action});return;}
    if(action==='scope'){writingScope=id;libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
+   if(action==='localResult'){await desktop.openLocalResult(id);return;}
    if(action==='files'){await desktop.localWriting();return;}
    if(action==='new'){if(!await desktop.newDocument())toast('暂时无法新建文稿');return;}
    if(action==='organize'){organizeWriting();return;}
@@ -151,6 +153,25 @@ function writingRow(m,draft){
  return '<div class="docline"><button class="doc-open" data-writing="'+(draft&&m.kind==='compose'?'resume:':'open:')+id+'">'+writingGlyph('doc')+'<span><strong>'+escape(title)+'</strong><small>'+escape(summary.replace(/\s+/g,' '))+'</small></span><time>'+escape(hint)+'</time></button>'+
  (draft?'':'<button class="docfav '+(m.starred?'chosen':'')+'" data-writing="fav:'+id+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docback" data-writing="demote:'+id+'" title="移回短笔记" aria-label="移回短笔记">'+writingGlyph('compactWriting')+'</button>')+'</div>';
 }
+function localMatches(container,revision){
+ const section=document.createElement('section');
+ section.className='local-matches';section.setAttribute('aria-label','本地文件');
+ section.innerHTML='<div class="writing-sources" role="status">正在搜索本地文件名…</div>';
+ container.append(section);
+ desktop.searchLocal(query).then(result=>{
+   if(!result||revision!==libraryRevision)return;
+   const {rows,limited,skipped,roots}=result;
+   section.firstElementChild.textContent=!roots?'还没有添加文件夹':rows.length?'本地文件 · '+rows.length+(limited?'，请缩小搜索范围':''):'没有匹配的本地文件名';
+   if(skipped)section.firstElementChild.textContent+=' · '+skipped+' 个目录无法读取';
+   if(!roots)section.insertAdjacentHTML('beforeend',writingButton('files','打开本地写作，添加文件夹','','local-add'));
+   for(const row of rows){
+     const line=document.createElement('div');
+     line.className='docline local-result';
+     line.innerHTML='<button class="doc-open" data-writing="localResult:'+row.id+'">'+writingGlyph('doc')+'<span><strong>'+escape(row.name)+'</strong><small>'+escape(row.location)+'</small></span></button>';
+     section.append(line);
+   }
+ }).catch(error=>{section.textContent='本地文件搜索失败，'+error.message;});
+}
 function renderWriting(list){
  if(!writingEnabled)return;
  const revision=++libraryRevision,bar=$('#scopebar'),inTag=view==='tag'||dateFilter&&view==='all',lib=isWritingList()&&!inTag,root=view==='all'&&!dateFilter;
@@ -163,12 +184,27 @@ function renderWriting(list){
  bar.hidden=!(inTag||lib);
  bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['最近','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('organize','整理历史文稿')+writingButton('files','本地文件')+writingButton('new','新建文稿','plus','createDoc'):inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
+ const offerLocal=lib&&libraryTab==='all'&&!!query&&!!desktop.searchLocal;
+ if(!offerLocal&&includeLocal){includeLocal=false;desktop.searchLocal('').catch(()=>{});}
  if(!isWritingList())return;
  const drafts=lib&&libraryTab==='drafts',star=lib&&libraryTab==='star';
  const items=drafts?[]:list.filter(m=>!star||m.starred).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
  const rootList=$('#memos');
  const show=(rows,total,failures=0)=>{
   rootList.innerHTML=(failures?'<p>有 '+failures+' 份草稿无法读取，原文件已保留。</p>':'')+(rows||'<div class="empty"><h3>'+(query?'没有匹配的内容':drafts?'暂无草稿':star?'还没有收藏的文稿':'暂无文稿')+'</h3></div>')+(total>pageSize?'<button id="loadMore" class="load-more">加载更多</button>':'');
+  if(offerLocal){
+    const heading=$('#filterBar .querybar-left');
+    heading.classList.add('writing-sources');
+    heading.innerHTML='<span class="querybar-count" role="status">Fomo 文稿（'+total+'）</span><label><input type="checkbox">同时搜索本地文件名</label>';
+    const box=heading.querySelector('input');box.checked=includeLocal;
+    box.onchange=()=>{
+      includeLocal=box.checked;
+      if(includeLocal){rootList.querySelector('.empty')?.remove();localMatches(rootList,revision);}
+      else{rootList.querySelector('.local-matches')?.remove();desktop.searchLocal('').catch(()=>{});if(!total)rootList.innerHTML='<div class="empty"><h3>没有匹配的文稿</h3></div>';}
+    };
+    if(!total&&includeLocal)rootList.querySelector('.empty')?.remove();
+    if(includeLocal)localMatches(rootList,revision);
+  }
   if($('#loadMore'))$('#loadMore').onclick=()=>{pageSize+=50;render(true);};
   $('#listSubtitle').textContent='共 '+total+' 篇'+(drafts?'草稿':'文稿');
  };

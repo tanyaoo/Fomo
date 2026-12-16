@@ -166,6 +166,13 @@
 #scopebar .createDoc{background:#438459;color:white;margin-left:auto}#scopebar .createDoc:hover{background:#38774d}#scopebar .createDoc svg{width:15px;height:15px}
 .documentList #composer:not(dialog *),.documentList #searchComposerHint,.documentList #sortButton,.documentList #aiFindFab{display:none!important}
 body.fomo-shell.documentList #memos{display:block;padding-top:3px}
+.writing-sources{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 9px;color:var(--muted);font-size:13px}
+#filterBar .writing-sources{padding:0;gap:12px}
+@media(max-width:540px){#filterBar .writing-sources{gap:4px;font-size:12px}#filterBar .writing-sources .querybar-count{font-size:12px}}
+.writing-sources label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.writing-sources input{accent-color:var(--green);width:14px;height:14px;margin:0}
+.local-add{color:var(--green);font-size:13px;padding:8px}
+.local-matches{margin-top:10px}
 .docline{display:flex;align-items:center;border-bottom:1px solid #90998d32;padding:0 4px}
 .doc-open{display:flex;align-items:center;padding:17px 6px;flex:1;min-width:0;text-align:left;gap:15px;color:inherit}
 .doc-open>svg{width:21px;height:21px;color:#628770;flex:none}.doc-open span{min-width:0;flex:1}
