@@ -11,7 +11,7 @@ if(typeof electron==='string'){
   const directory=fs.mkdtempSync(path.join(root,'work/writing-library-')),id='20261214080000-0000000000000001';
   process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);
   fs.mkdirSync(path.join(directory,'data'));
-  const notes=Array.from({length:68},(_,i)=>({id:i?'20261214070000-'+i.toString(16).padStart(16,'0'):id,content:i?'额外文稿'+i:'当前文稿',html:i?'<p>额外文稿'+i+'</p>':'<h1>当前文稿</h1>'+Array.from({length:160},(_,n)=>'<p>阅读位置 '+n+'，持续写作的正文。</p>').join(''),images:[],starred:i<2,created:'2026-12-14T00:00:00Z',updated:i?'2026-12-13T00:00:00Z':'2026-12-14T00:00:00Z'}));
+  const notes=Array.from({length:68},(_,i)=>({form:'document',id:i?'20261214070000-'+i.toString(16).padStart(16,'0'):id,content:i?'额外文稿'+i:'当前文稿',html:i?'<p>额外文稿'+i+'</p>':'<h1>当前文稿</h1>'+Array.from({length:160},(_,n)=>'<p>阅读位置 '+n+'，持续写作的正文。</p>').join(''),images:[],starred:i<2,created:'2026-12-14T00:00:00Z',updated:i?'2026-12-13T00:00:00Z':'2026-12-14T00:00:00Z'}));
   fs.writeFileSync(path.join(directory,'data/state.json'),JSON.stringify(Core.upgrade({memos:notes})));
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),ev=(win,code)=>win.webContents.executeJavaScript(code,true);
   async function wait(check){for(let i=0;i<240;i++){if(await check())return;await pause(30);}throw Error('Writing library timeout');}
@@ -20,7 +20,7 @@ if(typeof electron==='string'){
     await wait(()=>ev(main,'!!window.memoDesktop'));await ev(main,`memoDesktop.openNote('${id}')`);
     let note;await wait(()=>note=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().endsWith('/note.html')));
     await wait(()=>ev(note,'document.querySelector("#noteContent h1")'));
-    await ev(note,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
+    await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
     await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs button:last-child").click()');
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===60'));
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows [aria-current=page]").textContent.includes("当前文稿")'));
@@ -69,12 +69,19 @@ if(typeof electron==='string'){
     await wait(()=>ev(note,'document.querySelector(".writing-library [role=status]").textContent.includes("草稿写入失败测试")'));
     assert.equal(BrowserWindow.getAllWindows().filter(win=>win.webContents.getURL().endsWith('/note.html')).length,1);
     FileStore.prototype.writeNoteDraft=writeDraft;
+    note.setContentSize(460,800);
     await ev(note,'document.querySelectorAll(".writing-library-rows button")[1].click()');
-    await wait(()=>BrowserWindow.getAllWindows().filter(win=>win.webContents.getURL().endsWith('/note.html')).length===2);
+    await wait(()=>ev(note,'document.querySelector("#noteContent").textContent.includes("额外文稿1")'));
+    await wait(()=>ev(note,'document.querySelector(".writing-outline").hidden'));
+    assert.equal(BrowserWindow.getAllWindows().filter(win=>win.webContents.getURL().endsWith('/note.html')).length,1);
     const store=new FileStore(path.join(directory,'data'));
     assert.match((await store.readNoteDraft(id)).content,/保留的未提交文字/);
     assert.equal((await store.readState()).memos.find(memo=>memo.id===id).content,'当前文稿');
-    await ev(note,'document.querySelector("#cancelNote").click()');await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#saveNote").disabled'));
+    await ev(note,`window.memoNote.openWriting('note','${id}')`);
+    await wait(()=>ev(note,'document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").textContent.includes("保留的未提交文字")'));
+    await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText("继续输入验证");');
+    assert.ok(await ev(note,'document.querySelector("#noteEditor").textContent.includes("继续输入验证")'));
+    await ev(note,'document.querySelector("#cancelNote").click();document.querySelector(".writing-discard-dialog [data-confirm-discard]")?.click()');await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#saveNote").disabled'));
     await ev(note,'document.querySelector(".note-window-content").scrollTop=1500');await pause(250);
     const position=await ev(note,`JSON.parse(localStorage.getItem('fomo-writing-views'))['${id}']`);
     await ev(note,'window.memoNote.close()');await wait(()=>note.isDestroyed());

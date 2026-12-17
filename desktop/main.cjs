@@ -236,8 +236,20 @@ async function start() {
   });
   window.webContents.on('will-navigate', (event, url) => { if (url !== HOME) event.preventDefault(); });
   window.webContents.on('will-attach-webview', event => event.preventDefault());
-  noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,getComposeBounds:()=>composeWindow.defaultBounds(),onCompose:bounds=>composeWindow.newWindow(bounds),onOpenWritingDraft:(id,bounds)=>composeWindow.openWritingDraft(id,bounds),onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
+  noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,getComposeBounds:()=>composeWindow.defaultBounds(),onCompose:(bounds,initial)=>composeWindow.newWindow(bounds,initial),onOpenWritingDraft:(id,bounds)=>composeWindow.openWritingDraft(id,bounds),onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
   const composeWindow=new ComposeWindow({root:app.getAppPath(),getStore:()=>{if(changingLocation||closeRequested||updatePreparing||installApproved||allowClose)throw Error('请等待当前操作结束');return store;},canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,boundsFile:path.join(userDirectory,'compose-window.json'),getNewNoteCloseAfterPublish:()=>newNoteCloseAfterPublish,onShowPublished:(id,bounds)=>noteWindows.open(id,false,bounds),onSaved:id=>{noteWindows.notify();if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);}});
+  const local=require('./local-window.cjs').createLocalWorkspace({
+    profile:userDirectory,dataDir:()=>store.directory,hosts:()=>[...composeWindow.sessions,...noteWindows.windows.values()],
+    canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,
+    newHost:async()=>{
+      const existing=new Set(composeWindow.sessions);
+      await composeWindow.newWindow(null,{});
+      return [...composeWindow.sessions].find(session=>!existing.has(session))?.window;
+    }
+  });
+  handle('desktop:local-search',query=>local.search(query));
+  handle('desktop:local-open-result',id=>local.openResult(id));
+  handle('local:launch',()=>local.open());
   const devWatchers = [];
   if (!app.isPackaged && process.env.WRITEOOM_DEV_PREVIEW === '1') {
     let reloadTimer = null, srcTimer = null, building = false, rebuildPending = false, previewClosed = false;
@@ -293,6 +305,7 @@ async function start() {
     if (closeToTray && !explicitQuit && !allowClose && !changingLocation) { event.preventDefault(); window.hide(); return; }
     if (updatePreparing) { event.preventDefault(); return; }
     if (allowClose) return;
+    if(local.isOpen()){event.preventDefault();explicitQuit=false;void local.open();void dialog.showMessageBox(window,{message:'请先关闭正在编辑的本地文件，再退出 Fomo。'});return;}
     event.preventDefault();
     if (changingLocation) return;
     if (!closeRequested) { closeRequested = true; window.webContents.send('desktop:prepare-close'); }
@@ -313,6 +326,7 @@ async function start() {
   handle('desktop:update-preference', auto => updates.preference(auto));
   const prepareUpdate = () => {
     if (noteWindows.hasPendingEdits()) throw Error('请先保存或取消独立笔记窗口中的修改，再安装更新');
+    if (local.isOpen()) throw Error('请先关闭正在编辑的本地文件');
     if ((composeWindow.hasOpenWindows())) throw Error('请先保存并关闭新建笔记窗口，再安装更新');
     if (changingLocation || closeRequested || updatePreparing || installApproved) throw Error('请等待当前操作结束');
     updates.prepare(); updatePreparing = true;
@@ -330,9 +344,11 @@ async function start() {
     try {
       await store.tail;
       if (noteWindows.hasPendingEdits()) throw Error('独立笔记窗口仍有未保存的修改');
+      if (local.isOpen()) throw Error('请先关闭正在编辑的本地文件');
       if ((composeWindow.hasOpenWindows())) throw Error('新建笔记窗口仍在打开');
       clearTimeout(windowSaveTimer); windowSaveTimer = null;
       await writeWindowState();
+      if (local.isOpen()) throw Error('请先关闭正在编辑的本地文件');
       if ((composeWindow.hasOpenWindows())) throw Error('新建笔记窗口仍在打开');
       updatePreparing = false; installApproved = true; allowClose = true;
       updates.install();
@@ -356,6 +372,10 @@ async function start() {
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
+  handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
+  handle('desktop:writing-drafts',(query,limit)=>require('./writing-library.cjs').listWriting(store,'drafts',query,limit));
+  handle('desktop:resume-writing',id=>composeWindow.openWritingDraft(id,null));
   handle('desktop:open-note',(id,floating)=>noteWindows.open(id,floating));
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));
   handle('desktop:set-titlebar-theme',(dark,dimmed=false,imagePreview=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean'||typeof imagePreview!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:imagePreview?(dark?'#080808':'#6a6967'):dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
@@ -404,6 +424,7 @@ async function start() {
   handle('desktop:backup-preview-compose-draft', id => accessStore(current => current.previewComposeDraftBackup(id)));
   handle('desktop:backup-restore-compose-draft', async request => {
     if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束');
+    if(local.isOpen())throw Error('请先关闭正在编辑的本地文件');
     if(composeWindow.hasOpenWindows())throw Error('请先关闭新建笔记窗口');
     changingLocation=true;try{return await store.restoreComposeDraftBackup(request);}finally{changingLocation=false;}
   });
@@ -498,6 +519,7 @@ async function start() {
   const backupTimer=setInterval(()=>{if(!changingLocation&&!updatePreparing&&!installApproved)store.autoBackup().catch(()=>{});},60000);
   window.once('closed',()=>clearInterval(backupTimer));
   handle('desktop:change-data', async () => {
+    if(local.isOpen())throw Error('请先关闭正在编辑的本地文件');
     if (composeWindow.hasOpenWindows()) throw Error('请先保存并关闭新建笔记窗口');
     if (changingLocation || closeRequested || updatePreparing || installApproved) throw Error('请等待当前操作结束');
     changingLocation = true;
@@ -541,6 +563,9 @@ async function start() {
   const openInsight=()=>{showMain();window.webContents.send('desktop:open-insight');};
   const quitApp=()=>{explicitQuit=true;if(window&&!window.isDestroyed())window.close();else app.quit();};
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '本地 Markdown', click: () => local.open().catch(error=>dialog.showErrorBox('无法打开本地写作',error.message)) },
+    { label: '文稿库', click: () => {showMain();window.webContents.send('desktop:show-documents');} },
+    { label: '新建文稿', click: () => composeWindow.newWindow(null,{}).catch(error=>dialog.showErrorBox('无法新建文稿',error.message)) },
     { label: '新建笔记', accelerator: 'Ctrl+Shift+N', click: () => composeWindow.open() },
     { label: '打开主界面', accelerator: 'Ctrl+Shift+O', click: showMain },
     { label: '打开洞察', accelerator: 'Alt+Shift+A', click: openInsight },

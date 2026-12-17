@@ -30,7 +30,7 @@ parser.block.ruler.before('fence','writing_blocks',(state,start,end,silent)=>{
  if(silent)return true;
  const token=state.push('writing_block','div',0);
  token.meta=kind;token.content=kind==='toc'?'':state.getLines(start+1,next,0,false);
- state.line=next+Number(kind!=='toc');
+ state.line=next+Number(kind!=='toc');token.map=[start,state.line];
  return true;
 },{alt:['paragraph']});
 parser.renderer.rules.writing_block=(tokens,i)=>structureHTML(tokens[i].meta,tokens[i].content)+'\n';
@@ -75,7 +75,7 @@ parser.inline.ruler.at('link',(state,silent)=>{
 });
 const allowed=new Set('p h1 h2 h3 h4 h5 h6 strong b em i u mark s del blockquote ul ol li pre code hr br a img table thead tbody tr th td'.split(' '));
 const forbidden=new Set('script style iframe object embed svg math template form input textarea select'.split(' '));
-function fromMarkdown(source,{images=[],tables=false}={}){
+function fromMarkdown(source,{images=[],tables=false,local}={}){
  if(typeof source!=='string'||source.length>48000000)throw Error('Markdown 文件过大');
  const output=[...images],warnings=[];let hasTable=false;
  const sanitize=node=>{
@@ -95,11 +95,16 @@ function fromMarkdown(source,{images=[],tables=false}={}){
   if(name==='table')hasTable=true;
   if(name==='th'||name==='td'){const align=attrs.align||attrs['data-align']||'';const style=/text-align\s*:\s*(left|center|right)/i.exec(attrs.style||'');const value=['left','center','right'].includes(align)?align:(style?style[1].toLowerCase():'');const attributes=value&&value!=='left'?' data-align="'+value+'" style="text-align:'+value+'"':'';return '<'+name+attributes+'>'+children+'</'+name+'>';}
   if(name==='img'){
-   const src=attrs.src||'';if(!validImage(src)){warnings.push('图片未嵌入：'+(attrs.alt||src));return '<p>'+escapeHTML('图片：'+(attrs.alt||'')+' '+src)+'</p>';}
+   const src=attrs.src||'';if(!validImage(src)&&!(local&&src)){warnings.push('图片未嵌入：'+(attrs.alt||src));return '<p>'+escapeHTML('图片：'+(attrs.alt||'')+' '+src)+'</p>';}
    let index=output.indexOf(src);if(index<0){index=output.length;output.push(src);}return '<img data-image-index="'+index+'" alt="'+escapeHTML(attrs.alt||'')+'">';
   }
   if(name==='a'){
-   const href=attrs.href||'';if(!safeURL(href))return children;
+   let href=attrs.href||'';
+   if(local&&href&&!safeURL(href)){
+    const key='https://local.invalid/'+local.key+'/'+local.links.size+'/';
+    local.links.set(key,href);href=key;
+   }
+   if(!safeURL(href))return children;
    const ref=/^fomo:\/\/note\/([a-zA-Z0-9-]{1,100})$/.exec(href);
    return '<a href="'+escapeHTML(href)+'"'+(ref?' data-memo-id="'+ref[1]+'"':'')+(labelPattern.test(attrs['data-writing-ref']||'')?' data-writing-ref="'+escapeHTML(attrs['data-writing-ref'])+'"':'')+(attrs.title?' title="'+escapeHTML(attrs.title)+'"':'')+'>'+children+'</a>';
   }
@@ -107,12 +112,32 @@ function fromMarkdown(source,{images=[],tables=false}={}){
   const attributes=name==='ol'&&/^\d+$/.test(attrs.start||'')?' start="'+attrs.start+'"':['pre','code'].includes(name)&&/^[a-zA-Z0-9_+-]{1,40}$/.test(codeLanguage)?' data-language="'+codeLanguage+'"':'';
   return '<'+name+attributes+'>'+children+(name==='br'||name==='hr'?'':'</'+name+'>');
  };
- const html=parseDocument(parser.render(source)).children.map(sanitize).join('');
+ let rendered;
+ if(local){
+  const env={},tokens=parser.parse(source,env),lines=source.split('\n');
+  const usedNotes=new Set(),usedLinks=new Set();
+  for(const token of tokens)for(const child of token.children||[]){
+   if(child.type==='writing_footnote')usedNotes.add(normalizeLabel(child.meta));
+   const ref=child.attrGet('data-writing-ref');
+   if(ref)usedLinks.add(normalizeLabel(ref));
+  }
+  // An unused definition has no node in the visual editor. Keep the original safe.
+  if(Object.keys(env.writingFootnotes||{}).some(key=>!usedNotes.has(key))||
+     Object.keys(env.references||{}).some(key=>!usedLinks.has(key)))local.raw=true;
+  for(const token of tokens){
+   if(token.level!==0||!token.map)continue;
+   const [start,end]=token.map;
+   local.blocks.push(lines.slice(start,end).join('\n').trimEnd());
+   if(token.type==='html_block'||token.children?.some(child=>child.type==='html_inline'))local.raw=true;
+  }
+  rendered=parser.renderer.render(tokens,parser.options,env);
+ }else rendered=parser.render(source);
+ const html=parseDocument(rendered).children.map(sanitize).join('');
  if(hasTable&&!tables)throw Error('此文稿包含表格；当前阶段暂不插入，原 Markdown 已保留在输入框中');
  const bytes=src=>{const raw=src.slice(src.indexOf(',')+1);return raw.length*3/4-(raw.endsWith('==')?2:raw.endsWith('=')?1:0);};if(output.some(src=>bytes(src)>8*1024*1024)||output.reduce((sum,src)=>sum+bytes(src),0)>32*1024*1024)throw Error('单张图片不能超过 8 MB，图片总大小不能超过 32 MB');
  return {html,images:output,warnings};
 }
-function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}){
+function toMarkdown(html,{content='',images=[],imageURL=index=>images[index],reuse}={}){
  if(!html)return content+images.map((_,index)=>imageURL(index)?'\n\n![笔记图片]('+imageURL(index)+')':'').join('');
  const linkTitle=title=>title?' "'+title.replace(/["\\]/g,ch=>'\\'+ch)+'"':'';
  const notes=new Map(),references=new Map(),used=new Set(),destination=url=>/[()\s<>]/.test(url)?'<'+url.replace(/>/g,'%3E')+'>':url;
@@ -180,7 +205,10 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
  };
  const nodes=parseDocument(html).children;
  const yaml=nodes.find(node=>node.name==='div'&&node.attribs?.['data-writing-block']==='yaml');
- let result=nodes.map(block).join('').trim();
+ let result=nodes.map((node,i)=>{
+  const value=block(node);
+  return reuse?.(i,value)??value;
+ }).join('').trim();
  if(yaml)result='---\n'+text(yaml)+'\n---\n\n'+result;
  images.forEach((_,index)=>{if(!used.has(index)&&imageURL(index))result+='\n\n![笔记图片]('+destination(imageURL(index))+')';});
  const definitions=[
@@ -189,4 +217,5 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index]}={}
  ];
  return (result+(definitions.length?'\n\n'+definitions.join('\n\n'):'')).trim();
 }
+
 module.exports={fromMarkdown,toMarkdown,safeURL};

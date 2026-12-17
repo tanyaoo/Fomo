@@ -82,15 +82,15 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
   await capture('ai-insights-landing');
   await evaluate('document.querySelector("#dialog").close()');
   await evaluate('document.querySelector("[data-view=all]").click()');
-  await until('document.querySelector("#viewTitle").textContent === "全部笔记"');
+  await until('document.querySelector("#viewTitle").textContent === "全部内容"');
   await evaluate('document.querySelector("[data-view=random]").click()');
   await until('!!document.querySelector(".random-banner")');
   assert.equal(await evaluate('!!document.querySelector("#randomLocked")'),true);
   assert.equal(await evaluate('document.querySelector("#randomLocked").textContent.includes("15 条笔记")'),true);
   await evaluate('document.querySelector("#randomLockedEnd").click()');
-  await until('document.querySelector("#viewTitle").textContent === "全部笔记"');
+  await until('document.querySelector("#viewTitle").textContent === "全部内容"');
   await evaluate('document.querySelector("[data-view=all]").click()');
-  await until('document.querySelector("#viewTitle").textContent === "全部笔记"');
+  await until('document.querySelector("#viewTitle").textContent === "全部内容"');
   await evaluate('document.querySelector("#memos").scrollTop=0');
   await new Promise(resolve=>setTimeout(resolve,1000));
   await capture('studio-light');

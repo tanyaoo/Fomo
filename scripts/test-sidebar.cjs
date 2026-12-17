@@ -122,7 +122,7 @@ if(typeof electron==='string'){
   await click('.nav-all-row [data-view="all"]');
   await click('[data-quick="images"]');await check('document.querySelectorAll("#memos>.gallery-card").length===1 && !!document.querySelector("#memos [data-id=three]")','image count matches the gallery results');
   const activeDay=await evaluate(`(()=>{const cells=[...document.querySelectorAll('#heatmap button:not(:disabled)')];const cell=cells.find(b=>b.dataset.day===new Date().toLocaleDateString('sv-SE'))||cells.at(-1);return cell?.dataset.day||'';})()`);await evaluate(`document.querySelector('#heatmap button[data-day=${JSON.stringify(activeDay)}]').click()`);
-  await check(`document.querySelector('#viewTitle')?.textContent==='全部笔记' && !document.querySelector('[data-quick=images]').classList.contains('active') && document.querySelector('[data-quick=images]').getAttribute('aria-current')==='false'`,'clicking heatmap clears note source and media filters');
+  await check(`document.querySelector('#viewTitle')?.textContent==='全部内容' && !document.querySelector('[data-quick=images]').classList.contains('active') && document.querySelector('[data-quick=images]').getAttribute('aria-current')==='false'`,'clicking heatmap clears note source and media filters');
   await click('.nav-all-row [data-view="all"]');
   await check(`document.querySelector('#tags .tag-collapse svg path').getAttribute('d').startsWith('M8.48532 5.6038')`,'tag disclosure uses the official tagExpand chevron');
   await check(`(()=>{const h=document.querySelector('#allTagsHeading'),s=getComputedStyle(h),r=h.getBoundingClientRect();return s.paddingLeft==='12px'&&Math.abs(r.height-28)<.1;})()`,'all-tags heading matches the reference 28px geometry');

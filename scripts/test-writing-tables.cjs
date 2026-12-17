@@ -13,7 +13,7 @@ if(typeof electron==='string'){
    await ev(win,`document.querySelector('${selector}').memoEditor.setText('');document.querySelector('${selector}').memoEditor.focusTextBlock(0,0)`);
    const inserted=await ev(win,`(()=>{try{document.querySelector('${selector}').memoEditor.insertTable(3,3);return {tables:document.querySelectorAll('${selector} table').length,html:document.querySelector('${selector}').memoEditor.getHTML()}}catch(e){return e.stack}})()`);if(typeof inserted!=='object'||inserted.tables!==1)throw Error(JSON.stringify(inserted));
    assert.equal(await ev(win,`document.querySelectorAll('${selector} table tr').length`),3);assert.equal(await ev(win,`document.querySelectorAll('${selector} table th').length`),3);assert.equal(await ev(win,`document.querySelectorAll('${selector} table td').length`),6);
-   await ev(win,`document.querySelector('${selector}').memoEditor.focusEnd();document.querySelector('.writing-quick-format summary').click();document.querySelector('[data-quick-format=table]').click()`);
+   await ev(win,`document.querySelector('${selector}').memoEditor.focusEnd();document.querySelector('${selector}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('[data-writing-action=insertMenu]').click();document.querySelector('[data-insert-item=table]').click()`);
    assert.ok(await ev(win,'document.querySelector(".writing-table-picker").open'));
    if(process.env.FOMO_STRUCTURES_VISIBLE==='1'){
      for(const width of [460,1080])for(const dark of [false,true]){
@@ -32,12 +32,14 @@ if(typeof electron==='string'){
    await ev(win,'[...document.querySelectorAll(".writing-table-grid button")].find(button=>button.dataset.rows==="4"&&button.dataset.columns==="2").click()');
    assert.equal(await ev(win,`document.querySelectorAll('${selector} table').length`),2);
    assert.ok(await ev(win,`(()=>{const editor=document.querySelector('${selector}').memoEditor,tables=document.querySelectorAll('${selector} table');editor.insertText('第二张');return editor.tableCell().closest('table')===tables[1]&&tables[1].rows.length===4&&tables[1].rows[0].cells.length===2&&tables[1].textContent.includes('第二张')&&!tables[0].textContent.includes('第二张');})()`),'inserting a second table puts the caret in its first cell');
-   await ev(win,`document.querySelector('${selector}').memoEditor.focusEnd();document.querySelector('.writing-quick-format summary').click();document.querySelector('[data-quick-format=table]').click()`);
+   await ev(win,`document.querySelector('${selector}').memoEditor.focusEnd();document.querySelector('${selector}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('[data-writing-action=insertMenu]').click();document.querySelector('[data-insert-item=table]').click()`);
    const beforeCancel=await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`);
    await ev(win,'document.querySelector(".writing-table-picker [data-cancel]").click()');
    assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),beforeCancel);
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML('<h2>标题状态</h2><div data-writing-block="math">x^2</div><pre data-language="text"><code>print(1)</code></pre><p>说明<span data-writing-footnote="1" data-body="原说明">[1]</span></p>');document.querySelector('${selector}').memoEditor.focusTextBlock(0,0)`);
-   assert.equal(await ev(win,'document.querySelector("[data-quick-format=heading2]").getAttribute("aria-pressed")'),'true');
+   await ev(win,`document.querySelector('${selector}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('[data-writing-action=paragraphMenu]').click()`);
+   assert.equal(await ev(win,'document.querySelector(".writing-context-menu [data-format=heading2]").getAttribute("aria-pressed")'),'true');
+   await ev(win,'document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))');
    await ev(win,`document.querySelector('${selector} .writing-structure-edit').click()`);
    await wait(()=>ev(win,'!!document.querySelector(".writing-inline-preview math")'));
    if(process.env.FOMO_STRUCTURES_VISIBLE==='1')fs.writeFileSync(path.join(directory,selector.slice(1)+'-formula.png'),(await win.webContents.capturePage()).toPNG());

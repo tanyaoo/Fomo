@@ -19,6 +19,7 @@ class ComposeWindow {
     this.canOpen=canOpen||(()=>true);this.detaching=false;
     const authorize=event=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw Error('拒绝非新建窗口请求');};
     handle('compose:window-action',(event,action)=>{authorize(event);return require('./writing-window-controls.cjs').windowAction(this.window,action);});
+    handle('compose:new-document',(event,payload)=>{authorize(event);return this.manager.newWindow(this.window.getBounds(),payload??{});});
     handle('compose:new-window',async event=>{authorize(event);return this.manager.newWindow(this.window.getBounds());});
     handle('compose:copy-text',(event,value)=>{authorize(event);return require('./writing-files.cjs').copyText(value);});
     handle('compose:edit-clipboard',(event,action)=>{authorize(event);if(!['cut','copy','paste'].includes(action))throw Error('不支持的编辑操作');this.window.webContents[action]();return true;});
@@ -34,15 +35,17 @@ class ComposeWindow {
       const draft=await this.getStore().readComposeDraft();
       return {...result,current:draft?.base?{kind:'note',id:draft.base.id}:{kind:'compose',id:this.sessionId||''}};
     });
-    handle('compose:open-writing',async(event,kind,id)=>{
+    handle('compose:open-writing',async(event,kind,id,newWindow=false)=>{
       authorize(event);
       if(kind==='compose')return this.manager.openWritingDraft(id,this.window.getBounds());
       const state=await this.getStore().readState();
       if(kind!=='note'||!state.memos.some(note=>note.id===id&&!note.deleted))throw Error('文稿已不存在');
-      return this.onShowPublished(id,this.window.getBounds());
+      const shown=await this.onShowPublished(id,this.window.getBounds());
+      if(shown&&!newWindow)await this.handlers.get('compose:close')(event);
+      return shown;
     });
-    handle('compose:recent-writing',async event=>{authorize(event);const state=await this.getStore().readState();return state.memos.filter(m=>!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created)).slice(0,12).map(m=>({id:m.id,title:(m.content||'').split(/\r?\n/).map(s=>s.replace(/^\s*#+\s*/,'').trim()).find(Boolean)?.slice(0,50)||'图片文稿',updated:m.updated||m.created}));});
-    handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&(m.content?.length>=500||/<h[1-6]\b/i.test(m.html||''))))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
+    handle('compose:recent-writing',async event=>{authorize(event);const state=await this.getStore().readState();return state.memos.filter(m=>!m.deleted&&Core.isDocument(m)).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created)).slice(0,12).map(m=>({id:m.id,title:Core.documentTitle(m),updated:m.updated||m.created}));});
+    handle('compose:open-recent',async(event,id)=>{authorize(event);if(typeof id!=='string')throw Error('文稿无效');const state=await this.getStore().readState();if(!state.memos.some(m=>m.id===id&&!m.deleted&&Core.isDocument(m)))throw Error('文稿已不存在');if(!this.onShowPublished)throw Error('当前无法打开文稿');return this.onShowPublished(id,this.window.getBounds());});
     handle('compose:close',async event=>{
       authorize(event);
       const owner=this.window,store=this.getStore();
@@ -59,7 +62,7 @@ class ComposeWindow {
       if(this.window===owner)this.close();
       return true;
     });
-    handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;this.window.setAlwaysOnTop(value===true,'floating');return this.window.isAlwaysOnTop();});
+    handle('compose:pin',(event,value)=>{authorize(event);if(!this.window)return false;return require('./writing-window-controls.cjs').setWindowPinned(this.window,value===true);});
     handle('compose:writing-mode',(event,value)=>{authorize(event);if(typeof value!=='boolean')throw Error('写作模式无效');const win=this.window;win.__fomoCustomContextMenu=value;if(value===this.longMode)return value;if(win.isMaximized()||win.isFullScreen()){this.longMode=value;return value;}if(value){this.shortBounds=win.getBounds();clearTimeout(this.saveTimer);const area=screen.getDisplayMatching(this.shortBounds).workArea,width=Math.min(area.width,Math.max(this.shortBounds.width,960)),height=Math.min(area.height,Math.max(this.shortBounds.height,Math.round(area.height*.9)));this.longMode=true;win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height});}else{const previous=this.shortBounds;this.longMode=false;this.shortBounds=null;if(previous){const area=screen.getDisplayMatching(previous).workArea,width=Math.min(previous.width,area.width),height=Math.min(previous.height,area.height);win.setBounds({x:Math.min(Math.max(previous.x,area.x),area.x+area.width-width),y:Math.min(Math.max(previous.y,area.y),area.y+area.height-height),width,height});}this.scheduleBounds();}return this.longMode;});
     handle('compose:tags',async event=>{
       authorize(event);const state=await this.getStore().readState(),tags=new Set(state.extraTags||[]),recent=Core.recentTagSuggestions(state.memos);
@@ -80,13 +83,19 @@ class ComposeWindow {
   hasOpenWindows(){return !!this.manager.creating||[...this.manager.sessions].some(session=>session.detaching||session.opening||(session.window&&!session.window.isDestroyed()));}
   closeAll(){for(const session of [...this.manager.sessions])session.close();}
   async defaultBounds(){return this.window&&!this.window.isDestroyed()?(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()):this.readBounds();}
-  async newWindow(anchor){
+  async newWindow(anchor,initial=null){
     const manager=this.manager;manager.creating=(manager.creating||0)+1;
     const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
       if(!manager.canOpen())return false;
-      if(!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
+      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
-      try{return await session.open(null,anchor);}catch(error){session.close();manager.sessions.delete(session);throw error;}
+      try{
+        if(initial){
+          const {content='',html='',images=[],references=[]}=initial;
+          await session.getStore().composeDraft({content,html,images,references,submissionId:createMemoId(),longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
+        }
+        return await session.open(null,anchor,!initial);
+      }catch(error){session.close();manager.sessions.delete(session);throw error;}
     });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
   }
   async openWritingDraft(id,anchor){
@@ -186,8 +195,15 @@ class ComposeWindow {
     const sizes=images.map(src=>{const data=src.slice(src.indexOf(',')+1);return data.length*3/4-(data.endsWith('==')?2:data.endsWith('=')?1:0);});
     if(sizes.some(size=>size>8*1024*1024))throw Error('单张图片请不超过 8 MB');
     if(sizes.reduce((sum,size)=>sum+size,0)>32*1024*1024)throw Error('图片总大小请不超过 32 MB');
+    if(payload.asCopy===true){
+      const store=this.getStore(),state=await store.readState(),now=new Date().toISOString();
+      const memo={id:createMemoId(),form:"document",content,html:payload.html,images,created:now,updated:now,deleted:false,starred:false,references:[]};
+      memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
+      await store.save(state,desired);this.onSaved?.(memo.id);return {copy:true,memo};
+    }
+    let documentIntent=this.longMode,extras=[];
     const store=this.getStore(),submissionId=payload.submissionId||createMemoId();
-    if(payload.submissionId){const draft=await store.readComposeDraft();if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images))throw Error('草稿已变化，请重新保存');}
+    if(payload.submissionId){const draft=await store.readComposeDraft();documentIntent ||= !!draft?.startLong;extras=draft?.references||[];if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images))throw Error('草稿已变化，请重新保存');}
     const state=await store.readState(),desired=JSON.parse(JSON.stringify(state)),now=new Date().toISOString(),existing=state.memos.find(item=>item.id===submissionId);
     const continuing=payload.base;
     const checkLatest=latest=>{
@@ -196,11 +212,14 @@ class ComposeWindow {
     };
     if(continuing)checkLatest(state);
     if(!continuing&&existing&&(existing.content!==content||existing.html!==payload.html||JSON.stringify(existing.images)!==JSON.stringify(images)))throw Error('笔记标识冲突，草稿已保留。请关闭并重新打开新建窗口后继续保存');
-    const memo=existing?{...existing}:{id:submissionId,content,html:payload.html,created:memoIdCreated(submissionId)||now,updated:now,starred:false,deleted:false,images,references:[]};
+    const memo=existing?{...existing}:{id:submissionId,form:documentIntent?'document':'note',content,html:payload.html,created:memoIdCreated(submissionId)||now,updated:now,starred:false,deleted:false,images,references:extras};
     let committed=state;
-    if(continuing){Object.assign(memo,{content,html:payload.html,images,updated:now});memo.references=Core.refsOf(memo);desired.memos[desired.memos.findIndex(item=>item.id===memo.id)]=memo;committed=await store.save(state,desired,{checkLatest});}
+    if(continuing){
+      const inline=new Set([...Core.memoIds(memo.content),...Core.memoIds(memo.html)]);
+      memo.references=(memo.references||[]).filter(id=>!inline.has(id));
+      Object.assign(memo,{content,html:payload.html,images,updated:now});memo.references=Core.refsOf(memo);desired.memos[desired.memos.findIndex(item=>item.id===memo.id)]=memo;committed=await store.save(state,desired,{checkLatest});}
     else if(!existing){memo.references=Core.refsOf(memo);desired.memos.unshift(memo);committed=await store.save(state,desired);}
-    if(this.longMode||continuing){
+    if(documentIntent||continuing){
       const saved=committed.memos.find(item=>item.id===memo.id);
       let draftUpdated=false;
       try{

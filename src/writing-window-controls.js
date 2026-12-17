@@ -1,4 +1,4 @@
-export function installWritingWindowControls(bridge){
+export function installWritingWindowControls(bridge,expansion){
   if(!bridge?.windowAction)return;
   const close=document.querySelector('#closeCompose,#closeNote');
   if(!close)return;
@@ -8,6 +8,11 @@ export function installWritingWindowControls(bridge){
   document.querySelector('#writingMode,#noteWritingMode')?.classList.add('writing-mode-button');
   document.querySelector('#writingSaveStatus,#noteSaveStatus')?.classList.add('writing-save-status');
   close.classList.add('writing-close-button');
+  const saveIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h12l4 4v14H3V3Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>';
+  const saveButton=document.querySelector('#send,#saveNote'),originalSaveIcon=saveButton.innerHTML;
+  const syncSaveIcon=()=>{const icon=document.body.classList.contains('long-writing')?saveIcon:originalSaveIcon;if(saveButton.innerHTML!==icon)saveButton.innerHTML=icon;};
+  new MutationObserver(syncSaveIcon).observe(document.body,{attributes:true,attributeFilter:['class']});syncSaveIcon();
+
   const minimize=document.createElement('button'),maximize=document.createElement('button');
   const full=document.createElement('button');
   full.dataset.writingAction='fullscreen';
@@ -20,7 +25,8 @@ export function installWritingWindowControls(bridge){
     state=next;
     const restore=state.maximized||state.fullscreen;
     label(maximize,restore?'还原窗口':'最大化窗口',restore?'restoreWindow':'maximize');
-    full.textContent=state.fullscreen?'退出全屏（F11）':'全屏（F11）';
+    full.textContent=state.fullscreen?'退出全屏':'全屏';
+    const key=document.createElement('kbd');key.textContent='F11';full.append(key);
   }
   async function run(action){
     try{const next=await bridge.windowAction(action);if(action==='state')update(next);}
@@ -34,27 +40,67 @@ export function installWritingWindowControls(bridge){
   close.before(minimize,maximize);
   const tools=document.querySelector('.writing-window-tools'),panel=tools?.querySelector(':scope > div');
   panel?.append(full);
+  function positionMenu(menu){
+    if(!menu.open)return;
+    const rect=menu.querySelector('summary').getBoundingClientRect();
+    const popup=menu.querySelector('div');
+    popup.style.right=Math.round(Math.max(8,Math.min(innerWidth-rect.right,innerWidth-popup.offsetWidth-8)))+'px';
+    popup.style.top=Math.round(rect.bottom+5)+'px';
+  }
   if(tools&&panel){
+    tools.addEventListener('toggle',()=>positionMenu(tools));
+    window.addEventListener('resize',()=>positionMenu(tools));
     const summary=tools.querySelector('summary');
     summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
     const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
-    const sources=[['recentWriting','最近文稿'],['newCompose','新建窗口'],['composeNote','新建窗口'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['finishNoteEditing','完成编辑并阅读'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const sources=[['recentWriting','最近文稿'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
     const pairs=[];
     for(const [id,title]of sources){
       const source=document.getElementById(id);if(!source)continue;
       const button=document.createElement('button');button.type='button';button.dataset.headerAction=id;button.textContent=title;
       button.onclick=()=>{tools.open=false;source.click();};secondary.append(button);pairs.push({source,button,title,id});
     }
-    panel.prepend(secondary);
+    const documentGroup=document.createElement('div'),windowGroup=document.createElement('div'),discardGroup=document.createElement('div');
+    for(const group of [documentGroup,windowGroup,discardGroup])group.className='writing-menu-group';
+    for(const button of [...panel.children])if(button.tagName==='BUTTON'&&button!==full)documentGroup.append(button);
+    for(const {button,id} of pairs){
+      if(['cancelCompose','cancelNote'].includes(id))discardGroup.append(button);
+      else if(['pinCompose','floatNote'].includes(id))windowGroup.append(button);
+      else documentGroup.append(button);
+    }
+    const expand=document.createElement('button');
+    if(expansion){
+      expand.type='button';expand.textContent='展开写作';expand.dataset.headerAction='expandWriting';
+      expand.onclick=()=>{tools.open=false;expansion.run();};
+      documentGroup.append(expand);
+    }
+    const files=document.createElement('div');files.className='writing-menu-group';
+    for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
+      if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
+    }
+    if(window.localFiles){
+      const local=document.createElement('button');
+      local.type='button';local.textContent='浏览本地文件';local.dataset.writingAction='localFiles';
+      local.onclick=()=>{tools.open=false;if(document.querySelector('#writingOutline').hidden)document.querySelector('.writing-outline-toggle').click();document.querySelector('.writing-local-files').click();};
+      const open=document.createElement('button');
+      open.type='button';open.innerHTML='打开文件…<kbd>Ctrl+O</kbd>';open.dataset.writingAction='openFile';
+      open.onclick=()=>{tools.open=false;document.querySelector('#composeEditor,#noteEditor').writingFiles.open();};
+      files.prepend(local,open);
+    }
+    windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
+    const fileMenu=tools.querySelector('.file-actions');
+    if(fileMenu){secondary.prepend(fileMenu);secondary.append(tools.querySelector('.file-stats'));}
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
+      if(expansion)expand.hidden=!expansion.available();
       for(const {source,button,title,id}of pairs){
-        button.disabled=source.disabled;button.hidden=id!=='recentWriting'&&source.hidden;
+        button.disabled=source.disabled;button.hidden=id==='cancelNote'?!document.body.classList.contains('note-editing'):id!=='recentWriting'&&source.hidden;
         const toggle=id==='pinCompose'||id==='floatNote';
         button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
         if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
       }
-      const count=document.querySelector('#charCount,#noteCharCount');
+      const reading=document.body.classList.contains('note-window')&&!document.body.classList.contains('note-editing');
+      const count=reading?null:document.querySelector('#charCount,#noteCharCount');
       stats.textContent=count?.textContent?.trim()?`字数：${count.textContent.trim()}`:'';
       stats.hidden=!stats.textContent;
     }
@@ -75,6 +121,7 @@ export function installWritingWindowControls(bridge){
   full.onclick=()=>{full.closest('details').open=false;run('fullscreen');};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
+    if(event.key==='Escape'&&document.querySelector('.writing-inline-field,.writing-search-bar:not([hidden]),.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
     if(event.key==='F11'||event.key==='Escape'&&state.fullscreen){
       event.preventDefault();event.stopImmediatePropagation();
       run(event.key==='F11'?'fullscreen':'exit-fullscreen');

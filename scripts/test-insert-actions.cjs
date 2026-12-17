@@ -11,11 +11,12 @@ if(typeof electron==='string'){
     await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><html><head></head><body><div id="editor"></div><div id="messages"></div></body></html>'));
     for(const file of ['icons.js','core.js','markup.js','editor.js'])await win.webContents.executeJavaScript(fs.readFileSync(path.join(root,'dist',file),'utf8'));
     await win.webContents.insertCSS(fs.readFileSync(path.join(root,'dist/long-writing.css'),'utf8'));
-    const result=await win.webContents.executeJavaScript(`(()=>{try{
+    const result=await win.webContents.executeJavaScript(`(async()=>{try{
       const mount=document.querySelector('#editor'),editor=MemoEditor.create(mount,{});
       mount.addEventListener('writing-message',event=>{document.querySelector('#messages').textContent=event.detail;});
       let imageRequested=0;mount.addEventListener('writing-insert-image',()=>{imageRequested++;});
-      const api=MemoEditor.createFormatMenu(mount,editor,{onClipboard:()=>true,onCopyAs:()=>true,onReadClipboardText:()=>'',getDocument:()=>MemoEditor.imageDocument(editor,[]),onMarkdown:()=>{}});
+      let clipboard;
+      const api=MemoEditor.createFormatMenu(mount,editor,{onClipboard:()=>true,onCopyAs:value=>{clipboard=value.text;},onReadClipboardText:()=>'',getDocument:()=>MemoEditor.imageDocument(editor,[]),onMarkdown:()=>{}});
       const click=(name,fields)=>{
         mount.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:20,clientY:20}));
         api.menu.querySelector('[data-writing-action=insertMenu]').click();
@@ -38,13 +39,18 @@ if(typeof electron==='string'){
       editor.setHTML('<h1>第一章</h1><p>正文</p><h2>小节</h2>');editor.focusTextBlock(1,1);
       mount.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:innerWidth-1,clientY:innerHeight-1}));
       const trigger=api.menu.querySelector('[data-writing-action=insertMenu]');
-      trigger.dispatchEvent(new PointerEvent('pointerenter'));
+      trigger.dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'}));
+      await new Promise(resolve=>setTimeout(resolve,160));
       const rect=trigger.nextElementSibling.getBoundingClientRect();
-      if(rect.left<7||rect.top<7||rect.right>innerWidth-7||rect.bottom>innerHeight-7)throw Error('插入子菜单越过窗口');
+      if(rect.width<150||rect.left<7||rect.top<7||rect.right>innerWidth-7||rect.bottom>innerHeight-7)throw Error('插入子菜单越过窗口或没有展开');
+      if(api.menu.dataset.side!=='left'||rect.right>api.menu.getBoundingClientRect().left+2)throw Error('窗口右边缘应向左展开');
       trigger.focus();trigger.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
       if(document.activeElement.dataset.insertItem!=='image')throw Error('右方向键未进入插入子菜单');
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
       if(document.activeElement!==trigger)throw Error('左方向键未返回父菜单');
+      api.show(10,10);
+      trigger.click();
+      if(api.menu.dataset.side!=='right'||trigger.nextElementSibling.getBoundingClientRect().left<api.menu.getBoundingClientRect().right-2)throw Error('窗口左边缘应向右展开');
       click('toc');click('math',[String.fromCharCode(92)+'frac{a}{b}']);click('frontmatter',['title: 文稿']);
       const paragraph=mount.querySelector('.ProseMirror > p');
       const range=document.createRange();range.selectNodeContents(paragraph);range.collapse(false);
@@ -59,22 +65,33 @@ if(typeof electron==='string'){
           const reopened=editor.getHTML();
           const previous=editor.getHTML();
           document.body.classList.add('fomo-shell','long-writing');
+          const shortcut=(key,shiftKey=true)=>mount.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,ctrlKey:true,bubbles:true,cancelable:true}));
+          editor.setHTML('<p><strong>格式</strong>测试</p>');editor.restoreSelection({anchor:1,head:3});
+          shortcut('c');
+          if(clipboard!=='**格式**')throw Error('复制 Markdown 未保留加粗选区 '+clipboard);
+          editor.focusEnd();shortcut('t',false);
+          if(!document.querySelector('.writing-table-picker[open]'))throw Error('快捷键未打开表格选择器');
+          document.querySelector('.writing-table-picker [data-cancel]').click();
+          shortcut('k');
+          if(!mount.querySelector('pre'))throw Error('快捷键未设置代码块');
+          shortcut('i');
+          if(imageRequested!==2)throw Error('图片快捷键无响应');
           editor.setHTML('<pre><code>const value = 1;</code></pre><p></p>');
           mount.querySelector('pre').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
           const codeToolbar=document.querySelector('.writing-code-toolbar');
           if(codeToolbar.hidden)throw Error('代码块工具未显示');
           codeToolbar.querySelector('button').click();
-          const languageDialog=document.querySelector('.writing-language-dialog[open]');
+          const languageDialog=document.querySelector('.writing-inline-field');
           if(!languageDialog)throw Error('代码语言编辑未打开');
           languageDialog.querySelector('input').value='javascript';
-          languageDialog.querySelector('form').requestSubmit();
+          languageDialog.requestSubmit();
           if(!editor.getHTML().includes('data-language="javascript"'))throw Error('代码语言未保存');
           editor.setHTML('<p><img data-image-index="0"></p><p>图后正文</p>');
           mount.querySelector('.editor-inline-image').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-          const captionDialog=document.querySelector('dialog[open]');
+          const captionDialog=document.querySelector('.writing-inline-field');
           if(!captionDialog)throw Error('图片说明编辑未打开');
-          captionDialog.querySelector('textarea').value='湖边的清晨';
-          captionDialog.querySelector('form').requestSubmit();
+          captionDialog.querySelector('input,textarea').value='湖边的清晨';
+          captionDialog.requestSubmit();
           const captionHTML=editor.getHTML();
           const source='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
           const exported=MemoMarkdown.toMarkdown(captionHTML,{images:[source]});
@@ -98,7 +115,7 @@ if(typeof electron==='string'){
     assert.match(result.markdown,/\[来源\]\[ref-1\]/);
     assert.match(result.toc,/新第一章/);
     assert.equal(result.math,true);
-    assert.equal(result.imageRequested,1);
+    assert.equal(result.imageRequested,2);
     console.log('PASS: context menu writes and round-trips all five structured features');app.exit(0);
   }).catch(error=>{console.error(error);app.exit(1);});
 }
