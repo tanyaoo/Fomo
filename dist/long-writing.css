@@ -529,3 +529,51 @@ body.fomo-shell.long-writing .writing-markdown-dialog button[hidden]{display:non
 body.fomo-shell.note-window #saveNote.save-as-document{width:auto!important;min-width:max-content!important;padding:0 9px!important;white-space:nowrap}
 body.fomo-shell.note-window #saveNote.save-as-document svg{display:none}
 body.fomo-shell.note-window #saveNote.save-as-document::after{content:"保存为文稿";font-size:12px}
+
+/* Local files use the same writing surface, sidebar and window controls. */
+body:not(.local-active) :is(#returnToWriting,#saveFile,#fileTitle,.file-actions,.file-stats),
+body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writingReadEdit,.writing-mode-button,.writing-save-actions,.writing-save-status,#composeImages,#noteEditImages,#noteImages,#noteAnnotations,.note-reading-meta,#composeSelectionToolbar,.writing-save-failure),
+body.local-active .writing-window-tools :is([data-header-action]:not([data-header-action=pinCompose],[data-header-action=floatNote]),[data-writing-action]:is([data-writing-action=rename],[data-writing-action=localFiles],[data-writing-action=newDocument],[data-writing-action=importMarkdown],[data-writing-action=viewMarkdown],[data-writing-action=exportMarkdown]),.writing-menu-stat:not(.file-stats)),
+body.local-active .writing-menu-group:has([data-writing-action=localFiles],[data-header-action=cancelNote],[data-header-action=cancelCompose]){display:none!important}
+body.local-active #fileTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:var(--writing-ink);margin-inline:8px}
+#fileTitle small{font-size:11px;margin-inline-start:10px;color:var(--muted)}
+body.local-active .writing-header-actions #saveFile{order:30;display:grid;place-items:center;background:none;color:var(--green);width:30px;height:28px;border:0;border-radius:6px;padding:0}
+body.local-active .writing-header-actions #saveFile svg{width:16px;height:16px;stroke:currentColor;fill:none}
+body.local-active .writing-header-actions #saveFile:hover{background:var(--writing-tint)}
+.writing-files:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;font-size:12px;line-height:1.5}
+.writing-files .file-list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+.writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
+.writing-files>.file-controls{margin:0 0 6px;padding:0}
+.writing-files #quickOpen{color:var(--green);padding:4px 7px}
+.writing-files #quickOpen{margin-right:auto}
+.writing-files #refreshFiles{margin-left:auto;margin-right:0}
+.writing-files input,.file-dialogs input,.file-dialogs textarea{font:inherit;color:var(--writing-ink);border:1px solid var(--writing-rule);width:100%;box-sizing:border-box;padding:7px 8px;border-radius:7px;background:var(--writing-page)}
+.writing-files button,.file-dialogs button{font:inherit;border:0;cursor:pointer;background:none;color:inherit;border-radius:6px;padding:4px 6px}
+.writing-files button:hover,.writing-files button.current,.file-dialogs button:hover{background:var(--writing-tint);color:var(--writing-ink)}
+.writing-files :is(input,button):focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+body.fomo-shell.long-writing .writing-files svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor}
+body.fomo-shell.long-writing.dark :is(#quickOpen,#saveFile){color:#91cda3}
+.writing-files #returnToWriting{margin-top:8px;text-align:left;color:var(--writing-ink);padding-block:7px}
+body.fomo-shell .writing-menu-stat.file-stats{border-top:0;margin:0}
+@media(max-width:759px){
+ .writing-files:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:8px}
+ .writing-files>.file-controls{grid-row:1;margin:0}
+ .writing-files .file-list{grid-column:1/-1}
+ .writing-files #returnToWriting{display:none}
+ .writing-files #fileQuery{min-width:0;padding-block:5px}
+}
+.writing-files .item,.writing-files .folder,.writing-files .actions,.writing-files [data-icon]{display:flex;align-items:center;min-width:0}
+.writing-files .item{gap:6px;min-height:30px;width:100%;text-align:left;flex:1}
+.writing-files .item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.writing-files .item small{color:var(--green);margin-left:auto;white-space:nowrap}
+.writing-files .branch{padding-inline-start:9px;border-inline-start:1px solid var(--writing-rule);margin-inline-start:10px}
+.writing-files .folder:not(:hover,:focus-within) .actions{position:absolute;opacity:0;pointer-events:none}
+.writing-files [data-icon]{padding:5px;justify-content:center;color:var(--muted)}
+.writing-files .muted{padding:6px;color:var(--muted);font-size:11px}
+.file-dialogs dialog{background:var(--writing-page);color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:12px;padding:20px;max-width:calc(100vw - 64px);font-size:13px}
+.file-dialogs dialog::backdrop{background:#0004}
+.file-dialogs .row,.file-dialogs #versions:not([hidden]){display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.file-dialogs #versions label{width:50%}
+.file-dialogs textarea{height:36vh;resize:none}
+.file-dialogs button.primary{background:var(--green);color:white}
+.file-dialogs #folderName{margin-top:10px}

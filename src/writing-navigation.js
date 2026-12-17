@@ -104,9 +104,9 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  return {open,close};
 }
 
-export function createOutline(element,editor,{enabled,canInsert,beforeOpenWriting=()=>Promise.resolve()}){
+export function createOutline(element,editor,{enabled,canInsert,editorView,installFiles,beforeOpenWriting=()=>Promise.resolve()}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
- const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML='<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M8 3v14"/></svg>';mode.closest('header').prepend(toggle);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲、文件与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML='<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M8 3v14"/></svg>';mode.closest('header').prepend(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
  const nav=panel.querySelector('nav'),scroller=element.closest('.note-window-content')||element;let headings=[],signature='',timer,frame;
  const welcome=panel.querySelector('p');
@@ -118,8 +118,9 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
  tabs.className='writing-sidebar-tabs';
  header.querySelector('strong').remove();
  header.append(tabs);
+ const fileTab=document.createElement('button');
  const outlineTab=document.createElement('button'),libraryTab=document.createElement('button');
- for(const [button,label] of [[outlineTab,'大纲'],[libraryTab,'文稿']]){
+ for(const [button,label] of [[outlineTab,'大纲'],[fileTab,'文件'],[libraryTab,'文稿']]){
    button.type='button';button.textContent=label;tabs.append(button);
  }
  const bridge=window.memoCompose||window.memoNote;
@@ -190,7 +191,9 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
          fragment.append(materialRow(row,button,current));continue;
        }
        button.onclick=async event=>{
-         if(current||opening)return;
+         if(opening)return;
+         if(files?.active&&!event.shiftKey&&!await files.leave())return;
+         if(current)return;
          opening=true;const editable=element.getAttribute('contenteditable')==='true';
          if(editable)element.memoEditor?.setEditable(false);
          button.disabled=true;status.textContent='正在打开…';
@@ -225,12 +228,13 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
    buttons[next]?.focus();
  };
  query.onkeydown=event=>{if(event.key==='ArrowDown'){event.preventDefault();rows.querySelector('[data-writing-key]')?.focus();}};
- if(bridge?.localWriting){
-   const local=document.createElement('button');
-   local.type='button';local.className='writing-library-action writing-local-files';local.textContent='本地文件与文件夹…';
-   local.onclick=()=>bridge.localWriting().catch(error=>{status.textContent=error.message;});
-   more.after(local);
- }
+ const files=window.localFiles&&installFiles(element,editorView,{panel,enabled,close:()=>close(),beforeOpenWriting,show:()=>{
+   if(panel.hidden)toggle.click();
+   fileTab.click();
+ }});
+ fileTab.hidden=!files;
+ fileTab.className='writing-local-files';
+ fileTab.onclick=()=>showTab(false,true);
  const filters=library.querySelector('.writing-library-filters');
  for(const [value,label] of [['recent','最近'],['drafts','草稿'],['materials','素材'],['favorites','收藏']]){
    const button=document.createElement('button');
@@ -246,11 +250,13 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
    filters.append(button);
  }
  query.oninput=()=>{clearTimeout(searchTimer);limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
- const showTab=showLibrary=>{
-   document.body.classList.toggle('writing-library-open',showLibrary);
-   library.hidden=!showLibrary;nav.hidden=showLibrary;welcome.hidden=showLibrary||headings.length>0;
-   outlineTab.setAttribute('aria-pressed',String(!showLibrary));libraryTab.setAttribute('aria-pressed',String(showLibrary));
-   if(showLibrary)void loadLibrary();else refresh();
+ const showTab=(showLibrary,showFiles=false)=>{
+   fileTab.setAttribute('aria-pressed',String(showFiles));
+   if(files)files.side.hidden=!showFiles;
+   document.body.classList.toggle('writing-library-open',showLibrary||showFiles);
+   library.hidden=!showLibrary;nav.hidden=showLibrary||showFiles;welcome.hidden=nav.hidden||headings.length>0;
+   outlineTab.setAttribute('aria-pressed',String(!showLibrary&&!showFiles));libraryTab.setAttribute('aria-pressed',String(showLibrary));
+   if(showFiles)files.refresh();else if(showLibrary)void loadLibrary();else refresh();
  };
  outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);
  outlineTab.setAttribute('aria-pressed','true');libraryTab.setAttribute('aria-pressed','false');
@@ -284,7 +290,7 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
  observer.observe(scroller);
 
  const mark=()=>{
-   if(panel.hidden)return;
+   if(panel.hidden||nav.hidden)return;
    if(jump&&Math.abs(jump.top-scroller.scrollTop)>2)jump=null;
    const active=jump?headings.findIndex(item=>item.pos===jump.pos):editor.visibleHeading(headings);
    if(current===active&&nav.querySelector('[aria-current]'))return;
@@ -335,11 +341,11 @@ export function createOutline(element,editor,{enabled,canInsert,beforeOpenWritin
      fold();
      if(selected>=0)nav.children[Math.min(selected,headings.length-1)]?.focus();
    }
-   welcome.hidden=!library.hidden||headings.length>0;mark();
+   welcome.hidden=nav.hidden||headings.length>0;mark();
  };
  const close=()=>{const previous=position();document.body.classList.remove('writing-outline-open');panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});restore(previous);anchor=position();};
  const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
- toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden);(library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
+ toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden,files?.side.hidden===false);(files?.side.hidden===false?fileTab:library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children].filter(button=>!button.hidden),index=buttons.indexOf(document.activeElement);let next;
  const button=buttons[index];
  if(button&&['ArrowLeft','ArrowRight'].includes(e.key)&&button.hasAttribute('aria-expanded')){

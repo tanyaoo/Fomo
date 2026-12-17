@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto');
 const {LocalFiles,decode,encode}=require('../desktop/local-files.cjs');
-const {renderLocal}=require('../desktop/writing-markdown.cjs');
+const {fromMarkdown}=require('../desktop/writing-markdown.cjs');
 async function fixture(t){
   const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'fomo-local-')));
   t.after(()=>fs.rm(root,{recursive:true,force:true}));
@@ -91,9 +91,12 @@ test('scratch recovery, revoked links and unsafe previews',async t=>{
   await next.save('scratch',file);assert.equal((await next.library()).untitled,false);
   const link=path.join(docs,'link.md');await fs.link(file,link);
   await assert.rejects(next.save('change'),/硬链接/);assert.equal(await fs.readFile(link,'utf8'),'scratch');
-  const html=renderLocal('<script>alert(1)</script>\n\n![test](https://example.com/a.jpg) [local](abc.md)');
-  assert.doesNotMatch(html,/<script|\s(?:href|src)=/);
-  assert.match(html,/data-local-href="abc.md"/);
+  const local={key:'test',blocks:[],links:new Map()};
+  const {html,images}=fromMarkdown('<script>alert(1)</script>\n\n![test](https://example.com/a.jpg) [local](abc.md)',{local});
+  assert.doesNotMatch(html,/<script|\ssrc=|href="abc.md"/);
+  assert.equal(local.raw,true);
+  assert.equal(local.links.get('https://local.invalid/test/0/'),'abc.md');
+  assert.deepEqual(images,['https://example.com/a.jpg']);
 });
 test('backup failure or a concurrent edit during save leaves original and draft intact',async t=>{
   const {files,file,docs,restart}=await fixture(t);

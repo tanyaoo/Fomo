@@ -1,5 +1,9 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('localFiles',{
+  request:(op,data)=>ipcRenderer.invoke('local:action',op,data),
+  onResult:fn=>ipcRenderer.on('local:open-result',(_,id)=>fn(id))
+});
 contextBridge.exposeInMainWorld('memoNote',{
   onWritingSwitch:callback=>ipcRenderer.on('note-window:switch',()=>callback()),
   writingLibrary:(filter,query,limit)=>ipcRenderer.invoke('note-window:writing-library',filter,query,limit),
@@ -7,7 +11,6 @@ contextBridge.exposeInMainWorld('memoNote',{
   onWindowState:callback=>ipcRenderer.on('writing-window:state',(_event,state)=>callback(state)),
   windowAction:action=>ipcRenderer.invoke('note-window:window-action',action),
   onPreviewReload:callback=>ipcRenderer.on('dev-preview:reload',()=>callback()),
-  localWriting:()=>ipcRenderer.invoke('local:launch'),
   newDocument:payload=>ipcRenderer.invoke('note-window:new-document',payload),
   copyText:value=>ipcRenderer.invoke('note-window:copy-text',value),
   editClipboard:action=>ipcRenderer.invoke('note-window:edit-clipboard',action),

@@ -38,7 +38,7 @@ if(!process.versions.electron){
   await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,shiftKey:true,cancelable:true}))');
   await wait(()=>fs.existsSync(exportPath));dialog.showSaveDialog=originalSave;
   assert.equal(fs.readFileSync(exportPath,'utf8'),source);
-  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"o",ctrlKey:true,cancelable:true}))');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"m",altKey:true,ctrlKey:true,cancelable:true}))');
   assert.ok(await ev(note,'document.querySelector(".writing-markdown-dialog[open] [type=submit]").hidden'));
   const input='# 独立打开\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
   await ev(note,`(()=>{

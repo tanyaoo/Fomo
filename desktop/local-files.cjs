@@ -186,19 +186,19 @@ class LocalFiles {
     if(restore){doc.originalVersion=draft.version;doc.originalText=draft.base;}
     if(draft&&!restore)await fs.unlink(this.draftPath(file));
     this.current=doc;
-    return {...this.describe(),text:restore?draft.text:doc.text,restored:!!restore,conflict:!!(restore&&(draft.version!==doc.version||doc.unavailable)),position:restore?draft.position:pos};
+    return {...this.describe(),text:restore?draft.text:doc.text,restored:!!restore,requiresCopy:!!(restore&&draft.requiresCopy),conflict:!!(restore&&(draft.version!==doc.version||doc.unavailable)),position:restore?draft.position:pos};
   }
   describe(){
     const doc=this.current;
     return {name:doc.file?path.basename(doc.file):'未命名.md',path:doc.file,version:doc.version,
       encoding:doc.encoding.toUpperCase()+(doc.bom?' BOM':''),eol:doc.mixed?'混合换行':({'\n':'LF','\r':'CR','\r\n':'CRLF'})[doc.eol]};
   }
-  async checkpoint({text,position},leaving=false){
+  async checkpoint({text,position,requiresCopy=false},leaving=false){
     const doc=this.current;
     if(!doc||typeof text!=='string')throw Error('请先打开文稿');
     const target=this.draftPath(doc.file);
     if(text===doc.text&&!doc.unavailable&&(doc.originalVersion===undefined||doc.originalVersion===doc.version))await fs.unlink(target).catch(e=>{if(e.code!=='ENOENT')throw e;});
-    else await atomicWrite(target,JSON.stringify({base:doc.originalText??doc.text,text,version:doc.originalVersion??doc.version,position}));
+    else await atomicWrite(target,JSON.stringify({base:doc.originalText??doc.text,text,version:doc.originalVersion??doc.version,position,requiresCopy}));
     if(leaving)await atomicWrite(path.join(this.dir,'positions',(doc.file?hash(doc.file):'new')+'.json'),JSON.stringify({...position,version:doc.originalVersion??doc.version}));
   }
   async compare(){

@@ -93,7 +93,7 @@ export function createDocumentTools(element,editor,{toolPanel,enabled,navigation
  }
  const actions=[
   ['newDocument','新建长文','N',()=>newDocument()],
-  ['importMarkdown','打开 Markdown…','O',open],
+  ['importMarkdown','导入 Markdown…','Alt+M',open],
   ['viewMarkdown','查看 Markdown 源码','',viewSource],
   ['exportMarkdown','导出当前文稿…','Shift+S',async()=>{if(await bridge.exportMarkdown(markdown()))notify('Markdown 已导出');}]
  ];
@@ -112,9 +112,9 @@ export function createDocumentTools(element,editor,{toolPanel,enabled,navigation
   toolPanel.append(button);
  }
  document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.isComposing||!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]')||!navigationEnabled())return;
+  if(element.writingFiles?.active||e.defaultPrevented||e.isComposing||!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]')||!navigationEnabled())return;
   const key=e.key.toLowerCase();
-  const button=e.altKey?(key==='m'&&!e.shiftKey?shortcuts.get('o'):null):shortcuts.get((e.shiftKey?'shift+':'')+key);
+  const button=e.altKey?(key==='m'&&!e.shiftKey?shortcuts.get('alt+m'):null):shortcuts.get((e.shiftKey?'shift+':'')+key);
   if(button){e.preventDefault();e.stopImmediatePropagation();button.click();}
  },true);
  return {open};

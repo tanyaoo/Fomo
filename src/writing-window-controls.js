@@ -78,13 +78,18 @@ export function installWritingWindowControls(bridge,expansion){
     for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
       if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
     }
-    if(bridge.localWriting){
+    if(window.localFiles){
       const local=document.createElement('button');
-      local.type='button';local.textContent='本地 Markdown…';local.dataset.writingAction='localFiles';
-      local.onclick=()=>{tools.open=false;bridge.localWriting().catch(error=>alert(error.message));};
-      files.prepend(local);
+      local.type='button';local.textContent='浏览本地文件';local.dataset.writingAction='localFiles';
+      local.onclick=()=>{tools.open=false;if(document.querySelector('#writingOutline').hidden)document.querySelector('.writing-outline-toggle').click();document.querySelector('.writing-local-files').click();};
+      const open=document.createElement('button');
+      open.type='button';open.innerHTML='打开文件…<kbd>Ctrl+O</kbd>';open.dataset.writingAction='openFile';
+      open.onclick=()=>{tools.open=false;document.querySelector('#composeEditor,#noteEditor').writingFiles.open();};
+      files.prepend(local,open);
     }
     windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
+    const fileMenu=tools.querySelector('.file-actions');
+    if(fileMenu){secondary.prepend(fileMenu);secondary.append(tools.querySelector('.file-stats'));}
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);
     function syncMenu(){
       if(expansion)expand.hidden=!expansion.available();

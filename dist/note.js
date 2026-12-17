@@ -234,7 +234,9 @@
         if (button.dataset.state === state) button.hidden = true;
       }, 2200);
     }
+    const inFile = () => !!$("#noteEditor").writingFiles?.active;
     function queueDraft() {
+      if (inFile()) return;
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
@@ -250,6 +252,7 @@
       });
     }
     function scheduleDraft() {
+      if (inFile()) return;
       if (previewReloading || !editing || !dirty || !draftReady) return;
       clearTimeout(draftTimer);
       draftTimer = setTimeout(queueDraft, 300);
@@ -261,6 +264,7 @@
     }
     async function requestClose() {
       if (saving || reading) return;
+      if ($("#noteEditor").writingFiles && !await $("#noteEditor").writingFiles.leave()) return;
       rememberReadingView();
       try {
         await flushDraft();
@@ -310,16 +314,16 @@
     $("#noteEditor").addEventListener("writing-insert-image", () => $("#noteImageInput").click());
     const readingHeadings = () => [...$("#noteContent").querySelectorAll("h1,h2,h3,h4,h5,h6")];
     const outlineEditor = {
-      headings: () => editing ? memoEditor.headings() : readingHeadings().map((node, pos) => ({ pos, level: Number(node.tagName[1]), text: node.textContent })),
+      headings: () => editing || inFile() ? memoEditor.headings() : readingHeadings().map((node, pos) => ({ pos, level: Number(node.tagName[1]), text: node.textContent })),
       goToHeading(pos) {
-        if (editing) return memoEditor.goToHeading(pos);
+        if (editing || inFile()) return memoEditor.goToHeading(pos);
         const heading = readingHeadings()[pos];
         if (!heading) return false;
         noteScroller.scrollTop += heading.getBoundingClientRect().top - noteScroller.getBoundingClientRect().top - 24;
         return true;
       },
       visibleHeading(headings) {
-        if (editing) return memoEditor.visibleHeading(headings);
+        if (editing || inFile()) return memoEditor.visibleHeading(headings);
         const top = noteScroller.getBoundingClientRect().top + 28;
         const nodes = readingHeadings();
         let left = 0, right = nodes.length - 1, active = 0;
@@ -335,7 +339,7 @@
     };
     const readingSearch = createReadingSearch($("#noteContent"), document.querySelector(".note-window-content"));
     const searchEditor = new Proxy(memoEditor, { get(target, key) {
-      const owner = editing ? target : readingSearch;
+      const owner = editing || inFile() ? target : readingSearch;
       const value = owner[key];
       return typeof value === "function" ? value.bind(owner) : value;
     } });
@@ -343,11 +347,12 @@
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
-    }, enabled: () => editing && !saving && !reading, outlineEditor, searchEditor, onRename: () => {
+    }, enabled: () => (editing || inFile()) && !saving && !reading, outlineEditor, searchEditor, onRename: () => {
       if (saving || reading) return null;
       startEditing();
       return memoEditor;
     }, beforeOpenWriting: flushDraft, navigationEnabled: () => longMode && !saving && !reading, onClipboard: (action) => window.memoNote.editClipboard(action), onFormat: () => {
+      if (inFile()) return;
       $("#noteCharCount").textContent = String(memoEditor.getDisplayText().length);
     }, onCopyAs: (action) => window.memoNote.writeClipboard(action), onReadClipboardText: () => window.memoNote.readClipboardText() });
     const finishEditing = document.createElement("button");
@@ -398,7 +403,7 @@
       const revision = ++loadRevision;
       try {
         const info = await window.memoNote.read();
-        if (revision !== loadRevision) return;
+        if (revision !== loadRevision || inFile()) return;
         floating = info.floating;
         activeTheme = info.theme;
         applyTheme();
@@ -594,6 +599,7 @@
     }
     let retainedEdit = null;
     function startEditing(position = null) {
+      if (inFile()) return;
       if (!currentMemo || currentMemo.deleted || !memoEditor) return;
       if (editing || saving) return;
       const explicitPosition = !!position;
@@ -705,6 +711,7 @@
       }
     });
     async function saveEditing({ keepEditing = false } = {}) {
+      if (inFile()) return;
       if (!memoEditor || !currentMemo || !editing || saving || reading) return;
       const scrollTop = noteScroller.scrollTop;
       const content = memoEditor.getText(), document2 = MemoEditor.imageDocument(memoEditor, editImages), html = document2.html;
@@ -1007,6 +1014,7 @@
     load();
     const reloadPreview = async () => {
       if (previewReloading) return;
+      if ($("#noteEditor").writingFiles && !await $("#noteEditor").writingFiles.leave()) return;
       if (saving || reading || editing && !draftReady || memoEditor.isComposing()) {
         setTimeout(reloadPreview, 300);
         return;
