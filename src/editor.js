@@ -663,8 +663,9 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     setHTML(html,{history:record=false,resolveReferences=false}={}){const doc=resolveReferences?parseDocument(html||'<p></p>',options.resolveReference):parse(html||'<p></p>');if(doc.eq(view.state.doc))return;if(record)view.dispatch(view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content).scrollIntoView());else{const next=EditorState.create({schema,doc,plugins:view.state.plugins});view.updateState(next);syncEmpty();element.dispatchEvent(new CustomEvent('writing-document-change'));(local||options).onChange?.();}},
     // Swap the whole state, including history and selection. Local edits must
     // never enter the draft or undo stack of the suspended Fomo document.
-    enterFile(html,callbacks){
-      const state=EditorState.create({schema,doc:parse(html||'<p></p>'),plugins:view.state.plugins});
+    captureFileState:()=>view.state,
+    enterFile(html,callbacks,suspendedState){
+      const state=suspendedState||EditorState.create({schema,doc:parse(html||'<p></p>'),plugins:view.state.plugins});
       const previous={state:view.state,editable};
       local=callbacks;
       // Image indexes are scoped to the file, so never reuse the previous node views.

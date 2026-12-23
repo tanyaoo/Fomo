@@ -356,6 +356,10 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  panel.addEventListener('keydown',event=>{
    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}
  });
+ document.addEventListener('pointerdown',event=>{
+   if(innerWidth>=760||panel.hidden||document.querySelector('dialog[open]'))return;
+   if(!panel.contains(event.target)&&!toggle.contains(event.target))close();
+ });
  element.addEventListener('writing-document-change',()=>{clearTimeout(timer);if(!panel.hidden)timer=setTimeout(refresh,120);});
  scroller.addEventListener('scroll',()=>{if(frame||!document.body.classList.contains('long-writing'))return;frame=requestAnimationFrame(()=>{frame=null;anchor=position();mark();});},{passive:true});
  new MutationObserver(syncMode).observe(document.body,{attributes:true,attributeFilter:['class']});syncMode();

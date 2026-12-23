@@ -40,6 +40,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false;
   let previous,model,busy=false,timer,revision=0,requested;
+  const fileSessions=new Map();
   const expanded=new Set();
   async function api(op,data={}){
     const result=await window.localFiles.request(op,data);
@@ -222,33 +223,47 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!url||/^[a-z]+:|^[/\\]/i.test(url))return;
     api('image',{url}).then(src=>{dom.src=src;}).catch(e=>{dom.title=e.message;});
   }
-  function load(next,folderId,editable){
-    const data={source:next.text,raw:next.requiresCopy,key:crypto.randomUUID(),links:new Map(),blocks:[],original:new Map()};
-    const parsed=fromMarkdown(next.text,{tables:true,local:data});
-    data.images=parsed.images;
+  function rememberFile(text){
+    const key=doc.path;
+    fileSessions.delete(key);
+    fileSessions.set(key,{version:doc.version,text,model,state:editor.captureFileState(),top:scroller.scrollTop,parent});
+    if(fileSessions.size>8)fileSessions.delete(fileSessions.keys().next().value);
+  }
+  function load(next,folderId,editable,{reload}){
+    const key=next.path;
+    const cached=fileSessions.get(key);
+    fileSessions.delete(key);
+    // Disk changes and deliberate reloads must never revive stale undo history.
+    const resumed=!reload&&!next.conflict&&cached?.version===next.version&&cached.text===next.text?cached:null;
+    const data=resumed?.model||{source:next.text,raw:next.requiresCopy,key:crypto.randomUUID(),links:new Map(),blocks:[],original:new Map()};
+    const parsed=resumed?null:fromMarkdown(next.text,{tables:true,local:data});
+    if(parsed)data.images=parsed.images;
     const top=scroller.scrollTop;
     model=data;
-    const state=editor.enterFile(parsed.html,{onChange:changed,onFiles,image});
+    const state=editor.enterFile(parsed?.html,{onChange:changed,onFiles,image},resumed?.state);
     if(!previous)previous={state:{...state,editable},top,title:document.title,hidden:element.hidden,contentHidden:$('#noteContent')?.hidden};
     back.title='关闭本地文件，返回'+(title.textContent||'文稿');
-    doc=next;parent=folderId;revision++;
+    doc=next;parent=folderId??resumed?.parent??null;revision++;
     dirty=!!doc.restored;warning=!!doc.conflict;
     document.body.classList.add('local-active');
     element.hidden=false;
     if($('#noteContent'))$('#noteContent').hidden=true;
-    data.initial=editor.getHTML();
-    const holder=document.createElement('div');holder.innerHTML=data.initial;
-    if(holder.children.length===data.blocks.length){
-      [...holder.children].forEach((node,index)=>{
-        const key=node.outerHTML;
-        if(!data.original.has(key))data.original.set(key,[]);
-        data.original.get(key).push(index);
-      });
-    }else if(next.text.trim())data.raw=true;
+    if(!resumed){
+      data.initial=editor.getHTML();
+      const holder=document.createElement('div');holder.innerHTML=data.initial;
+      if(holder.children.length===data.blocks.length){
+        [...holder.children].forEach((node,index)=>{
+          const key=node.outerHTML;
+          if(!data.original.has(key))data.original.set(key,[]);
+          data.original.get(key).push(index);
+        });
+      }else if(next.text.trim())data.raw=true;
+    }
     update(warning?'原件有变化':dirty?'草稿已恢复':'');
     if(innerWidth<760&&!panel.hidden)close();
-    if(next.position?.selection)editor.restoreSelection(next.position.selection);
-    editor.focus();scroller.scrollTop=next.position?.top||0;
+    if(resumed)editor.setSearch('');
+    else if(next.position?.selection)editor.restoreSelection(next.position.selection);
+    editor.focus();scroller.scrollTop=resumed?.top??next.position?.top??0;
   }
   function restore(){
     if(!doc)return;
@@ -278,13 +293,16 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     const wasLocal=!!doc,editable=editor.isEditable();
     editor.setEditable(false);
     try{
-      if(doc)await checkpoint(true);
+      if(doc)rememberFile(await checkpoint(true));
       else await beforeOpenWriting();
       const result=await api(op,data);
       if(op==='close'||result)$('.writing-search-bar:not([hidden]) [data-close]')?.click();
-      if(op==='close')restore();
+      if(op==='close'){
+        if(innerWidth<760&&!panel.hidden)close();
+        restore();
+      }
       else if(result){
-        try{load(result,folderId,editable);}
+        try{load(result,folderId,editable,{reload:op==='reload'});}
         catch(error){await api('close');restore();throw error;}
         if(warning)await compare();
       }
