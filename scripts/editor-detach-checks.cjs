@@ -13,7 +13,7 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
     throw Error('Editor detach timed out: ' + code);
   }
 
-  await until('document.querySelector("#viewTitle")?.textContent === "全部笔记"');
+  await until('document.querySelector("#viewTitle")?.textContent === "全部内容"');
   const enterFormatting = await evaluate(`(() => {
     const editor=document.querySelector('#editor');editor.memoEditor.setText('');editor.memoEditor.focus();
     editor.memoEditor.command('bold');editor.memoEditor.command('underline');editor.memoEditor.insertText('粗体段落');
@@ -67,7 +67,7 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
   })()`);
   await until('!document.querySelector("#editorExpandWrap").hidden');
   assert.equal(await evaluate('document.querySelector("#editorExpandWrap").dataset.mode'), 'detach');
-  assert.equal(await evaluate('document.querySelector("#editorExpandBtn").title'), '在新窗口打开');
+  assert.equal(await evaluate('document.querySelector("#editorExpandBtn").title'), '展开写作');
 
   await evaluate('document.querySelector("#editorExpandBtn").click()');
   let composeWindow;
@@ -102,7 +102,9 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   assert.equal((await getStore().readDraft()).current.content, '', 'cleared main draft should be persisted');
-  const durableDraft = await getStore().readComposeDraft();
+  const durableDraft = await composeWindow.webContents.executeJavaScript('window.memoCompose.readDraft()');
+  assert.equal(durableDraft.startLong,true);
+  assert.equal(await composeWindow.webContents.executeJavaScript('document.body.classList.contains("long-writing")'),true);
   assert.match(durableDraft.content, /转移到新窗口/, 'the receiving window must persist the transferred draft before acknowledgement');
   assert.match(durableDraft.html, /<strong>/, 'the persisted transfer retains formatting');
 

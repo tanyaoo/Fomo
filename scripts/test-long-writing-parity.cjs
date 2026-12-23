@@ -9,7 +9,7 @@ Tray.prototype.on=onTray;
 const style=(sel)=>`(()=>{const root=document.querySelector('${sel}'),r=root.getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,width:r.width,textWidth:root.querySelector('p').getBoundingClientRect().width,center:(r.left+r.right)/2,viewport:innerWidth,nodes:['h1','h2','h3','p','li','blockquote','pre','code'].map(tag=>{const s=getComputedStyle(root.querySelector(tag));return {tag,size:s.fontSize,line:s.lineHeight,margin:s.margin,padding:s.padding,spacing:s.letterSpacing};})};})()`;
 for(const fontSize of [15,20])for(const theme of ['light','dark'])for(const width of [380,1100]){
  await ev(main,`(async()=>{const base=await memoDesktop.readState(),next=JSON.parse(JSON.stringify(base));next.display.font='harmony';next.display.fontSize=${fontSize};next.theme='${theme}';await memoDesktop.save(base,next);})()`);note.setContentSize(width,900);compose.setContentSize(width,900);await wait(()=>ev(compose,`getComputedStyle(document.querySelector('#composeEditor')).fontSize==='${fontSize}px'`));await pause(40);
- const headerMetrics=`(()=>{const selectors=['.writing-window-tools summary','.writing-outline-toggle','.writing-save-button','.writing-mode-button','.writing-window-control:nth-last-child(3)','.writing-window-control:nth-last-child(2)','.writing-close-button'];return selectors.map(selector=>{const el=document.querySelector(selector),r=el.getBoundingClientRect();return {width:r.width,height:r.height,right:innerWidth-r.right,icon:el.querySelector('svg')?.outerHTML};});})()`;
+ const headerMetrics=`(()=>{const selectors=['.writing-window-tools summary','.writing-outline-toggle','#send,#saveNote','.writing-mode-button','.writing-window-control:nth-last-child(3)','.writing-window-control:nth-last-child(2)','.writing-close-button'];return selectors.map(selector=>{const el=document.querySelector(selector),r=el.getBoundingClientRect();return {width:r.width,height:r.height,edge:selector==='.writing-outline-toggle'?r.left:innerWidth-r.right,icon:el.querySelector('svg')?.outerHTML};});})()`;
  assert.deepEqual(await ev(note,headerMetrics),await ev(compose,headerMetrics),'both writing headers use identical order, spacing, button sizes and icons'); const a=await ev(note,style('#noteEditor')),b=await ev(compose,style('#composeEditor'));assert.deepEqual(a.nodes,b.nodes,JSON.stringify({fontSize,theme,width,a,b}));if(width===1100){assert.equal(a.textWidth,660);assert.equal(b.textWidth,660);}assert.equal(a.overflow,false);assert.equal(b.overflow,false);assert.ok(a.width<=708.1&&b.width<=708.1);assert.ok(Math.abs(a.center-a.viewport/2)<2&&Math.abs(b.center-b.viewport/2)<2);
  if(fontSize===15&&theme==='light'&&width===1100){fs.writeFileSync(path.join(dir,'native-long.png'),(await note.webContents.capturePage()).toPNG());fs.writeFileSync(path.join(dir,'compose-long.png'),(await compose.webContents.capturePage()).toPNG());}
 }
@@ -35,7 +35,7 @@ await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!docu
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeSave);
 await ev(note,`document.querySelector('#writingReadEdit').click();document.querySelector('#noteEditor').memoEditor.insertText('待取消');document.querySelector('.note-window-content').scrollTop=1200`);
 const beforeCancel=await ev(note,visibleParagraph('#noteEditor'));
-await ev(note,`document.querySelector('#cancelNote').click()`);
+await ev(note,`document.querySelector('#cancelNote').click();document.querySelector('.writing-discard-dialog [data-confirm-discard]')?.click()`);
 await wait(()=>ev(note,`!document.body.classList.contains('note-editing')&&!document.querySelector('#writingReadEdit').disabled`));
 assert.equal(await ev(note,visibleParagraph('#noteContent')),beforeCancel);
 assert.ok(await ev(note,`!document.querySelector('#noteContent').textContent.includes('待取消')&&document.activeElement.id==='noteWritingMode'`));
@@ -43,11 +43,11 @@ console.log('PASS: save and cancel preserve reading scroll and restore keyboard 
 for(const width of [380,760,960,1100,1400])for(const theme of ['light','dark'])for(const w of [note,compose]){
  w.setContentSize(width,900);
  await ev(w,`document.body.classList.toggle('dark',${theme==='dark'});document.body.classList.add('writing-outline-open');document.querySelector('.writing-outline').hidden=false`);await pause(30);
- const geometry=await ev(w,`(()=>{const p=document.querySelector('.writing-outline').getBoundingClientRect(),c=document.querySelector('#trayComposer,.note-window-content').getBoundingClientRect();return {side:p.right<=c.left,above:p.bottom<=c.top,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
+ const geometry=await ev(w,`(()=>{const p=document.querySelector('.writing-outline').getBoundingClientRect(),c=document.querySelector('#trayComposer,.note-window-content').getBoundingClientRect();return {side:p.right<=c.left,overlays:p.bottom>c.top&&p.right>c.left,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
  assert.equal(geometry.overflow,false,JSON.stringify({width,theme,geometry}));
- assert.ok(width>=760?geometry.side:geometry.above,JSON.stringify({width,theme,geometry}));
+ assert.ok(width>=760?geometry.side:geometry.overlays,JSON.stringify({width,theme,geometry}));
  await ev(w,"document.querySelector('.writing-outline>div button').click()");
 }
-console.log('PASS: outlines reserve a left column at 760/960/1100/1400px and a separate top region at 380px in both themes and entrances');
+console.log('PASS: outlines reserve a left column at 760/960/1100/1400px and overlay the editor at 380px in both themes and entrances');
 app.exit(0);
 }require('../desktop/main.cjs');app.whenReady().then(run).catch(e=>{console.error(e);app.exit(1);});}

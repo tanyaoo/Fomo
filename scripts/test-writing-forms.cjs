@@ -1,0 +1,138 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),electron=require('electron');
+if(typeof electron==='string'){
+  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+  const args=['--no-sandbox','--disable-gpu',__filename];
+  if(env.FOMO_FORMS_VISIBLE==='1')args.push('--fomo-dev-preview');else args.unshift('--headless');
+  const child=require('node:child_process').spawn(electron,args,{env,stdio:'inherit',windowsHide:true});
+  const timer=setTimeout(()=>child.kill(),90000);child.on('exit',code=>{clearTimeout(timer);process.exitCode=code??1;});
+}else{
+ const {app,BrowserWindow,dialog}=electron,Core=require('../dist/core.js'),{FileStore}=require('../desktop/file-store.cjs');
+ fs.mkdirSync(path.join(root,'work'),{recursive:true});
+ const directory=fs.mkdtempSync(path.join(root,'work/writing-forms-')),data=path.join(directory,'data');
+ process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';process.env.MEMOFLOW_ALLOW_MULTI_INSTANCE='1';
+ app.setAppPath(root);app.setPath('userData',path.join(directory,'profile'));fs.mkdirSync(data);
+ const ids=[1,2,3,4].map(i=>'20261214080000-000000000000000'+i);
+ const [short,doc,legacy,inline]=ids;
+ const initial=Core.upgrade({memos:ids.map((id,i)=>({
+   id,created:'2026-12-14T00:00:00Z',updated:'2026-12-14T00:00:00Z',images:[],starred:i<2,
+   ...[{form:'note',content:'晨间随想 #写作',references:[doc],pinned:true},{form:'document',content:'写作时的节奏\n第一段 #写作',html:'<h1>写作时的节奏</h1><p>第一段 #写作</p>'},
+   {content:'旧笔记\n整理前',html:'<h1>旧笔记</h1><p>整理前</p>'},{content:'临时记录'}][i]
+ }))});
+ fs.writeFileSync(path.join(data,'state.json'),JSON.stringify(initial));
+ const store=new FileStore(data),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const state=()=>store.readState(),memo=async id=>(await state()).memos.find(m=>m.id===id);
+ const ev=(w,code)=>w.webContents.executeJavaScript(code,true);
+ const click=(w,s)=>ev(w,'document.querySelector('+JSON.stringify(s)+').click()');
+ const wait=async(fn,label)=>{for(let i=0;i<180;i++){if(await fn())return;await pause(45);}throw Error('timeout '+(label||fn.toString()));};
+ const until=(w,code)=>wait(()=>ev(w,code),code);
+ const win=async page=>{let found;await wait(()=>found=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/'+page+'.html')),page);return found;};
+ const shot=async(w,name)=>{
+  for(let attempt=0;attempt<3;attempt++){
+   await pause(250);
+   try{fs.writeFileSync(path.join(directory,name+'.png'),(await w.webContents.capturePage()).toPNG());return;}
+   catch(error){if(attempt===2||w.isDestroyed())throw error;}
+  }
+ };
+ const writing=(w,a)=>click(w,'[data-writing="'+a+'"]');
+ const edit='document.body.matches(".long-writing.note-editing")';
+ console.log(directory);
+ app.on('web-contents-created',(_,wc)=>wc.on('console-message',details=>{if(details.level==='error')console.error(details.message,details.lineNumber);}));
+ app.whenReady().then(async()=>{
+  const main=await win('index');await until(main,'!!document.querySelector("[data-writing=short]")');
+  await pause(1000);main.setSize(1050,850);
+  await store.composeDraft({content:'原有托盘草稿',html:'<p>原有托盘草稿</p>',images:[]});
+  await writing(main,'short');await until(main,'document.querySelectorAll("#memos>.memo").length===3');await shot(main,'short');
+  await click(main,'#tags [data-tag="写作"]');await writing(main,'scope:docs');
+  await until(main,'document.querySelectorAll(".docline").length===1');
+  await writing(main,'scope:short');await until(main,'document.querySelectorAll("#memos>.memo").length===1');
+  await writing(main,'scope:all');await until(main,'document.querySelectorAll("#memos>.memo").length===2');
+  await writing(main,'docs');await until(main,'document.querySelectorAll(".docline").length===1');await shot(main,'docs');
+  await ev(main,'document.querySelector("#search").value="不会匹配";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
+  await until(main,'document.querySelectorAll(".docline").length===0');
+  await ev(main,'document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
+  await until(main,'document.querySelectorAll(".docline").length===1');
+  await writing(main,'organize');assert.equal(await ev(main,'document.querySelector("#searchMenu").hidden'),true);await until(main,'document.querySelectorAll(".writing-candidates input").length===1');
+  await click(main,'#selectWriting');await click(main,'#confirmWriting');await until(main,'document.querySelectorAll(".docline").length===2');
+  assert.deepEqual(await memo(legacy),{...initial.memos.find(m=>m.id===legacy),form:'document'});
+  await click(main,'#undoAction');await until(main,'document.querySelectorAll(".docline").length===1');
+  assert.equal((await memo(legacy)).form,undefined);
+  await writing(main,'fav:'+doc);await wait(async()=>!(await memo(doc)).starred);
+  await until(main,'!!document.querySelector(".docfav:not(.chosen)")');
+  await writing(main,'fav:'+doc);await until(main,'!!document.querySelector(".docfav.chosen")');
+  await writing(main,'tab:star');assert.equal(await ev(main,'document.querySelectorAll(".docline").length'),1);
+  await writing(main,'tab:drafts');await until(main,'document.querySelector(".docline")?.innerText.includes("原有托盘草稿")');
+  await writing(main,'short');
+  await click(main,'[data-id="'+short+'"] [data-action=menu]');
+  await click(main,'[data-id="'+short+'"] [data-action=expand-writing]');
+  let note=await win('note');await until(note,edit);await shot(note,'expand');
+  assert.equal((await memo(short)).form,'note');
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" 继续写")');
+  await wait(async()=>(await store.readNoteDraft(short))?.promote);
+  const originalDialog=dialog.showMessageBox;
+  dialog.showMessageBox=async(_owner,opts)=>({response:opts.buttons.indexOf('保留草稿并关闭')});
+  await click(note,'#closeNote');await wait(()=>note.isDestroyed());dialog.showMessageBox=originalDialog;
+  assert.equal((await memo(short)).content,'晨间随想 #写作');
+  await writing(main,'docs');await writing(main,'tab:drafts');
+  await until(main,'document.querySelectorAll(".docline").length===2');await writing(main,'open:'+short);
+  note=await win('note');await until(note,edit+'&&document.querySelector("#saveNote").title==="保存为文稿"');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}))');
+  await wait(async()=>(await memo(short)).form==='document');
+  const saved=await memo(short);assert.ok(saved.starred&&saved.pinned&&saved.references.includes(doc));assert.match(saved.content,/继续写/);
+  assert.equal(saved.created,initial.memos[0].created);assert.equal((await state()).memos.length,4);
+  await wait(async()=>!(await store.readNoteDraft(short)));await pause(200);await click(note,'#closeNote');await wait(()=>note.isDestroyed());
+  await writing(main,'tab:all');await until(main,'document.querySelectorAll(".docline").length===2');
+  await writing(main,'open:'+short);note=await win('note');await until(note,'document.body.matches(".long-writing:not(.note-editing)")');
+  await click(note,'#noteWritingMode');await until(note,'!document.body.classList.contains("long-writing")');
+  await click(note,'#closeNote');await wait(()=>note.isDestroyed());assert.equal((await memo(short)).form,'document');
+  await writing(main,'demote:'+short);await wait(async()=>(await memo(short)).form==='note');
+  assert.equal((await memo(short)).content,saved.content);
+  await writing(main,'short');await click(main,'[data-id="'+inline+'"] [data-action=edit]');
+  await until(main,'!!document.querySelector("#composer.inline-composer")');
+  await ev(main,'document.querySelector("#editor").memoEditor.setText("原位编辑未保存");document.querySelector("#editor").memoEditor.focusEnd()');
+  await until(main,'document.querySelector("#editorExpandBtn").getBoundingClientRect().width>0');
+  const protectedDraft={base:await memo(inline),content:'另一窗口的独立草稿',html:'<p>另一窗口的独立草稿</p>',images:[]};
+  await store.writeNoteDraft(inline,protectedDraft);
+  await click(main,'#editorExpandBtn');await until(main,'!document.querySelector("#editorExpandBtn").disabled');
+  assert.deepEqual(await store.readNoteDraft(inline),protectedDraft);
+  assert.equal(await ev(main,'document.querySelector("#editor").value'),'原位编辑未保存');
+  assert.ok(await store.clearNoteDraftIfMatches(inline,protectedDraft));
+  await shot(main,'inline');await click(main,'#editorExpandBtn');
+  note=await win('note');await until(note,edit);assert.match(await ev(note,'document.querySelector("#noteEditor").innerText'),/原位编辑未保存/);
+  await click(note,'#saveNote');await wait(async()=>(await memo(inline)).form==='document');
+  await until(main,'!document.querySelector("#composer.inline-composer")');
+  await ev(main,'document.querySelector("#editor").memoEditor.setText("新文稿标题");document.querySelector("#editor").memoEditor.focusEnd()');
+  await click(main,'#editorExpandBtn');const compose=await win('compose');await until(compose,'document.body.classList.contains("long-writing")');
+  await until(main,'document.querySelector("#editor").value===""');
+  await click(compose,'#send');await wait(async()=>(await state()).memos.length===5);
+  assert.equal((await state()).memos.find(m=>m.content==='新文稿标题').form,'document');
+  await until(compose,'!document.querySelector("#send").disabled');
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("继续输入")');
+  await click(compose,'#send');await wait(async()=>(await state()).memos.some(m=>m.content.includes('继续输入')));
+  assert.equal((await state()).memos.length,5);
+  assert.equal((await store.readComposeDraft()).content,'原有托盘草稿');
+  await writing(main,'docs');await until(main,'document.querySelectorAll(".docline").length===3');await shot(main,'library');
+  await writing(main,'new');
+  await wait(()=>BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/compose.html')).length===2);
+  const blank=BrowserWindow.getAllWindows().find(w=>w!==compose&&w.webContents.getURL().endsWith('/compose.html'));
+  await until(blank,'document.body.classList.contains("long-writing")');
+  await ev(blank,'document.querySelector("#composeEditor").memoEditor.setText("十字以内");document.querySelector("#writingMode").click()');
+  await until(blank,'!document.body.classList.contains("long-writing")');
+  await ev(blank,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}))');
+  await wait(async()=>(await state()).memos.some(m=>m.content==='十字以内'&&m.form==='document'));
+  assert.equal((await store.readComposeDraft()).content,'原有托盘草稿');
+  await until(main,'document.querySelectorAll(".docline").length===4');
+  const beforeTheme=await state();await store.save(beforeTheme,{...beforeTheme,theme:'dark'});
+  await pause(1100);main.setSize(760,680);await pause(500);
+  const reload=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('main reload timed out')),8000);main.webContents.once('did-finish-load',()=>{clearTimeout(timer);resolve();});});
+  main.webContents.reload();await reload;await pause(600);
+  await until(main,'document.body.matches(".dark.documentList")&&document.querySelectorAll(".docline").length===4');
+  assert.ok(await ev(main,'document.documentElement.scrollWidth<=innerWidth&&document.querySelector(".createDoc").getBoundingClientRect().right<=innerWidth'));
+  await shot(main,'dark-narrow');
+  console.log('PASS writing forms, history, undo, reclassification, recovery, compact view, inline and new drafts');app.exit(0);
+ }).catch(async error=>{
+  console.error(error);for(const w of BrowserWindow.getAllWindows())if(!w.isDestroyed())await shot(w,'fail-'+w.id).catch(()=>{});app.exit(1);
+ });
+ require('../desktop/main.cjs');
+}

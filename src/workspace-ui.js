@@ -66,6 +66,10 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     if(!m.deleted){
       add(menu,'share','分享','share');
       add(menu,'edit','编辑','edit');add(menu,'copy','复制','copy');menu.append(document.createElement('hr'));
+      if(window.memoDesktop?.expandWriting){
+        if(window.MemoCore.isDocument(m))add(menu,'demote','移回短笔记');
+        else add(menu,'expand-writing','展开写作');
+      }
       if(window.memoDesktop)add(menu,'window','新窗口打开');
       add(menu,'pin',m.pinned?'取消置顶':'置顶');
       const star=add(menu,'star',m.starred?'取消收藏':'收藏');star.setAttribute('aria-pressed',String(!!m.starred));

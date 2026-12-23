@@ -161,7 +161,8 @@
         if(!a||typeof a.id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(a.id)||annotationIds.has(a.id)||typeof a.content!=='string'||!a.content.trim()||a.content.length>10000||!Number.isFinite(Date.parse(a.created)))throw Error('批注内容或日期无效');
         annotationIds.add(a.id);return {id:a.id,content:a.content,created:new Date(a.created).toISOString()};
       });
-      return {id:m.id, content:m.content, html:typeof m.html === 'string' ? m.html : '', created:new Date(m.created).toISOString(), updated:Number.isFinite(Date.parse(m.updated)) ? new Date(m.updated).toISOString() : new Date(m.created).toISOString(), starred:!!m.starred, deleted, images:m.images || [], ...(m.audio ? {audio:m.audio} : {}), ...(m.video ? {video:m.video} : {}), ...(deleted && m.deletedAt ? {deletedAt:new Date(m.deletedAt).toISOString()} : {}), ...(m.relatedTo ? {relatedTo:m.relatedTo} : {}), ...(m.source ? {source:m.source} : {}), ...(sourceSlug ? {sourceSlug} : {}), ...(m.pinned ? {pinned:true} : {}),...(annotations.length?{annotations}:{}),...(refs.length?{references:refs}:{}),...(m.annotationOf?{annotationOf:m.annotationOf}:{}),...(m.legacyAnnotationId?{legacyAnnotationId:m.legacyAnnotationId}:{}),...(m.annotationsMigrated?{annotationsMigrated:true}:{}),...(history.length?{history}:{})};
+      if(m.form!==undefined&&!['note','document'].includes(m.form))throw Error('笔记分类无效');
+      return {id:m.id, ...(m.form?{form:m.form}:{}), content:m.content, html:typeof m.html === 'string' ? m.html : '', created:new Date(m.created).toISOString(), updated:Number.isFinite(Date.parse(m.updated)) ? new Date(m.updated).toISOString() : new Date(m.created).toISOString(), starred:!!m.starred, deleted, images:m.images || [], ...(m.audio ? {audio:m.audio} : {}), ...(m.video ? {video:m.video} : {}), ...(deleted && m.deletedAt ? {deletedAt:new Date(m.deletedAt).toISOString()} : {}), ...(m.relatedTo ? {relatedTo:m.relatedTo} : {}), ...(m.source ? {source:m.source} : {}), ...(sourceSlug ? {sourceSlug} : {}), ...(m.pinned ? {pinned:true} : {}),...(annotations.length?{annotations}:{}),...(refs.length?{references:refs}:{}),...(m.annotationOf?{annotationOf:m.annotationOf}:{}),...(m.legacyAnnotationId?{legacyAnnotationId:m.legacyAnnotationId}:{}),...(m.annotationsMigrated?{annotationsMigrated:true}:{}),...(history.length?{history}:{})};
     });
     for (let i=0;i<memos.length;i++) if (raw.memos[i].legacyIds?.length) memos[i].legacyIds=[...new Set(raw.memos[i].legacyIds)];
     const result = {...blank(), memos};
@@ -571,7 +572,19 @@
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
-  const api = {NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
+  function isDocument(memo){return memo?.form==='document';}
+  function documentTitle({html='',content=''}){
+    const heading=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
+    const caption=/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(html)?.[1]||/<img\b[^>]*\balt="([^"]+)"/i.exec(html)?.[1];
+    const plain=value=>(value||'').replace(/<[^>]*>/g,'').replace(/&(amp|lt|gt|quot|apos|nbsp);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '})[name]).trim();
+    let first='';
+    if(!heading)for(const [line] of content.matchAll(/[^\r\n]+/g)){
+      first=line.replace(/^\s*#+\s+/,'').replace(/^(?:\s*#[^\s#]+(?:\s+|$))+/,'').trim();
+      if(first)break;
+    }
+    return (plain(heading)||first||plain(caption)||'无标题文稿').slice(0,80);
+  }
+  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MemoCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

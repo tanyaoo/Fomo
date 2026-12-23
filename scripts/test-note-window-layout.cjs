@@ -30,7 +30,7 @@ if(typeof electron==='string'){
  const bar=await ev(`(()=>{const b=getComputedStyle(document.querySelector('#noteFormatBar')),s=getComputedStyle(document.querySelector('#saveNote'));return {border:b.borderTopWidth,radius:s.borderRadius,height:s.height,icons:['noteTag','noteImage','noteList','noteNumber','saveNote'].every(id=>document.querySelector('#'+id+' path')?.getAttribute('d')===new DOMParser().parseFromString(memoIcons[document.querySelector('#'+id).dataset.icon],'text/html').querySelector('path')?.getAttribute('d'))};})()`);
  assert.equal(bar.border,'0px');assert.equal(bar.radius,'6px');assert.equal(bar.height,'28px');assert.ok(bar.icons);console.log('PASS: direct Edit button opens the editor with shared icons, rectangular send button and no toolbar divider');
  fs.writeFileSync(path.join(dir,'editing.png'),(await note.webContents.capturePage()).toPNG());
- await ev('document.querySelector("#cancelNote").click()');
+ await ev('document.querySelector("#cancelNote").click();document.querySelector(".writing-discard-dialog [data-confirm-discard]")?.click()');
  await wait(()=>ev('!document.body.classList.contains("note-editing")&&!document.querySelector("#saveNote").disabled'));
  const bounds=note.getBounds();await ev('document.querySelector("#noteWritingMode").click()');await wait(()=>ev('document.body.classList.contains("long-writing")'));
  assert.ok(await ev('!document.body.classList.contains("note-editing")'));
