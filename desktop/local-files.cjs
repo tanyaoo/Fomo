@@ -200,9 +200,11 @@ class LocalFiles {
     const doc=this.current;
     if(!doc||typeof text!=='string')throw Error('请先打开文稿');
     const target=this.draftPath(doc.file);
-    if(text===doc.text&&!doc.unavailable&&(doc.originalVersion===undefined||doc.originalVersion===doc.version))await fs.unlink(target).catch(e=>{if(e.code!=='ENOENT')throw e;});
+    const backedUp=text!==doc.text||doc.unavailable||(doc.originalVersion!==undefined&&doc.originalVersion!==doc.version);
+    if(!backedUp)await fs.unlink(target).catch(e=>{if(e.code!=='ENOENT')throw e;});
     else await atomicWrite(target,JSON.stringify({base:doc.originalText??doc.text,text,version:doc.originalVersion??doc.version,position,requiresCopy}));
     if(leaving)await atomicWrite(path.join(this.dir,'positions',(doc.file?hash(doc.file):'new')+'.json'),JSON.stringify({...position,version:doc.originalVersion??doc.version}));
+    return !!backedUp;
   }
   async compare(){
     const doc=this.current;

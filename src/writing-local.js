@@ -1,4 +1,6 @@
 import {fromMarkdown,toMarkdown} from './writing-markdown.cjs';
+import {setWritingSaveStatus} from './writing-save-status.js';
+import {writingSaveIcon} from './writing-window-controls.js';
 
 export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,enabled}){
   const $=selector=>document.querySelector(selector);
@@ -16,12 +18,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   side.append(back);
   const name=document.createElement('strong');name.id='fileTitle';title.after(name);
   const saveButton=document.createElement('button');
-  saveButton.id='saveFile';saveButton.title='保存文件（Ctrl+S）';saveButton.setAttribute('aria-label','保存文件');
-  saveButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h12l4 4v14H3V3Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>';
+  saveButton.id='saveFile';saveButton.className='writing-save-button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
+  saveButton.innerHTML=writingSaveIcon;
   const tools=$('.writing-window-tools');
   tools.after(saveButton);
+  const fileStatus=document.createElement('button');
+  fileStatus.id='fileSaveStatus';fileStatus.type='button';fileStatus.className='writing-save-status';fileStatus.hidden=true;
+  tools.before(fileStatus);
   const menu=document.createElement('div');menu.className='writing-menu-group file-actions';
-  menu.innerHTML='<button id="openFile">打开文件…<kbd>Ctrl+O</kbd></button><button id="newFile">新建文件<kbd>Ctrl+N</kbd></button><button id="saveAsFile">另存为…<kbd>Ctrl+Shift+S</kbd></button><button id="moveFile">重命名或移动…</button><button id="reloadFile">重新读取</button><button id="closeFile">关闭文件，返回文稿</button>';
+  menu.innerHTML='<button id="saveAsFile">另存为…<kbd>Ctrl+Shift+S</kbd></button><button id="moveFile">重命名或移动…</button><button id="reloadFile">重新读取</button>';
   const stats=document.createElement('span');stats.className='writing-menu-stat file-stats';
   tools.append(menu,stats);
   const dialogs=document.createElement('div');
@@ -42,17 +47,22 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   let previous,model,busy=false,timer,revision=0,requested;
   const fileSessions=new Map();
   const expanded=new Set();
+  const messageHost=$('#status,#noteWindowStatus');
+  let lastNotice='';
   async function api(op,data={}){
     const result=await window.localFiles.request(op,data);
     if(result.error)throw Error(result.error);
     return result.value;
   }
   function notice(message){
+    lastNotice=message;
     element.dispatchEvent(new CustomEvent('writing-message',{detail:message,bubbles:true}));
   }
   async function run(fn){
     if(busy||editor.isComposing()||!enabled())return;
     busy=true;side.setAttribute('aria-busy','true');tools.open=false;
+    if(lastNotice&&messageHost?.textContent===lastNotice)messageHost.textContent='';
+    lastNotice='';
     try{await fn();return true;}
     catch(error){notice(error.message);return false;}
     finally{busy=false;side.removeAttribute('aria-busy');takeRequest();}
@@ -148,13 +158,17 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     library=await api('library');recent();tree();
   }
   $('#fileQuery').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{tree();recent();},180);};
-  function update(status){
+  function status(state){
+    const current=warning?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
+    const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':'';
+    setWritingSaveStatus(fileStatus,current,{action});
+  }
+  function update(state){
     if(!doc)return;
     document.title=doc.name+' · Fomo';
     name.textContent=doc.name;
-    const hint=document.createElement('small');
-    hint.textContent=status||(warning?'原件有变化':dirty?'未保存':doc.path?'已保存':'');
-    name.append(hint);name.title=[doc.path,doc.encoding,doc.eol].filter(Boolean).join(' · ');
+    name.title=[doc.path,doc.encoding,doc.eol].filter(Boolean).join(' · ');
+    status(state);
     $('#moveFile').disabled=!doc.path||dirty;
     $('#reloadFile').disabled=!doc.path;
     stats.textContent=editor.getDisplayText().length+' 字 · '+doc.encoding+' · '+doc.eol;
@@ -187,15 +201,20 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!doc)return;
     const version=revision;
     const text=serialize();
-    await api('checkpoint',{text,requiresCopy:!!model.raw,position:{selection:editor.getSelection(),top:scroller.scrollTop},leaving});
-    if(version===revision&&dirty)update(warning?'原件有变化':'草稿已备份');
+    try{
+      const backedUp=await api('checkpoint',{text,requiresCopy:!!model.raw,position:{selection:editor.getSelection(),top:scroller.scrollTop},leaving});
+      if(version===revision){dirty=backedUp;$('#moveFile').disabled=!doc.path||dirty;status(dirty?'saved':'');}
+    }catch(error){
+      if(version===revision)status('error');
+      throw error;
+    }
     return text;
   }
   function changed(){
     dirty=true;revision++;
-    name.querySelector('small').textContent=warning?'原件有变化':'未保存';
+    status('pending');
     $('#moveFile').disabled=true;
-    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>{update('备份失败');notice(e.message);}),350);
+    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>notice(e.message)),350);
   }
   const input=document.createElement('input');
   input.type='file';input.multiple=true;input.accept='image/png,image/jpeg,image/webp,image/gif';
@@ -259,7 +278,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         });
       }else if(next.text.trim())data.raw=true;
     }
-    update(warning?'原件有变化':dirty?'草稿已恢复':'');
+    update(dirty?'saved':'');
     if(innerWidth<760&&!panel.hidden)close();
     if(resumed)editor.setSearch('');
     else if(next.position?.selection)editor.restoreSelection(next.position.selection);
@@ -276,7 +295,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     scroller.scrollTop=previous.top;
     previous=null;
     if(!element.hidden)editor.focus();
-    name.replaceChildren();name.title='';stats.textContent='';
+    name.replaceChildren();name.title='';stats.textContent='';setWritingSaveStatus(fileStatus,'');
   }
   async function compare(){
     if(!doc?.path)return;
@@ -320,19 +339,26 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         if(!confirm('包含可能无法完整转换的 HTML 或特殊结构。为保护原件，是否另存为新文件？'))return;
         as=true;
       }
-      const result=await api('save',{as,text,parent});
-      if(!result)return;
+      status('savingDisk');
+      let result;
+      try{result=await api('save',{as,text,parent});}
+      catch(error){status('saveError');throw error;}
+      if(!result){status(dirty?'saved':'');return;}
       if(result.conflict){await compare();return;}
       Object.assign(doc,result);parent=null;warning=false;
       if(as){doc.requiresCopy=false;model.raw=false;}
       dirty=revision!==version;
       if(dirty)await checkpoint();
-      update();await refresh();
+      update(dirty?'saved':'');await refresh();
     });
   }
-  $('#quickOpen').onclick=$('#openFile').onclick=()=>switchTo('open');
-  $('#create').onclick=$('#newFile').onclick=()=>switchTo('new',{create:true});
-  $('#closeFile').onclick=()=>switchTo('close');
+  $('#quickOpen').onclick=()=>switchTo('open');
+  $('#create').onclick=()=>switchTo('new',{create:true});
+  fileStatus.onclick=()=>{
+    if(warning)run(compare);
+    else if(fileStatus.dataset.state==='error')run(()=>checkpoint());
+    else if(fileStatus.dataset.state==='saveError')save();
+  };
   $('#reloadFile').onclick=()=>switchTo('reload');
   saveButton.onclick=()=>save();
   $('#saveAsFile').onclick=()=>save(true);
@@ -392,7 +418,6 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   document.addEventListener('close',()=>queueMicrotask(takeRequest),true);
   window.localFiles.onResult(id=>{requested=id;takeRequest();});
   const controller={
-    open:()=>switchTo('open'),
     get images(){return model?.images;},
     side,refresh:()=>refresh().catch(e=>notice(e.message)),
     get active(){return !!doc;},

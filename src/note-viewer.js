@@ -10,7 +10,7 @@ import {applyDisplayPreferences,sourceLabel,referenceGroup} from './display-pref
   const $=selector=>document.querySelector(selector);let lastOpenedId,transferredRefs,promote=false,floating=false,activeTheme='light',loadRevision=0,currentMemo=null,editing=false,saving=false,reading=false,editRevision=0,editImages=[],dirty=false;
   let draftReady=false,draftTimer=null,draftWrites=Promise.resolve(),draftError=null,lastDraft=null,draftRevision=0;
   let savedStatusTimer,previewReloading=false;
-  function setNoteSaveStatus(state){clearTimeout(savedStatusTimer);const button=$('#noteSaveStatus');button.hidden=!longMode||!editing||!state;button.dataset.state=state||'';button.textContent=state==='saving'?'正在保存…':state==='committed'?'文稿已保存':state==='saved'?'草稿已备份':state==='error'?'保存失败，点击重试':'';button.disabled=state!=='error';button.title=button.textContent;button.setAttribute('aria-label',button.textContent);button.innerHTML=state==='error'?'!':state==='saving'?'◌':'✓';if(state==='saved'||state==='committed')savedStatusTimer=setTimeout(()=>{if(button.dataset.state===state)button.hidden=true;},2200);}
+  function setNoteSaveStatus(state){clearTimeout(savedStatusTimer);const button=$('#noteSaveStatus');MemoEditor.setWritingSaveStatus(button,state,{visible:longMode&&editing,action:['error','saveError'].includes(state)?'点击重试':''});if(state==='saved'||state==='committed')savedStatusTimer=setTimeout(()=>{if(button.dataset.state===state)button.hidden=true;},2200);}
   const inFile=()=>!!$('#noteEditor').writingFiles?.active;
   function queueDraft(){
     if(inFile())return;
@@ -236,7 +236,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       await flushDraft();const result=await window.memoNote.save({content,html,images:document.images,base:currentMemo,draft:lastDraft,promote,references:transferredRefs});lastDraft=null;promote=false;transferredRefs=undefined;
       if(keepEditing){currentMemo=result.memo;dirty=false;syncNativeState();}else await returnToReading(scrollTop);
       $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':'已保存';setNoteSaveStatus('committed');setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
-    }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;setNoteSaveStatus('error');saveFailure.show(error);}
+    }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;setNoteSaveStatus(/原笔记已在其他窗口修改/.test(error.message)?'conflict':'saveError');saveFailure.show(error);}
     finally{saving=false;memoEditor.setEditable(editing);syncEditControls();if(keepEditing)memoEditor.focus();}
   }
   let confirmingDiscard=false;
@@ -277,7 +277,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   }
   function updateWritingMode(){
     syncReadEdit();
-    finishEditing.hidden=!editing||!longMode;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换到短笔记模式':'切换到长文模式';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';setNoteSaveStatus(editing?draftError?'error':dirty?'saving':'saved':'');}
+    finishEditing.hidden=!editing||!longMode;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换到短笔记模式':'切换到长文模式';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';setNoteSaveStatus(editing?draftError?'error':dirty?'saving':'':'');}
   $('#noteSaveStatus').onclick=()=>{if(draftError){setNoteSaveStatus('saving');queueDraft();}else void saveEditing({keepEditing:true});};
   $('#noteWritingMode').onclick=async()=>{
     const button=$('#noteWritingMode');if(saving||reading)return;button.disabled=true;

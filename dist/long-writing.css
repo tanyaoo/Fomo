@@ -53,9 +53,12 @@ body.fomo-shell.note-window.long-writing .note-window-content,body.fomo-shell.no
 body.fomo-shell.note-window #noteWritingMode svg,body.fomo-shell.compose-window #writingMode svg{display:block;width:12px;height:12px}
 
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1.08em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h5{font-size:1.04em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h6{font-size:1em}body:is(.compose-window.long-writing,.note-window) pre[data-language]::before{content:attr(data-language);display:block;font:11px/1.4 var(--fl-font-ui);color:var(--muted,#888);margin-bottom:6px}
-body.compose-window.long-writing header #writingSaveStatus,body.fomo-shell.note-window.long-writing .note-window-toolbar #noteSaveStatus{width:auto;min-width:0;height:24px;padding:0 6px;font-size:11px;line-height:24px;color:var(--muted);white-space:nowrap}
-body.compose-window.long-writing header #writingSaveStatus[data-state=error],body.fomo-shell.note-window.long-writing .note-window-toolbar #noteSaveStatus[data-state=error]{color:#c04a42}
-body.compose-window header #writingSaveStatus[hidden],body.compose-window header #recentWriting[hidden],body.fomo-shell.note-window .note-window-toolbar #noteSaveStatus[hidden]{display:none}
+body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status{width:auto;min-width:0;height:24px;padding:0 5px;font-size:11px;line-height:24px;color:var(--writing-muted,var(--muted));white-space:nowrap;border:0;border-radius:5px;background:transparent}
+body.fomo-shell.long-writing header .writing-save-status:disabled{opacity:1;cursor:default}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:var(--danger,#b8453e);background:color-mix(in srgb,currentColor 9%,transparent)}
+body.fomo-shell.long-writing.dark header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:#f1a39c}
+body.fomo-shell.long-writing header .writing-save-status:not(:disabled):hover{background:var(--writing-tint)}
+body.fomo-shell header .writing-save-status[hidden],body.compose-window header #recentWriting[hidden]{display:none!important}
 body.compose-window #recentWritingMenu{position:fixed;right:88px;top:40px;z-index:70;width:min(320px,calc(100vw - 24px));max-height:min(430px,calc(100vh - 64px));overflow:auto;padding:6px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px #0002}
 body.compose-window #recentWritingMenu[hidden]{display:none}
 body.compose-window #recentWritingMenu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left;font:13px/1.5 var(--fl-font-ui);cursor:pointer}
@@ -123,7 +126,7 @@ body.compose-window.long-writing #trayComposer{width:min(708px,100%);max-width:7
 body.compose-window.long-writing #composeEditor{padding:32px 24px 140px}
 body.fomo-shell.note-window.long-writing .note-window-content{width:min(708px,100%);max-width:708px;margin-inline:auto;padding:32px 24px 140px}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){background:var(--writing-page);height:48px;min-height:48px;gap:12px}
-body.fomo-shell.long-writing :is(#composeTitle,#noteWindowTitle){min-width:0;font-size:13px;font-weight:500;color:var(--writing-muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.fomo-shell.long-writing :is(#composeTitle,#noteWindowTitle,#fileTitle){min-width:0;font-size:13px;font-weight:500;color:var(--writing-ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div{align-items:center;gap:3px}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar) button{color:var(--writing-muted)}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar) button:hover{color:var(--writing-ink);background:var(--writing-tint)}
@@ -405,7 +408,7 @@ body.long-writing .writing-library :is(input,.writing-library-filters,.writing-l
 
 body.fomo-shell.note-window.long-writing #editNoteHere{display:none}
 
-body.fomo-shell.long-writing .writing-header-actions :is(#send,#saveNote) svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
+body.fomo-shell.long-writing .writing-header-actions .writing-save-button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
 body.fomo-shell.long-writing #writingReadEdit svg{fill:none;stroke:currentColor;stroke-width:1.7}
 .writing-save-failure{border:1px solid var(--writing-rule);border-radius:8px;padding:10px;margin:8px 0;color:var(--writing-ink);background:var(--writing-tint);font-size:13px}
 .writing-save-failure[hidden]{display:none}
@@ -480,7 +483,7 @@ body.fomo-shell .writing-window-tools .writing-menu-group button{width:100%;min-
 
 /* Long document controls share the same header in both window types. */
 body.fomo-shell.long-writing header>.writing-outline-toggle{flex:none;margin-right:6px;-webkit-app-region:no-drag}
-body.fomo-shell.long-writing header>strong:is(#composeTitle,#noteWindowTitle){min-width:0;margin-right:auto;text-align:left}
+body.fomo-shell.long-writing header>strong:is(#composeTitle,#noteWindowTitle,#fileTitle){flex:1;min-width:0;margin-right:auto;text-align:left}
 body.fomo-shell.long-writing header>.writing-outline-toggle svg{fill:none;stroke:currentColor;width:16px;height:16px}
 body.fomo-shell.long-writing header .writing-window-tools>div{
  position:fixed;top:44px;right:8px;box-sizing:border-box;display:block;width:min(228px,calc(100vw - 16px));min-width:0;
@@ -518,15 +521,10 @@ body.fomo-shell.note-window #saveNote.save-as-document svg{display:none}
 body.fomo-shell.note-window #saveNote.save-as-document::after{content:"保存为文稿";font-size:12px}
 
 /* Local files use the same writing surface, sidebar and window controls. */
-body:not(.local-active) :is(#returnToWriting,#saveFile,#fileTitle,.file-actions,.file-stats),
-body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writingReadEdit,.writing-mode-button,.writing-save-actions,.writing-save-status,#composeImages,#noteEditImages,#noteImages,#noteAnnotations,.note-reading-meta,#composeSelectionToolbar,.writing-save-failure),
-body.local-active .writing-window-tools :is([data-header-action]:not([data-header-action=pinCompose],[data-header-action=floatNote]),[data-writing-action]:is([data-writing-action=rename],[data-writing-action=localFiles],[data-writing-action=newDocument],[data-writing-action=importMarkdown],[data-writing-action=viewMarkdown],[data-writing-action=exportMarkdown]),.writing-menu-stat:not(.file-stats)),
-body.local-active .writing-menu-group:has([data-writing-action=localFiles],[data-header-action=cancelNote],[data-header-action=cancelCompose]){display:none!important}
-body.local-active #fileTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:var(--writing-ink);margin-inline:8px}
-#fileTitle small{font-size:11px;margin-inline-start:10px;color:var(--muted)}
-body.local-active .writing-header-actions #saveFile{order:30;display:grid;place-items:center;background:none;color:var(--green);width:30px;height:28px;border:0;border-radius:6px;padding:0}
-body.local-active .writing-header-actions #saveFile svg{width:16px;height:16px;stroke:currentColor;fill:none}
-body.local-active .writing-header-actions #saveFile:hover{background:var(--writing-tint)}
+body:not(.local-active) :is(#returnToWriting,#saveFile,#fileTitle,#fileSaveStatus,.file-actions,.file-stats),
+body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writingReadEdit,.writing-mode-button,.writing-save-actions,#writingSaveStatus,#noteSaveStatus,#composeImages,#noteEditImages,#noteImages,#noteAnnotations,.note-reading-meta,#composeSelectionToolbar,.writing-save-failure),
+body.local-active .writing-window-tools :is(.fomo-document-actions,.writing-menu-stat:not(.file-stats)){display:none!important}
+body.local-active .writing-header-actions #saveFile{order:30}
 .writing-files:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;font-size:12px;line-height:1.5}
 .writing-files .file-list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
@@ -539,7 +537,7 @@ body.local-active .writing-header-actions #saveFile:hover{background:var(--writi
 .writing-files button:hover,.writing-files button.current,.file-dialogs button:hover{background:var(--writing-tint);color:var(--writing-ink)}
 .writing-files :is(input,button):focus-visible{outline:2px solid var(--green);outline-offset:-2px}
 body.fomo-shell.long-writing .writing-files svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor}
-body.fomo-shell.long-writing.dark :is(#quickOpen,#saveFile){color:#91cda3}
+body.fomo-shell.long-writing.dark #quickOpen{color:#91cda3}
 .writing-files #returnToWriting{margin-top:8px;text-align:left;color:var(--writing-ink);padding-block:7px}
 body.fomo-shell .writing-menu-stat.file-stats{border-top:0;margin:0}
 .writing-files .item,.writing-files .folder,.writing-files .actions,.writing-files [data-icon]{display:flex;align-items:center;min-width:0}

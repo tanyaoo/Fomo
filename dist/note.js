@@ -223,13 +223,7 @@
     function setNoteSaveStatus(state) {
       clearTimeout(savedStatusTimer);
       const button = $("#noteSaveStatus");
-      button.hidden = !longMode || !editing || !state;
-      button.dataset.state = state || "";
-      button.textContent = state === "saving" ? "\u6B63\u5728\u4FDD\u5B58\u2026" : state === "committed" ? "\u6587\u7A3F\u5DF2\u4FDD\u5B58" : state === "saved" ? "\u8349\u7A3F\u5DF2\u5907\u4EFD" : state === "error" ? "\u4FDD\u5B58\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "";
-      button.disabled = state !== "error";
-      button.title = button.textContent;
-      button.setAttribute("aria-label", button.textContent);
-      button.innerHTML = state === "error" ? "!" : state === "saving" ? "\u25CC" : "\u2713";
+      MemoEditor.setWritingSaveStatus(button, state, { visible: longMode && editing, action: ["error", "saveError"].includes(state) ? "\u70B9\u51FB\u91CD\u8BD5" : "" });
       if (state === "saved" || state === "committed") savedStatusTimer = setTimeout(() => {
         if (button.dataset.state === state) button.hidden = true;
       }, 2200);
@@ -742,7 +736,7 @@
         }, 1800);
       } catch (error) {
         $("#noteWindowStatus").textContent = "\u4FDD\u5B58\u5931\u8D25\uFF1A" + error.message;
-        setNoteSaveStatus("error");
+        setNoteSaveStatus(/原笔记已在其他窗口修改/.test(error.message) ? "conflict" : "saveError");
         saveFailure.show(error);
       } finally {
         saving = false;
@@ -842,7 +836,7 @@
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
       $("#noteWindowTitle").textContent = longMode ? longDocumentTitle() : "";
-      setNoteSaveStatus(editing ? draftError ? "error" : dirty ? "saving" : "saved" : "");
+      setNoteSaveStatus(editing ? draftError ? "error" : dirty ? "saving" : "" : "");
     }
     $("#noteSaveStatus").onclick = () => {
       if (draftError) {

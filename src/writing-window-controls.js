@@ -1,3 +1,5 @@
+export const writingSaveIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h12l4 4v14H3V3Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>';
+
 export function installWritingWindowControls(bridge,expansion){
   if(!bridge?.windowAction)return;
   const close=document.querySelector('#closeCompose,#closeNote');
@@ -8,9 +10,8 @@ export function installWritingWindowControls(bridge,expansion){
   document.querySelector('#writingMode,#noteWritingMode')?.classList.add('writing-mode-button');
   document.querySelector('#writingSaveStatus,#noteSaveStatus')?.classList.add('writing-save-status');
   close.classList.add('writing-close-button');
-  const saveIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3h12l4 4v14H3V3Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>';
   const saveButton=document.querySelector('#send,#saveNote'),originalSaveIcon=saveButton.innerHTML;
-  const syncSaveIcon=()=>{const icon=document.body.classList.contains('long-writing')?saveIcon:originalSaveIcon;if(saveButton.innerHTML!==icon)saveButton.innerHTML=icon;};
+  const syncSaveIcon=()=>{const icon=document.body.classList.contains('long-writing')?writingSaveIcon:originalSaveIcon;if(saveButton.innerHTML!==icon)saveButton.innerHTML=icon;};
   new MutationObserver(syncSaveIcon).observe(document.body,{attributes:true,attributeFilter:['class']});syncSaveIcon();
 
   const minimize=document.createElement('button'),maximize=document.createElement('button');
@@ -53,7 +54,7 @@ export function installWritingWindowControls(bridge,expansion){
     const summary=tools.querySelector('summary');
     summary.innerHTML=window.memoIcons.more;summary.title='更多文稿操作';summary.setAttribute('aria-label','更多文稿操作');
     const secondary=document.createElement('div');secondary.className='writing-secondary-actions';
-    const sources=[['recentWriting','最近文稿'],['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
+    const sources=[['editNote','在应用内打开'],['pinCompose','窗口置顶'],['floatNote','窗口置顶'],['cancelCompose','清空草稿'],['cancelNote','放弃修改']];
     const pairs=[];
     for(const [id,title]of sources){
       const source=document.getElementById(id);if(!source)continue;
@@ -78,15 +79,9 @@ export function installWritingWindowControls(bridge,expansion){
     for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
       if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
     }
-    if(window.localFiles){
-      const local=document.createElement('button');
-      local.type='button';local.textContent='浏览本地文件';local.dataset.writingAction='localFiles';
-      local.onclick=()=>{tools.open=false;if(document.querySelector('#writingOutline').hidden)document.querySelector('.writing-outline-toggle').click();document.querySelector('.writing-local-files').click();};
-      const open=document.createElement('button');
-      open.type='button';open.innerHTML='打开文件…<kbd>Ctrl+O</kbd>';open.dataset.writingAction='openFile';
-      open.onclick=()=>{tools.open=false;document.querySelector('#composeEditor,#noteEditor').writingFiles.open();};
-      files.prepend(local,open);
-    }
+    files.classList.add('fomo-document-actions');
+    documentGroup.classList.add('fomo-document-actions');
+    discardGroup.classList.add('fomo-document-actions');
     windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const fileMenu=tools.querySelector('.file-actions');
     if(fileMenu){secondary.prepend(fileMenu);secondary.append(tools.querySelector('.file-stats'));}
@@ -94,7 +89,7 @@ export function installWritingWindowControls(bridge,expansion){
     function syncMenu(){
       if(expansion)expand.hidden=!expansion.available();
       for(const {source,button,title,id}of pairs){
-        button.disabled=source.disabled;button.hidden=id==='cancelNote'?!document.body.classList.contains('note-editing'):id!=='recentWriting'&&source.hidden;
+        button.disabled=source.disabled;button.hidden=id==='cancelNote'?!document.body.classList.contains('note-editing'):source.hidden;
         const toggle=id==='pinCompose'||id==='floatNote';
         button.textContent=toggle?(source.getAttribute('aria-pressed')==='true'?'取消窗口置顶':'窗口置顶'):title;
         if(toggle)button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');
