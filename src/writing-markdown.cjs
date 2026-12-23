@@ -116,10 +116,16 @@ function fromMarkdown(source,{images=[],tables=false,local}={}){
  if(local){
   const env={},tokens=parser.parse(source,env),lines=source.split('\n');
   const usedNotes=new Set(),usedLinks=new Set();
-  for(const token of tokens)for(const child of token.children||[]){
-   if(child.type==='writing_footnote')usedNotes.add(normalizeLabel(child.meta));
-   const ref=child.attrGet('data-writing-ref');
-   if(ref)usedLinks.add(normalizeLabel(ref));
+  for(const token of tokens){
+   if(token.type==='html_block')local.raw=true;
+   // These extensions appear as literal text in the visual editor.
+   if(token.type==='inline'&&(/\[\[[^\n]+?\]\]|(?:^|[^\w$])\$[^\n$]+\$|\{#[\w-]+\}\s*$/u.test(token.content)))local.raw=true;
+   for(const child of token.children||[]){
+    if(child.type==='html_inline')local.raw=true;
+    if(child.type==='writing_footnote')usedNotes.add(normalizeLabel(child.meta));
+    const ref=child.attrGet('data-writing-ref');
+    if(ref)usedLinks.add(normalizeLabel(ref));
+   }
   }
   // An unused definition has no node in the visual editor. Keep the original safe.
   if(Object.keys(env.writingFootnotes||{}).some(key=>!usedNotes.has(key))||
@@ -128,7 +134,6 @@ function fromMarkdown(source,{images=[],tables=false,local}={}){
    if(token.level!==0||!token.map)continue;
    const [start,end]=token.map;
    local.blocks.push(lines.slice(start,end).join('\n').trimEnd());
-   if(token.type==='html_block'||token.children?.some(child=>child.type==='html_inline'))local.raw=true;
   }
   rendered=parser.renderer.render(tokens,parser.options,env);
  }else rendered=parser.render(source);

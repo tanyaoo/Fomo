@@ -12,6 +12,12 @@ if(typeof electron==='string'){
  fs.mkdirSync(path.join(root,'work'),{recursive:true});
  const directory=fs.mkdtempSync(path.join(root,'work/local-qa-')),data=path.join(directory,'data');
  process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';process.env.MEMOFLOW_ALLOW_MULTI_INSTANCE='1';
+ const markdown=require('../desktop/writing-markdown.cjs');
+ const parseMarkdown=markdown.fromMarkdown;
+ markdown.fromMarkdown=(text,options)=>{
+   if(text==='故意触发解析失败')throw Error('预览解析失败');
+   return parseMarkdown(text,options);
+ };
  app.setAppPath(root);app.setPath('userData',path.join(directory,'profile'));fs.mkdirSync(data);
  let menu;
  const setMenu=Tray.prototype.setContextMenu;
@@ -84,6 +90,16 @@ if(typeof electron==='string'){
   await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
   await loaded('山野.markdown');
   await append('草稿保留');
+  const previousSelection=await ev(w,pm+'.getSelection()');
+  const broken=path.join(folder,'解析失败.md');
+  open=broken;fs.writeFileSync(broken,'故意触发解析失败');
+  await action('#quickOpen');
+  await loaded('山野.markdown');
+  assert.deepEqual(await ev(w,pm+'.getSelection()'),previousSelection);
+  assert.ok(await ev(w,pm+'.canUndo()'));
+  assert.match(await ev(w,pm+'.getText()'),/草稿保留/);
+  assert.equal(fs.readFileSync(broken,'utf8'),'故意触发解析失败');
+  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
   await action('#returnToWriting');
   assert.equal(await ev(w,pm+'.getText()'),'原有长文草稿');
   assert.ok(await ev(w,pm+'.canUndo()'));
@@ -103,11 +119,12 @@ if(typeof electron==='string'){
   await action('.writing-window-tools summary');
   await action('#reloadFile');await check(pm+'.getText().includes("续写")');
   const unsafe=path.join(folder,'特殊结构.md');
-  fs.writeFileSync(unsafe,'# 标题\n\n<!-- 保留原件 -->\n\n段落');
+  const special='## 标题 {#anchor}\n\n> 按下 <kbd>Ctrl</kbd>\n\n末段 [[双链]] 和 $x^2$';
+  fs.writeFileSync(unsafe,special);
   open=unsafe;
   await action('#quickOpen');await append('改动');
   await ev(w,'window.confirm=()=>false;void 0');await action('#saveFile');
-  assert.equal(fs.readFileSync(unsafe,'utf8'),'# 标题\n\n<!-- 保留原件 -->\n\n段落');
+  assert.equal(fs.readFileSync(unsafe,'utf8'),special);
   await action(row('山野.markdown','#recentFiles'));
   assert.ok((await ev(w,pm+'.getText()')).includes('草稿保留'));
   w.close();await wait(()=>w.isDestroyed(),'close checkpoint');

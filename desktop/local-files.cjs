@@ -61,9 +61,10 @@ async function readBounded(file,max=limit){
   }finally{await handle.close();}
 }
 class LocalFiles {
-  constructor(profile,dataDir){
+  constructor(profile,dataDir,validateDocument){
     this.dir=path.join(profile,'local-writing');
     this.dataDir=dataDir;
+    this.validateDocument=validateDocument;
     this.index=path.join(this.dir,'library.json');
     this.paths=new Map();
     this.current=null;
@@ -180,13 +181,15 @@ class LocalFiles {
       if(!draft||fresh)throw error;
       doc={...decode(Buffer.from(draft.base)),file,version:draft.version,unavailable:true};
     }
-    await this.remember(file);
     const restore=!fresh&&draft&&(draft.text!==doc.text||doc.unavailable);
+    const text=restore?draft.text:doc.text;
+    this.validateDocument?.(text);
+    await this.remember(file);
 
     if(restore){doc.originalVersion=draft.version;doc.originalText=draft.base;}
     if(draft&&!restore)await fs.unlink(this.draftPath(file));
     this.current=doc;
-    return {...this.describe(),text:restore?draft.text:doc.text,restored:!!restore,requiresCopy:!!(restore&&draft.requiresCopy),conflict:!!(restore&&(draft.version!==doc.version||doc.unavailable)),position:restore?draft.position:pos};
+    return {...this.describe(),text,restored:!!restore,requiresCopy:!!(restore&&draft.requiresCopy),conflict:!!(restore&&(draft.version!==doc.version||doc.unavailable)),position:restore?draft.position:pos};
   }
   describe(){
     const doc=this.current;

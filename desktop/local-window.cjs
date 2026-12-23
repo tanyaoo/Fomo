@@ -4,10 +4,12 @@ const {pathToFileURL}=require('node:url');
 const composeURL=pathToFileURL(path.join(__dirname,'../dist/compose.html')).href;
 const {dialog,ipcMain}=require('electron');
 const {LocalFiles}=require('./local-files.cjs');
+const {fromMarkdown}=require('./writing-markdown.cjs');
+const validateDocument=text=>fromMarkdown(text,{tables:true,local:{key:'validation',links:new Map(),blocks:[]}});
 const filters=[{name:'Markdown',extensions:['md','markdown']}];
 function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
   let owner,opening,queue=Promise.resolve(),index;
-  const library=()=>index??=new LocalFiles(profile,dataDir).init().catch(error=>{index=null;throw error;});
+  const library=()=>index??=new LocalFiles(profile,dataDir,validateDocument).init().catch(error=>{index=null;throw error;});
   const isOpen=()=>!!owner&&!owner.isDestroyed();
   async function open(id=null){
     if(!canOpen())throw Error('请等待当前操作完成');

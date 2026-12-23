@@ -275,13 +275,13 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     $('#conflict').showModal();
   }
   async function transition(op,data={},folderId=null){
-    $('.writing-search-bar:not([hidden]) [data-close]')?.click();
     const wasLocal=!!doc,editable=editor.isEditable();
     editor.setEditable(false);
     try{
       if(doc)await checkpoint(true);
       else await beforeOpenWriting();
       const result=await api(op,data);
+      if(op==='close'||result)$('.writing-search-bar:not([hidden]) [data-close]')?.click();
       if(op==='close')restore();
       else if(result){
         try{load(result,folderId,editable);}

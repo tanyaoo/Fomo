@@ -13,6 +13,16 @@ async function fixture(t){
   const restart=()=>new LocalFiles(profile,()=>data).init();
   return {root,docs,data,restart,files:await restart(),file:path.join(docs,'笔记.md')};
 }
+test('nested HTML and unsupported inline extensions require a protected save',()=>{
+  for(const source of ['> 按下 <kbd>Ctrl</kbd>','- 按下 <kbd>Ctrl</kbd>','[[双链]]','值为 $x^2$','## 标题 {#anchor}']){
+    const local={key:'test',links:new Map(),blocks:[]};
+    fromMarkdown(source,{tables:true,local});
+    assert.equal(local.raw,true,source);
+  }
+  const local={key:'test',links:new Map(),blocks:[]};
+  fromMarkdown('`<kbd>Ctrl</kbd>`',{local});
+  assert.equal(local.raw,undefined);
+});
 test('local source retains BOM, line endings and opaque syntax with a byte backup',async t=>{
   const {files,file}=await fixture(t);
   const md='\uFEFF---\r\ntitle: 例子\r\n---\r\n<!-- comment -->\r\n[[双链]] ![](a.jpg) 🐦\r\n';
