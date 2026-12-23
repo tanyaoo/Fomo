@@ -125,6 +125,18 @@ if(typeof electron==='string'){
   await action('.writing-window-tools summary');
   await action('#reloadFile');await check(pm+'.getText().includes("续写")');
   assert.equal(await ev(w,pm+'.canUndo()'),false);
+  const structuredPath=open,originalDestination=save;
+  await append('仅写入副本');
+  save=other;
+  await action('#saveAsFile');
+  await check('document.querySelector("#fileSaveStatus").textContent==="保存失败"');
+  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
+  save=path.join(folder,'丰富排版副本.md');
+  await action('#fileSaveStatus');
+  await loaded('丰富排版副本.md');
+  assert.match(fs.readFileSync(save,'utf8'),/仅写入副本/);
+  assert.equal(fs.readFileSync(structuredPath,'utf8'),saved);
+  save=originalDestination;
   const unsafe=path.join(folder,'特殊结构.md');
   const special='## 标题 {#anchor}\n\n> 按下 <kbd>Ctrl</kbd>\n\n末段 [[双链]] 和 $x^2$';
   fs.writeFileSync(unsafe,special);

@@ -45,6 +45,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false;
   let previous,model,busy=false,timer,revision=0,requested;
+  let retrySaveAs=false;
   const fileSessions=new Map();
   const expanded=new Set();
   const messageHost=$('#status,#noteWindowStatus');
@@ -159,7 +160,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   $('#fileQuery').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{tree();recent();},180);};
   function status(state){
-    const current=warning?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
+    const current=warning&&!['error','saveError','savingDisk'].includes(state)?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
     const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':'';
     setWritingSaveStatus(fileStatus,current,{action});
   }
@@ -342,7 +343,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
       status('savingDisk');
       let result;
       try{result=await api('save',{as,text,parent});}
-      catch(error){status('saveError');throw error;}
+      catch(error){retrySaveAs=as||!doc.path;status('saveError');throw error;}
       if(!result){status(dirty?'saved':'');return;}
       if(result.conflict){await compare();return;}
       Object.assign(doc,result);parent=null;warning=false;
@@ -355,9 +356,9 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   $('#quickOpen').onclick=()=>switchTo('open');
   $('#create').onclick=()=>switchTo('new',{create:true});
   fileStatus.onclick=()=>{
-    if(warning)run(compare);
+    if(fileStatus.dataset.state==='saveError')save(retrySaveAs);
     else if(fileStatus.dataset.state==='error')run(()=>checkpoint());
-    else if(fileStatus.dataset.state==='saveError')save();
+    else if(warning)run(compare);
   };
   $('#reloadFile').onclick=()=>switchTo('reload');
   saveButton.onclick=()=>save();
