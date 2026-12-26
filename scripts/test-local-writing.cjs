@@ -201,6 +201,10 @@ if(typeof electron==='string'){
   await ev(w,'window.confirm=()=>true;void 0');await action('.folder .actions [data-icon=close]');
   assert.ok(fs.existsSync(file));assert.equal(await ev(w,'document.querySelectorAll("#tree .folder").length'),0);
   w.close();await wait(()=>w.isDestroyed(),'close after unmount');
+  const sessions=path.join(data,'compose-drafts');
+  const sessionDrafts=()=>fs.readdirSync(sessions).map(id=>JSON.parse(fs.readFileSync(path.join(sessions,id,'compose-draft.json'),'utf8')));
+  assert.deepEqual(sessionDrafts().map(d=>d.content),['原有长文草稿'],'local-only window should not leave an empty Fomo draft');
+  assert.deepEqual(await store.readComposeDraft(),draft);
   await writing(main,'open:'+doc);
   const note=w=await win('note');await check('document.body.classList.contains("long-writing")');
   await action('.writing-outline-toggle');await action('.writing-local-files');

@@ -15,6 +15,26 @@ async function fixture(t, io) {
 }
 const memo = id => ({ id, content: '记录一个想法 #工作/灵感', html: '<b>记录一个想法</b> #工作/灵感', images: [],
   created: '2026-10-11T01:00:00.000Z', updated: '2026-10-11T01:00:00.000Z', deleted: false, starred: false });
+test('blank session cleanup preserves the tray, changed drafts and non-text content', async t => {
+  const {dir,store}=await fixture(t);
+  const blank=await store.ensureComposeDraftId();
+  await store.removeBlankSessionDraft(blank.submissionId);
+  assert.deepEqual(await store.readComposeDraft(),blank);
+  const session=new FileStore(path.join(dir,'compose-drafts',require('node:crypto').randomUUID()));
+  for(const change of [
+    {submissionId:'12345678-1234-1234-1234-123456789abc'}, {content:'新输入'},
+    {html:'<hr>'}, {images:['data:image/png;base64,YQ==']}, {references:['ref']},
+    {base:{id:blank.submissionId}}, {audio:'attachment'}
+  ]){
+    const draft={...blank,...change};
+    const write=session.composeDraft(draft);
+    await Promise.all([write,session.removeBlankSessionDraft(blank.submissionId)]);
+    assert.deepEqual(await session.readComposeDraft(),draft);
+  }
+  await session.composeDraft({...blank,html:'<p></p>',references:[]});
+  await session.removeBlankSessionDraft(blank.submissionId);
+  await assert.rejects(fs.stat(session.directory),{code:'ENOENT'});
+});
 test('ID migration preview does not change saved notes or projections', async t => {
   const {dir,store}=await fixture(t);const base=await store.init();await store.save(base,{...base,memos:[memo('old')]});
   const stateBefore=await fs.readFile(path.join(dir,'state.json'),'utf8'),mdBefore=await fs.readFile(path.join(dir,'Memos','old.md'),'utf8');

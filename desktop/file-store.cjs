@@ -198,6 +198,23 @@ class FileStore {
   clearComposeDraftIfMatches(expected) {
     return this.replaceComposeDraftIfMatches(expected,{content:'',html:'',images:[]});
   }
+  removeBlankSessionDraft(submissionId) {
+    return this.serialize(async () => {
+      // A local file can borrow a new long-writing window without ever using its Fomo draft.
+      if (!submissionId || path.basename(path.dirname(this.directory)) !== 'compose-drafts') return;
+      const file = path.join(this.directory, 'compose-draft.json');
+      const draft = await this.readJSON(file);
+      if (!validComposeDraft(draft) || draft.submissionId !== submissionId ||
+          draft.content !== '' || !['', '<p></p>'].includes(draft.html) || draft.images.length ||
+          (draft.references !== undefined && (!Array.isArray(draft.references) || draft.references.length))) return;
+      const fields = ['submissionId','content','html','images','references','selection','scrollTop','longMode','startLong'];
+      if (Object.keys(draft).some(key => !fields.includes(key))) return;
+      await this.io.unlink(file);
+      await this.io.rmdir(this.directory).catch(error => {
+        if (!['ENOENT','ENOTEMPTY'].includes(error.code)) throw error;
+      });
+    });
+  }
   replaceComposeDraftIfMatches(expected,replacement) {
     return this.serialize(async () => {
       if (!validComposeDraft(expected) || !expected.submissionId || !validComposeDraft(replacement)) throw Error('草稿标识无效');
