@@ -16,6 +16,7 @@ import {applyDisplayPreferences,sourceLabel,referenceGroup} from './display-pref
     if(inFile())return;
     clearTimeout(draftTimer);draftTimer=null;if(!editing||!dirty||!draftReady)return;
     const revision=draftRevision,doc=MemoEditor.imageDocument(memoEditor,editImages),value={base:currentMemo,references:transferredRefs,...(promote?{promote:true}:{}),content:memoEditor.getText(),html:doc.html,images:doc.images,selection:memoEditor.getSelection(),scrollTop:noteScroller.scrollTop,longMode};
+    value.edit=memoEditor.editContext();
     if(longMode)value.viewport=$('#noteEditor').writingViewport.capture();
     draftWrites=draftWrites.then(()=>window.memoNote.writeDraft(value)).then(saved=>{lastDraft=saved;if(draftError&&$('#noteWindowStatus').textContent==='恢复草稿保存失败：'+draftError.message)$('#noteWindowStatus').textContent='';draftError=null;if(revision===draftRevision&&!draftTimer)setNoteSaveStatus('saved');}).catch(error=>{draftError=error;setNoteSaveStatus('error');$('#noteWindowStatus').textContent='恢复草稿保存失败：'+error.message;});
   }
@@ -132,7 +133,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
         const recovered=info.draft;transferredRefs=recovered.references;
         promote=!MemoCore.isDocument(m)&&(info.expand||!!recovered.promote);
         if(!promote&&!info.expand&&!transferredRefs&&recovered.content===m.content&&recovered.html===(m.html||'')&&JSON.stringify(recovered.images)===JSON.stringify(m.images)){await window.memoNote.discardDraft(recovered);return;}
-        currentMemo=recovered.base;lastDraft=recovered;draftReady=false;editImages=[...recovered.images];showEditing(true);memoEditor.setHTML(MemoEditor.prepareImages(recovered.html||MemoEditor.plainHTML(recovered.content),editImages));memoEditor.restoreSelection(recovered.selection);memoEditor.focus();dirty=true;syncNativeState();
+        currentMemo=recovered.base;lastDraft=recovered;draftReady=false;editImages=[...recovered.images];showEditing(true);memoEditor.setHTML(MemoEditor.prepareImages(recovered.html||MemoEditor.plainHTML(recovered.content),editImages));memoEditor.restoreEdit(recovered.edit);memoEditor.restoreSelection(recovered.selection);memoEditor.focus();dirty=true;syncNativeState();
         if(recovered.longMode&&!longMode){longMode=await window.memoNote.writingMode(true);updateWritingMode();}
         $('#noteWindowStatus').textContent=JSON.stringify(recovered.base)===JSON.stringify(m)?'已恢复未提交的修改':'已恢复未提交的修改；原笔记已更新，提交时将检查冲突';
         $('#noteEditor').writingViewport.restoreDraft(recovered);

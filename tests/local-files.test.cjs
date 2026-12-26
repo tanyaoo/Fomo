@@ -13,6 +13,24 @@ async function fixture(t){
   const restart=()=>new LocalFiles(profile,()=>data).init();
   return {root,docs,data,restart,files:await restart(),file:path.join(docs,'笔记.md')};
 }
+test('same names retain distinguishing parents and local drafts keep their edit time',async t=>{
+  const {docs,files,restart}=await fixture(t);
+  const paths=['山间','河边'].map(dir=>path.join(docs,dir,'日记','随笔.md'));
+  const at=Date.parse('2026-12-01T08:00:00Z');
+  for(const file of paths){
+    await fs.mkdir(path.dirname(file),{recursive:true});
+    await fs.writeFile(file,'原文');
+    await files.open(file);
+  }
+  await files.checkpoint({text:'续写',position:{edit:{at,chapter:'第二节',snippet:'溪水'}}},true);
+  await files.open(paths[0]);
+  const next=await restart();
+  assert.deepEqual((await next.library()).recent.map(row=>row.parent),['山间','河边'].map(dir=>path.join(dir,'日记')));
+  const [draft]=await next.recovery();
+  assert.equal(Date.parse(draft.updated),at);
+  assert.match(draft.summary,/河边.*第二节.*溪水/);
+  assert.equal(await next.read(next.lookup(draft.id)).then(doc=>doc.text),'原文');
+});
 test('nested HTML and unsupported inline extensions require a protected save',()=>{
   for(const source of ['> 按下 <kbd>Ctrl</kbd>','- 按下 <kbd>Ctrl</kbd>','[[双链]]','值为 $x^2$','## 标题 {#anchor}']){
     const local={key:'test',links:new Map(),blocks:[]};

@@ -76,8 +76,8 @@ if(typeof electron==='string'){
   await action('#add');await check('!!document.querySelector("#tree .branch .item")');
   const search=async term=>ev(main,'document.querySelector("#search").value='+JSON.stringify(term)+';document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await search('春天');await until(main,'!!document.querySelector(".writing-sources input")');
-  assert.equal(await ev(main,'document.querySelector(".writing-sources input").checked'),false);
-  await click(main,'.writing-sources input');await until(main,'!!document.querySelector(".local-result button")');
+  assert.equal(await ev(main,'document.querySelector(".writing-sources input").checked'),true);
+  await until(main,'!!document.querySelector(".local-result button")');
   await shot(main,'local-search');
   const count=BrowserWindow.getAllWindows().length;
   await click(main,'.local-result button');await loaded('春天的第一封信.md');
@@ -237,6 +237,16 @@ if(typeof electron==='string'){
   assert.deepEqual(await ev(w,pm+'.getSelection()'),otherSelection);
   await ev(w,pm+'.command("undo")');
   assert.doesNotMatch(await ev(w,pm+'.getText()'),/另一份撤销记录/);
+  const twin=path.join(folder,'山野.markdown');
+  fs.writeFileSync(twin,'# 同名文件',{flag:'wx'});open=twin;
+  await action('#quickOpen');await loaded('山野.markdown');
+  assert.equal(await ev(w,'document.querySelectorAll("#recentFiles .file-origin").length>=2'),true);
+  await action('#switchFile');
+  for(const key of ['ArrowDown','ArrowDown','Enter']){
+    await ev(w,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"'+key+'",bubbles:true,cancelable:true}))');
+  }
+  await check('document.querySelector("#fileTitle").title.includes('+JSON.stringify(other)+')');
+  assert.equal(fs.readFileSync(twin,'utf8'),'# 同名文件');
   await action('#create');await append('未命名的第一篇');
   save=path.join(folder,'另一篇.md');await action('#create');await loaded('另一篇.md');
   await action('#recentFiles .item');assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');

@@ -173,6 +173,9 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .writing-sources input{accent-color:var(--green);width:14px;height:14px;margin:0}
 .local-add{color:var(--green);font-size:13px;padding:8px}
 .local-matches{margin-top:10px}
+.docline.resume-line{background:#43845b0e;border-radius:10px;border:0;margin-bottom:4px}
+.doc-open .resume-meta{display:block;color:#397354;font-size:12px;margin-bottom:5px;font-weight:500;font-variant-numeric:tabular-nums}
+.dark .doc-open .resume-meta{color:#95caa4}
 .docline{display:flex;align-items:center;border-bottom:1px solid #90998d32;padding:0 4px}
 .doc-open{display:flex;align-items:center;padding:17px 6px;flex:1;min-width:0;text-align:left;gap:15px;color:inherit}
 .doc-open>svg{width:21px;height:21px;color:#628770;flex:none}.doc-open span{min-width:0;flex:1}

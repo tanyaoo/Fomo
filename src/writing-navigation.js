@@ -185,7 +185,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
        const current=result.current?.kind===row.kind&&result.current.id===row.id;
        if(current){button.setAttribute('aria-current','page');button.setAttribute('aria-label',row.title+'，当前文稿');}
        const meta=document.createElement('span');meta.className='writing-library-meta';
-       meta.textContent=current?'当前文稿':filter==='drafts'?(row.summary||'未提交草稿'):row.summary?row.summary:row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+       meta.textContent=current?'当前文稿':row.draft?'草稿 · '+new Date(row.updated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'　'+row.summary:row.summary?row.summary:row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
        if(meta.textContent)button.append(meta);
        if(filter==='materials'){
          fragment.append(materialRow(row,button,current));continue;
@@ -279,7 +279,12 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  const root=()=>scroller.querySelector('#noteContent:not([hidden])')||element.querySelector('.ProseMirror')||element;
  const position=()=>captureWritingPosition(scroller,root());
  const restore=anchor=>restoreWritingPosition(scroller,root(),anchor);
- let anchor=null;
+ let anchor=null,followRestoredCaret=false;
+ function revealRestoredCaret(){
+   const caret=editorView.caretRect(),bounds=scroller.getBoundingClientRect();
+   if(caret.top<bounds.top)scroller.scrollTop+=caret.top-bounds.top-24;
+   else if(caret.bottom>bounds.bottom)scroller.scrollTop+=caret.bottom-bounds.bottom+24;
+ }
  // Restore the viewport and the resize observer's anchor together. Otherwise
  // the initial window resize can reapply the empty editor's position.
  element.writingViewport={
@@ -293,11 +298,8 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      if(saved&&Number.isInteger(saved.index)&&saved.index>=0&&Number.isFinite(saved.offset)){
        restore({...saved,scrollTop:draft.scrollTop||0});
      }else scroller.scrollTop=draft.scrollTop||0;
-     if(saved?.caretVisible===true){
-       const caret=editorView.caretRect(),bounds=scroller.getBoundingClientRect();
-       if(caret.top<bounds.top)scroller.scrollTop+=caret.top-bounds.top-24;
-       else if(caret.bottom>bounds.bottom)scroller.scrollTop+=caret.bottom-bounds.bottom+24;
-     }
+     followRestoredCaret=saved?.caretVisible===true;
+     if(followRestoredCaret)revealRestoredCaret();
      anchor=position();
    }
  };
@@ -305,10 +307,17 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  const observer=new ResizeObserver(()=>{
    if(width===scroller.clientWidth&&height===scroller.clientHeight)return;
    width=scroller.clientWidth;height=scroller.clientHeight;
-   if(anchor&&document.body.classList.contains('long-writing'))restore(anchor);
+   if(anchor&&document.body.classList.contains('long-writing')){
+     restore(anchor);
+     if(followRestoredCaret&&!element.hidden)revealRestoredCaret();
+   }
    anchor=position();
  });
  observer.observe(scroller);
+ // Only follow the caret through initial layout changes, never after navigation.
+ for(const event of ['wheel','pointerdown','keydown','touchstart','writing-selection-change','writing-document-change']){
+   document.addEventListener(event,()=>{followRestoredCaret=false;},{capture:true,passive:true});
+ }
 
  const mark=()=>{
    if(panel.hidden||nav.hidden)return;

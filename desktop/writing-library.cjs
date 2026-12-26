@@ -9,8 +9,8 @@ async function entries(directory){
 }
 const {isDocument,documentTitle}=require('../dist/core.js');
 
-async function listWriting(store,filter,query,limit=60){
-  const state=await store.readState();
+async function listWriting(store,filter,query,limit=60,state=undefined){
+  state??=await store.readState();
   const notes=state.memos.filter(m=>!m.deleted);
   const term=String(query||'').slice(0,200).trim().toLocaleLowerCase();
   let rows=[];
@@ -28,33 +28,50 @@ async function listWriting(store,filter,query,limit=60){
         return {id:m.id,kind:'note',title,summary,content:m.content,updated:m.updated||m.created};
       });
   }else if(filter==='drafts'){
-    const addDraft=async(read,kind,id)=>{
+    const addDraft=async(read,kind,id,file)=>{
       try{
         const draft=await read();
         if(!draft||(!draft.content.trim()&&!draft.images.length))return;
         if(!draft.promote&&!draft.references?.length&&draft.base&&draft.content.trim()===draft.base.content.trim()&&draft.html===(draft.base.html||'')&&JSON.stringify(draft.images)===JSON.stringify(draft.base.images))return;
-        rows.push({id,kind,baseId:draft.base?.id||'',title:documentTitle(draft),summary:draft.content.slice(0,80),content:draft.content});
+        const title=documentTitle(draft),edit=draft.edit;
+        const at=Number.isFinite(edit?.at)?edit.at:(await fs.stat(file)).mtimeMs;
+        const chapter=typeof edit?.chapter==='string'&&edit.chapter!==title?edit.chapter.slice(0,56):'';
+        const near=typeof edit?.snippet==='string'?edit.snippet.slice(0,100):'';
+        const summary=[chapter,near.replace(chapter,'').replace(title,'').trim()||draft.content.replace(title,'').trim().slice(-80)].filter(Boolean).join(' · ');
+        rows.push({id,kind,baseId:draft.base?.id||'',title,summary,content:draft.content,updated:new Date(at).toISOString(),draft:true,longMode:!!(draft.longMode||draft.startLong||draft.promote||draft.base&&isDocument(draft.base))});
       }catch{failed++;}
     };
-    await addDraft(()=>store.readComposeDraft(),'compose','');
+    await addDraft(()=>store.readComposeDraft(),'compose','',path.join(store.directory,'compose-draft.json'));
     for(const entry of await entries(path.join(store.directory,'compose-drafts'))){
       if(!entry.isDirectory()||!SESSION.test(entry.name))continue;
       const draftStore=new FileStore(path.join(store.directory,'compose-drafts',entry.name));
-      await addDraft(()=>draftStore.readComposeDraft(),'compose',entry.name);
+      await addDraft(()=>draftStore.readComposeDraft(),'compose',entry.name,path.join(draftStore.directory,'compose-draft.json'));
     }
     const draftFiles=new Set((await entries(path.join(store.directory,'note-drafts'))).filter(entry=>entry.isFile()).map(entry=>entry.name));
     for(const note of notes.filter(note=>draftFiles.has(note.id+'.json'))){
-      await addDraft(()=>store.readNoteDraft(note.id),'note',note.id);
+      await addDraft(()=>store.readNoteDraft(note.id),'note',note.id,store.noteDraftFile(note.id));
     }
   }else{
     rows=notes.filter(isDocument).filter(note=>filter!=='favorites'||note.starred)
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
       .map(note=>({id:note.id,kind:'note',title:documentTitle(note),summary:note.content.replace(documentTitle(note),'').trim().slice(0,80),content:note.content,updated:note.updated||note.created}));
   }
-  const matches=rows.filter(row=>!term||row.content.toLocaleLowerCase().includes(term));
+  if(filter==='recent'&&store.directory){
+    const drafts=await listWriting(store,'drafts',term,Number.MAX_SAFE_INTEGER,state);
+    const seen=new Set();
+    const active=drafts.rows.filter(d=>{
+      if(!d.longMode)return false;
+      const key=d.baseId||d.id;
+      if(seen.has(key))return false;
+      seen.add(key);return true;
+    });
+    rows=[...active,...rows.filter(r=>!seen.has(r.id))];
+  }
+  if(filter==='recent'||filter==='drafts')rows.sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
+  const matches=rows.filter(row=>!term||row.content===undefined||row.content.toLocaleLowerCase().includes(term));
   const requested=Number.isInteger(limit)?Math.max(60,limit):60;
   const count=filter==='drafts'?requested:Math.min(600,requested);
-  if(filter==='drafts'&&limit===0)return {draftIds:rows.map(d=>d.baseId||d.id).filter(Boolean)};
+  if(filter==='drafts'&&limit===0)return {draftIds:rows.map(d=>d.baseId||d.id).filter(Boolean),rows:matches.map(({content,...row})=>row),failed};
   return {failed,total:matches.length,rows:matches.slice(0,count).map(({content,...row})=>row)};
 
 }

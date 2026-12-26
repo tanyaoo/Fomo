@@ -34,11 +34,15 @@ if(typeof electron==='string'){
   await ev(note,`(()=>{
    const editor=document.querySelector('#noteEditor').memoEditor;
    editor.setHTML('<h1>测试恢复</h1>'+'<p>继续写作</p>'.repeat(110)+'<p>恢复定位</p>');
-   editor.focusEnd();
+   editor.focusEnd();editor.insertText('在这里继续');
    const view=document.querySelector('.note-window-content');
    view.scrollTop=view.scrollHeight;
   })()`);
   await wait(()=>ev(note,'window.memoNote.read().then(({draft})=>draft?.scrollTop>350&&draft.viewport?.caretVisible)'));
+  const library=()=>require('../desktop/writing-library.cjs').listWriting(new FileStore(path.join(directory,'data')),'recent','');
+  const edited=(await library()).rows.filter(r=>r.id===id);
+  assert.equal(edited.length,1);
+  assert.match(edited[0].summary,/在这里继续/);
   await reopenDraft();
   const resumed=await ev(note,`(()=>{
    const view=document.querySelector('.note-window-content'),box=view.getBoundingClientRect();
@@ -48,6 +52,7 @@ if(typeof electron==='string'){
   assert.ok(resumed,'draft caret stays visible after the initial window resize');
   await ev(note,'document.querySelector(".note-window-content").scrollTop=350');
   await pause(200);await reopenDraft();
+  assert.equal((await library()).rows.find(r=>r.id===id).updated,edited[0].updated);
   assert.ok(Math.abs(await ev(note,'document.querySelector(".note-window-content").scrollTop')-350)<=2,'reading above the caret survives a second reopen');
   console.log('PASS: long drafts show actual write status and retry; recent articles resume; both windows use native clipboard actions and writing undo/redo');console.log('Evidence: '+directory);
   note.close();await wait(()=>note.isDestroyed());

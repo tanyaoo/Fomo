@@ -235,6 +235,7 @@
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
       const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
+      value.edit = memoEditor.editContext();
       if (longMode) value.viewport = $("#noteEditor").writingViewport.capture();
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
         lastDraft = saved;
@@ -526,6 +527,7 @@
           editImages = [...recovered.images];
           showEditing(true);
           memoEditor.setHTML(MemoEditor.prepareImages(recovered.html || MemoEditor.plainHTML(recovered.content), editImages));
+          memoEditor.restoreEdit(recovered.edit);
           memoEditor.restoreSelection(recovered.selection);
           memoEditor.focus();
           dirty = true;

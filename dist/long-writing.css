@@ -543,6 +543,8 @@ body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writin
 body.local-active .writing-window-tools :is(.fomo-document-actions,.writing-menu-stat:not(.file-stats)){display:none!important}
 body.local-active .writing-header-actions #saveFile{order:30}
 .writing-files:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;font-size:12px;line-height:1.5}
+.writing-files .file-problem:not(:empty){margin:6px 3px;color:#a13b32;overflow-wrap:anywhere}
+.dark .writing-files .file-problem:not(:empty){color:#ffa69c}
 .writing-files .file-list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
 .writing-files>.file-controls{margin:0 0 6px;padding:0}
@@ -559,6 +561,10 @@ body.fomo-shell.long-writing.dark #quickOpen{color:#91cda3}
 body.fomo-shell .writing-menu-stat.file-stats{border-top:0;margin:0}
 .writing-files .item,.writing-files .folder,.writing-files .actions,.writing-files [data-icon]{display:flex;align-items:center;min-width:0}
 .writing-files .item{gap:6px;min-height:30px;width:100%;text-align:left;flex:1}
+body.fomo-shell.long-writing header #switchFile{display:block;width:fit-content;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;height:28px;padding:0 6px;font:inherit;color:inherit;background:none;border:0;border-radius:6px;cursor:pointer;-webkit-app-region:no-drag}
+body.fomo-shell.long-writing header #switchFile::after{content:"⌄";margin-left:6px;color:var(--writing-muted)}
+body.fomo-shell.long-writing header #switchFile:is(:hover,:focus-visible){background:var(--writing-tint)}
+.writing-files .item .file-origin{display:block;font-size:11px;color:var(--writing-muted);margin-top:2px}
 .writing-files .item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.long-writing.dark .writing-files{--file-draft-color:#95caa4}
 .writing-files .item small{font-size:11px;color:var(--file-draft-color,#397354);margin-left:auto;white-space:nowrap}
