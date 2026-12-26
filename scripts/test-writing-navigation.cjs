@@ -104,6 +104,8 @@ if(typeof electron==='string'){
     assert.equal(geometry.overflow,false);
     assert.ok(geometry.barBottom<=geometry.bodyTop+1,JSON.stringify(geometry));
     assert.ok(geometry.barBottom<=geometry.outlineTop+1,JSON.stringify(geometry));
+    assert.equal(await ev(win,'document.querySelector(".writing-search-bar [name=query]").focus();getComputedStyle(document.querySelector(".writing-outline")).visibility'),width<760?'hidden':'visible');
+    assert.equal(await ev(win,'getComputedStyle(document.body).backgroundColor===getComputedStyle(document.querySelector("header")).backgroundColor'),true);
     fs.writeFileSync(path.join(directory,selector.slice(1)+'-reading-'+width+'-'+dark+'.png'),(await win.webContents.capturePage()).toPNG());
    }
    await press(win,'Escape');
