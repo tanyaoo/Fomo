@@ -6,7 +6,7 @@
   let submissionId='',draftReady=false,draftTimer=null,draftWrites=Promise.resolve(),draftError=null,draftRevision=0;
   let savedStatusTimer;
   function setDraftStatus(state){clearTimeout(savedStatusTimer);const button=$('#writingSaveStatus');MemoEditor.setWritingSaveStatus(button,state,{visible:longWriting,action:state==='error'?'点击重试':''});if(state==='saved'||state==='committed')savedStatusTimer=setTimeout(()=>{if(button.dataset.state===state)button.hidden=true;},2200);}
-  function updateDraftTitle(){const first=editor?.getDisplayText().split(/\r?\n/).map(line=>line.replace(/^\s*#+\s*/,'').trim()).find(Boolean);const title=longWriting?(editor?.getTitle()?.slice(0,32)||'无标题文稿'):(first?.slice(0,32)||'新建');$('#composeTitle').textContent=longWriting?title:'新建';document.title='Fomo · '+title;}
+  function updateDraftTitle(){const first=editor?.getDisplayText().split(/\r?\n/).map(line=>line.replace(/^\s*#+\s*/,'').trim()).find(Boolean);const title=longWriting?(MemoCore.documentTitle({headingText:editor?.getTitle(),content:editor?.getText()})):(first?.slice(0,32)||'新建');$('#composeTitle').textContent=longWriting?title:'新建';document.title='Fomo · '+title;}
   let startLong=false,extraReferences=[];
   function queueComposeDraft(){if($('#composeEditor').writingFiles?.active)return;if(!draftReady||disposed)return;clearTimeout(draftTimer);draftTimer=null;const revision=draftRevision,document=MemoEditor.imageDocument(editor,images),value={content:editor.getText(),html:document.html,images:document.images,submissionId,selection:editor.getSelection(),scrollTop:$('#composeEditor').scrollTop,longMode:longWriting,...(startLong?{startLong:true}:{}),...(extraReferences.length?{references:extraReferences}:{}),...(savedBase?{base:savedBase}:{})};
     if(value.content||value.images.length)value.edit=editor.editContext();
@@ -138,6 +138,9 @@
   readEdit.id='writingReadEdit';readEdit.type='button';$('#writingMode').before(readEdit);
   function syncReadEdit(){
     const button=document.querySelector('#writingReadEdit');if(!button)return;
+    const send=$('#send');
+    send.title=longWriting||startLong||savedBase?'保存文稿（Ctrl+S）':'保存短笔记（Ctrl+Enter）';
+    send.setAttribute('aria-label',send.title);
     button.hidden=!longWriting;button.disabled=busy||reading||!draftReady;
     button.title=readMode?'编辑文稿':'完成编辑并阅读';button.setAttribute('aria-label',button.title);
     button.innerHTML=readMode?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -162,7 +165,7 @@
   for(const button of document.querySelectorAll('#composeSelectionToolbar [data-action]')){button.innerHTML=window.memoIcons[{tag:'hash',image:'image'}[button.dataset.action]]||'';button.onmousedown=event=>event.preventDefault();}
   formatPanel.onclick=event=>{const button=event.target.closest('[data-format]');if(button&&!busy){editor.command(button.dataset.format);update();}};
   modeButton.onmousedown=event=>event.preventDefault();
-  async function changeWritingMode(target=!longWriting){if(busy||changingMode)return;changingMode=true;modeButton.disabled=true;try{const active=await window.memoCompose.setWritingMode(target);longWriting=active;if(!active&&readMode){readMode=false;editor.setEditable(!readMode);}syncReadEdit();hideSelection();hideTagMenu();hideContext();document.body.classList.toggle('long-writing',active);placeActionBar(active);modeButton.setAttribute('aria-pressed',String(active));modeButton.innerHTML=window.memoIcons[active?'compactWriting':'expandWriting'];modeButton.title=active?'切换到短笔记模式':'切换到长文模式';modeButton.setAttribute('aria-label',modeButton.title);if(active){formatToggle.after(formatPanel);formatPanel.hidden=false;formatPanel.style.left='';formatPanel.style.top='';formatPanel.style.bottom='';formatToggle.setAttribute('aria-expanded','false');}else{formatParent.insertBefore(formatPanel,formatNext);formatPanel.hidden=true;}editor.focus();scheduleComposeDraft();}catch(error){$('#status').textContent='切换模式失败：'+error.message;}finally{changingMode=false;modeButton.disabled=false;}}
+  async function changeWritingMode(target=!longWriting){if(busy||changingMode)return;changingMode=true;modeButton.disabled=true;try{const active=await window.memoCompose.setWritingMode(target);longWriting=active;if(!active&&readMode){readMode=false;editor.setEditable(!readMode);}syncReadEdit();hideSelection();hideTagMenu();hideContext();document.body.classList.toggle('long-writing',active);placeActionBar(active);modeButton.setAttribute('aria-pressed',String(active));modeButton.innerHTML=window.memoIcons[active?'compactWriting':'expandWriting'];updateDraftTitle();modeButton.title=active?'切换编辑布局为短笔记':'切换编辑布局为长文';modeButton.setAttribute('aria-label',modeButton.title);if(active){formatToggle.after(formatPanel);formatPanel.hidden=false;formatPanel.style.left='';formatPanel.style.top='';formatPanel.style.bottom='';formatToggle.setAttribute('aria-expanded','false');}else{formatParent.insertBefore(formatPanel,formatNext);formatPanel.hidden=true;}editor.focus();scheduleComposeDraft();}catch(error){$('#status').textContent='切换模式失败：'+error.message;}finally{changingMode=false;modeButton.disabled=false;}}
   modeButton.onclick=()=>changeWritingMode();
   $('#writingSaveStatus').onclick=()=>{if(draftError){setDraftStatus('saving');queueComposeDraft();}};
   const recentMenu=$('#recentWritingMenu');

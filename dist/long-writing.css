@@ -42,6 +42,11 @@ body.fomo-shell.note-window.long-writing.note-editing #noteFormatBar{display:non
 body.fomo-shell.note-window.long-writing.note-editing .note-window-content{margin-bottom:16px;border-radius:12px}
 body.fomo-shell.note-window #noteWindowStatus{flex:none;margin:0 16px 8px;font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 body.fomo-shell.note-window #noteWindowStatus:empty{display:none}
+body.note-window:not(.local-active) #classificationNotice:not([hidden]){display:flex;flex:none;align-items:center;justify-content:center;gap:10px;margin:0 12px 6px;font-size:12px;color:var(--writing-ink,inherit)}
+body.note-window.local-active #classificationNotice{display:none}
+#classificationNotice button{background:transparent;color:#346949;font-size:12px;padding:4px 7px;border:0;border-radius:6px;cursor:pointer}
+.dark #classificationNotice button{color:#95caa4}
+#classificationNotice button:hover{background:var(--writing-tint,#87978d18)}
 body.fomo-shell.note-window .note-window-toolbar #saveNote:focus-visible,body.fomo-shell.note-window #noteBold:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 /* Keep the effective writing column 680px, excluding surrounding window whitespace. */
 body.compose-window.long-writing #trayComposer{top:44px}
