@@ -13,7 +13,20 @@ class ComposeWindow {
     this.manager=manager||this;this.sessionId=sessionId;this.handlers=new Map();
     this.options={root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen};
     if(!manager)this.sessions=new Set();this.manager.sessions.add(this);
-    if(sessionId){let previous,adapter;const canonical=getStore;getStore=()=>{const base=canonical();if(base!==previous){previous=base;const drafts=new FileStore(path.join(base.directory,'compose-drafts',sessionId));const methods=new Set(['composeDraft','readComposeDraft','ensureComposeDraftId','replaceComposeDraftIfMatches','clearComposeDraftIfMatches']);adapter=new Proxy(base,{get(target,key){const owner=methods.has(key)?drafts:target,value=owner[key];return typeof value==='function'?value.bind(owner):value;}});}return adapter;};}
+    if(sessionId){
+      let previous,adapter;
+      const canonical=getStore;
+      getStore=()=>{
+        const base=canonical();
+        if(base!==previous){
+          previous=base;
+          const drafts=new FileStore(path.join(base.directory,'compose-drafts',sessionId));
+          const methods=new Set(['composeDraft','readComposeDraft','ensureComposeDraftId','replaceComposeDraftIfMatches','clearComposeDraftIfMatches','removeBlankSessionDraft']);
+          adapter=new Proxy(base,{get(target,key){const owner=methods.has(key)?drafts:target,value=owner[key];return typeof value==='function'?value.bind(owner):value;}});
+        }
+        return adapter;
+      };
+    }
     const handle=(channel,callback)=>{this.handlers.set(channel,callback);if(!manager)ipcMain.handle(channel,(event,...args)=>{const session=[...this.sessions].find(item=>item.window&&!item.window.isDestroyed()&&item.window.webContents===event.sender);if(!session)throw Error('拒绝非新建窗口请求');return session.handlers.get(channel)(event,...args);});};
     this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;this.longMode=false;this.shortBounds=null;
     this.canOpen=canOpen||(()=>true);this.detaching=false;
@@ -51,7 +64,9 @@ class ComposeWindow {
       const owner=this.window,store=this.getStore();
       try{
         const draft=await store.readComposeDraft();
-        if(draft?.base&&draft.base.id===draft.submissionId){
+        if(this.placeholderId&&draft?.submissionId===this.placeholderId&&!draft.base){
+          await store.removeBlankSessionDraft(this.placeholderId);
+        }else if(draft?.base&&draft.base.id===draft.submissionId){
           const {memos}=await store.readState();
           const saved=memos.find(memo=>memo.id===draft.submissionId&&!memo.deleted);
           if(saved?.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images)){
@@ -92,7 +107,9 @@ class ComposeWindow {
       try{
         if(initial){
           const {content='',html='',images=[],references=[]}=initial;
-          await session.getStore().composeDraft({content,html,images,references,submissionId:createMemoId(),longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
+          const submissionId=createMemoId();
+          if(!content&&!html&&!images.length&&!references.length)session.placeholderId=submissionId;
+          await session.getStore().composeDraft({content,html,images,references,submissionId,longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
         }
         return await session.open(null,anchor,!initial);
       }catch(error){session.close();manager.sessions.delete(session);throw error;}
