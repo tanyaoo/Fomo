@@ -140,33 +140,76 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  more.type=retry.type='button';more.className=retry.className='writing-library-action';
  more.hidden=retry.hidden=true;retry.textContent='重试';status.setAttribute('role','status');
  library.append(more,retry);
+ const placement=document.createElement('div');
+ placement.className='material-placement';placement.hidden=true;
+ placement.innerHTML='<span role="status"></span><button type="button" title="在光标处引用（Alt+Enter）" aria-keyshortcuts="Alt+Enter">插入引用</button><button type="button" title="取消引用（Esc）">取消</button>';
+ mode.closest('header').after(placement);
+ const [confirmInsert,cancelInsert]=placement.querySelectorAll('button'),hint=placement.firstElementChild;
+ let pending=null;
+ const viewing=()=>document.body.matches('.writing-reading:not(.local-active),.note-window:not(.note-editing):not(.local-active)');
+ function clearPlacement(){
+   pending=null;placement.hidden=true;hint.textContent='';hint.title='';
+ }
+ cancelInsert.onclick=()=>{clearPlacement();syncMaterials();editorView.focus();};
+ document.addEventListener('keydown',event=>{
+   if(!pending||event.isComposing||event.keyCode===229||event.defaultPrevented||document.querySelector('dialog[open],.writing-context-menu:not([hidden]),.writing-inline-field,.writing-window-tools[open]'))return;
+   if(!element.contains(event.target)&&!placement.contains(event.target))return;
+   if(event.key==='Escape'||(event.key==='Enter'&&event.altKey)){
+     event.preventDefault();event.stopImmediatePropagation();
+     (event.key==='Escape'?cancelInsert:confirmInsert).click();
+   }
+ },true);
+ function syncMaterials(){
+   const read=viewing();
+   if(pending&&(read||!document.body.matches('.long-writing:not(.local-active)')))clearPlacement();
+   for(const button of rows.querySelectorAll('.insert-material')){
+     const label=button.dataset.current?'不能引用当前笔记':read?'编辑后引用':pending?'选择此素材':'在光标处插入引用';
+     if(button.title===label)continue;
+     button.title=label;button.setAttribute('aria-label',label+' · '+button.dataset.sourceTitle);
+     if(read&&!button.dataset.current)button.textContent=label;
+     else button.innerHTML=window.memoIcons.link;
+   }
+ }
+ async function insertSource(row,button){
+   if(opening||!canInsert())return;
+   const placing=button===confirmInsert,revision=request;
+   const valid=()=>placing?pending===row:revision===request&&!panel.hidden&&!library.hidden&&filter==='materials';
+   const feedback=placing?hint:status;
+   opening=true;button.disabled=true;
+   try{
+     const result=await bridge.writingLibrary('material',row.id);
+     if(!valid()||!canInsert())return;
+     if(result.current?.id===row.id||!element.memoEditor.insertMaterial(result.source)){
+       feedback.textContent='请把光标放在可编辑的正文段落中';editorView.focus();return;
+     }
+     clearPlacement();syncMaterials();
+     if(filter==='materials')status.textContent='已插入引用，可用 Ctrl+Z 撤销';
+     if(innerWidth<760&&!panel.hidden)close();
+     editorView.focus();
+   }catch(error){if(valid())feedback.textContent=error.message.replace(/^Error invoking remote method '[^']+': Error: /,'');}
+   finally{opening=false;button.disabled=false;}
+ }
+ confirmInsert.onclick=()=>{if(pending)void insertSource(pending,confirmInsert);};
  function materialRow(row,button,current){
    const group=document.createElement('div'),insert=document.createElement('button');
    group.className='writing-material';
    button.title='在新窗口查看原笔记 · '+row.title;
+   button.setAttribute('aria-label',button.title);
    button.onclick=async()=>{
      try{await bridge.openWriting('note',row.id,true);}catch(error){status.textContent=error.message;}
    };
-   insert.type='button';insert.className='insert-material';insert.innerHTML=window.memoIcons.link;
-   insert.title=current?'不能引用当前笔记':'在光标处插入引用';
-   insert.setAttribute('aria-label',insert.title+' · '+row.title);
+   insert.type='button';insert.className='insert-material';insert.dataset.sourceTitle=row.title;
+   if(current)insert.dataset.current='true';
    insert.disabled=current;
-   insert.onclick=async()=>{
+   insert.onclick=()=>{
      if(opening||current)return;
-     if(!canInsert()){status.textContent='请先切换到编辑，在正文中放置光标';return;}
-     const revision=request;
-     opening=true;insert.disabled=true;
-     try{
-       const result=await bridge.writingLibrary('material',row.id);
-       if(revision!==request||panel.hidden||library.hidden||filter!=='materials')return;
-       if(result.current?.id===row.id||!canInsert()||!element.memoEditor.insertMaterial(result.source)){
-         status.textContent='请把光标放在可编辑的正文段落中';return;
-       }
-       status.textContent='已插入引用，可用 Ctrl+Z 撤销';
-       if(innerWidth<760)close();
-       element.memoEditor.focus();
-     }catch(error){status.textContent=error.message;}
-     finally{opening=false;insert.disabled=false;}
+     if(!viewing()&&!pending)return insertSource(row,insert);
+     if(viewing())document.querySelector('#writingReadEdit')?.click();
+     if(!canInsert()){status.textContent='暂时无法编辑，请稍后重试';return;}
+     pending=row;placement.hidden=false;syncMaterials();
+     hint.textContent='选择引用位置 · '+row.title;hint.title=row.title;
+     if(innerWidth<760)close();
+     editorView.focus();
    };
    group.append(button,insert);
    return group;
@@ -199,6 +242,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
          button.disabled=true;status.textContent='正在打开…';
          try{
            await beforeOpenWriting();
+           if(!event.shiftKey)clearPlacement();
            if(!await bridge.openWriting(row.kind,row.id,event.shiftKey))throw Error('当前无法打开文稿');
            status.textContent='';
            if(!event.shiftKey&&innerWidth<760)close();
@@ -209,6 +253,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
        fragment.append(button);
      }
      rows.replaceChildren(fragment);
+     if(filter==='materials')syncMaterials();
      if(focused)[...rows.querySelectorAll('[data-writing-key]')].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
      more.hidden=!Number.isInteger(result.total)||result.rows.length>=result.total||result.rows.length>=600;
      more.textContent='显示更多（'+result.rows.length+'/'+result.total+'）';
@@ -221,7 +266,16 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  retry.onclick=()=>void loadLibrary();
  rows.onkeydown=event=>{
    if(event.key==='Enter'&&event.shiftKey&&document.activeElement?.dataset.writingKey){event.preventDefault();document.activeElement.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));return;}
-   const buttons=[...rows.querySelectorAll('[data-writing-key]')],index=buttons.indexOf(document.activeElement);
+   const actions=document.activeElement?.closest('.writing-material');
+   if(actions&&event.key==='Enter'&&!event.isComposing&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+     event.preventDefault();
+     if(!event.repeat)document.activeElement.click();
+     return;
+   }
+   if(actions&&['ArrowLeft','ArrowRight'].includes(event.key)){
+     event.preventDefault();actions.querySelector(event.key==='ArrowLeft'?'[data-writing-key]':'.insert-material').focus();return;
+   }
+   const buttons=[...rows.querySelectorAll('[data-writing-key]')],index=buttons.indexOf(actions?.firstElementChild||document.activeElement);
    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)||!buttons.length)return;
    event.preventDefault();
    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?Math.min(index+1,buttons.length-1):Math.max(0,index-1);
@@ -382,7 +436,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    else toggle.focus({preventScroll:true});
    restore(previous);anchor=position();
  };
- const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
+ const syncMode=()=>{syncMaterials();toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
  toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden,files?.side.hidden===false);(files?.side.hidden===false?fileTab:library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children].filter(button=>!button.hidden),index=buttons.indexOf(document.activeElement);let next;
  const button=buttons[index];

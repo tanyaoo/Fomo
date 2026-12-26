@@ -317,6 +317,19 @@ body.long-writing .writing-material button.insert-material{flex:none;width:28px;
 body.long-writing.dark .writing-library :is(.insert-material,.writing-local-files){color:#95caa4}
 body.long-writing .writing-material .insert-material svg{width:16px;height:16px}
 .writing-material .insert-material:disabled{opacity:.35}
+body.long-writing .writing-material button.insert-material:not(:has(svg)){width:auto;padding:4px;font-size:11px}
+body.long-writing:not(.dark) .writing-material button.insert-material{color:#346949}
+body.long-writing .writing-material [data-writing-key]:is(:hover,:focus-visible) .writing-library-meta{display:none}
+.writing-material [data-writing-key]:is(:hover,:focus-visible)::after{content:'查看原笔记 ↗';display:block;padding-top:3px;font-size:11px;color:var(--writing-muted)}
+.material-placement:not([hidden]){display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:36px;padding:0 14px;color:var(--writing-ink);font-size:12px}
+.material-placement span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.material-placement button{flex:none;border:0;border-radius:6px;padding:6px 9px;background:transparent;color:inherit;font-size:12px;cursor:pointer}
+.material-placement button:first-of-type{background:var(--writing-tint);font-weight:600}
+.material-placement button:hover{background:var(--writing-rule)}
+.material-placement button:focus-visible{outline:2px solid var(--green)}
+body.compose-window.long-writing .material-placement:not([hidden]){position:absolute;top:44px;left:0;right:0}
+body.compose-window.long-writing:has(.material-placement:not([hidden])) #trayComposer{top:80px}
+@media(min-width:760px){.writing-outline-open .material-placement{margin-left:224px}}
 .writing-library-rows{display:grid;gap:2px;min-width:0}
 .writing-library-rows button{min-width:0;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .writing-library small{display:block;padding:5px 8px}
