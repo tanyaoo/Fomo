@@ -234,9 +234,11 @@
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
-      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: document.querySelector(".note-window-content").scrollTop, longMode };
+      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
+      if (longMode) value.viewport = $("#noteEditor").writingViewport.capture();
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
         lastDraft = saved;
+        if (draftError && $("#noteWindowStatus").textContent === "\u6062\u590D\u8349\u7A3F\u4FDD\u5B58\u5931\u8D25\uFF1A" + draftError.message) $("#noteWindowStatus").textContent = "";
         draftError = null;
         if (revision === draftRevision && !draftTimer) setNoteSaveStatus("saved");
       }).catch((error) => {
@@ -527,17 +529,15 @@
           memoEditor.restoreSelection(recovered.selection);
           memoEditor.focus();
           dirty = true;
-          draftReady = true;
-          setNoteSaveStatus("saved");
           syncNativeState();
-          if (recovered.longMode) {
+          if (recovered.longMode && !longMode) {
             longMode = await window.memoNote.writingMode(true);
             updateWritingMode();
           }
-          requestAnimationFrame(() => {
-            document.querySelector(".note-window-content").scrollTop = recovered.scrollTop || 0;
-          });
           $("#noteWindowStatus").textContent = JSON.stringify(recovered.base) === JSON.stringify(m) ? "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539" : "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539\uFF1B\u539F\u7B14\u8BB0\u5DF2\u66F4\u65B0\uFF0C\u63D0\u4EA4\u65F6\u5C06\u68C0\u67E5\u51B2\u7A81";
+          $("#noteEditor").writingViewport.restoreDraft(recovered);
+          draftReady = true;
+          setNoteSaveStatus("saved");
         } else if (info.expand && !m.deleted && !info.draftError) {
           expandWriting();
         }
@@ -729,7 +729,7 @@
           dirty = false;
           syncNativeState();
         } else await returnToReading(scrollTop);
-        $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
+        $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : longMode && keepEditing ? "" : "\u5DF2\u4FDD\u5B58";
         setNoteSaveStatus("committed");
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";

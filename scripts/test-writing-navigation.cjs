@@ -33,7 +33,28 @@ if(typeof electron==='string'){
    await ev(win,`document.querySelector('${selector}').memoEditor.focusTextBlock(0,4);document.querySelector('${selector}').memoEditor.insertText('已改')`);await wait(()=>ev(win,'document.querySelector(".writing-outline nav button").textContent.includes("已改")'));
    await ev(win,'document.querySelector(".writing-outline nav button:last-child").click()');assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.getSelection().anchor>10`));assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")==="true"'),'outline stays open after navigating to a heading');
    await ev(win,`document.querySelector('${selector}').memoEditor.command('undo')`);assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),outlineHtml);
-   for(const width of [380,1360])for(const dark of [false,true]){win.setContentSize(width,800);await wait(()=>ev(win,`(innerWidth>=1200)===${width>=1200}`));await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,editorLeft:body.left,viewport:innerWidth,panelBottom:panel.bottom,editorTop:(document.querySelector('.note-window-content')||document.querySelector('#trayComposer')).getBoundingClientRect().top};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width===1360){assert.ok(geometry.width<=708.1);assert.ok(geometry.right<=geometry.editorLeft,JSON.stringify(geometry));}else assert.ok(geometry.panelBottom>geometry.editorTop&&geometry.right>geometry.editorLeft,JSON.stringify(geometry));await ev(win,'document.querySelector(".writing-outline nav button:first-child").click()');assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")==="true"'),'outline remains visible at '+width+'px in '+(dark?'dark':'light')+' mode');if(!dark)fs.writeFileSync(path.join(directory,selector.slice(1)+'-outline-'+width+'-light.png'),(await win.webContents.capturePage()).toPNG());}
+   for(const width of [selector==='#noteEditor'?360:420,759,760,1360])for(const dark of [false,true]){win.setContentSize(width,800);await wait(()=>ev(win,`innerWidth===${width}`));await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,editorLeft:body.left,viewport:innerWidth,panelBottom:panel.bottom,editorTop:(document.querySelector('.note-window-content')||document.querySelector('#trayComposer')).getBoundingClientRect().top};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width>=760){assert.ok(geometry.width<=708.1);assert.ok(geometry.right<=geometry.editorLeft,JSON.stringify(geometry));}else assert.ok(geometry.panelBottom>geometry.editorTop&&geometry.right>geometry.editorLeft,JSON.stringify(geometry));await ev(win,'document.querySelector(".writing-outline nav button:first-child").click()');assert.equal(await ev(win,'document.querySelector(".writing-outline").hidden'),width<760,'outline adapts at '+width+'px in '+(dark?'dark':'light')+' mode');
+    assert.equal(await ev(win,'document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")'),String(width>=760));
+    if(width<760){
+     assert.equal(await ev(win,'document.activeElement.id'),selector.slice(1),'jump returns focus to the editor');
+     await ev(win,'document.querySelector(".writing-outline-toggle").click()');
+     await press(win,'Escape');
+     assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
+     assert.equal(await ev(win,'document.activeElement.id'),selector.slice(1),'Escape returns focus to the editor');
+    }
+    const clipped=await ev(win,`(()=>{
+     const button=document.querySelector('#noteSaveStatus,#writingSaveStatus');
+     const failures=[];
+     for(const state of ['saving','saved','committed','conflict','saveError','error']){
+       MemoEditor.setWritingSaveStatus(button,state);
+       const rect=button.getBoundingClientRect(),more=document.querySelector('.writing-window-tools summary').getBoundingClientRect();
+       if(!rect.width||button.scrollWidth>button.clientWidth+1||rect.right>more.left+1||rect.left<0||document.documentElement.scrollWidth>innerWidth)failures.push(state);
+     }
+     MemoEditor.setWritingSaveStatus(button,'');
+     return failures;
+    })()`);
+    assert.deepEqual(clipped,[],'save feedback fits the header at '+width+'px');
+    if(!dark)fs.writeFileSync(path.join(directory,selector.slice(1)+'-outline-'+width+'-light.png'),(await win.webContents.capturePage()).toPNG());}
    await ev(win,'document.querySelector(".writing-outline nav button").focus()');
    await ev(win,'document.querySelector(".writing-outline nav button").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}))');
    assert.equal(await ev(win,'document.querySelectorAll(".writing-outline nav button:not([hidden])").length'),1);
@@ -95,6 +116,9 @@ if(typeof electron==='string'){
   await ev(note,'document.querySelector("#writingReadEdit").click()');
   assert.ok(await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")&&!document.querySelector("#noteEditor").textContent.includes("撤销历史检查")'),'reading round trip preserves undo history');
   console.log('PASS: visible read/edit controls, read-only find, hidden replace, folding and docked find in both themes and window sizes');
-  console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at 380/1360px in both themes');console.log('Evidence: '+directory);app.exit(0);
+  console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at minimum width, 759/760 and 1360px in both themes');console.log('Evidence: '+directory);
+  electron.dialog.showMessageBox=async(_win,{buttons})=>({response:buttons.indexOf('保留草稿并关闭')});
+  note.close();await wait(()=>note.isDestroyed());
+  app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});require('../desktop/main.cjs');
 }

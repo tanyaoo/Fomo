@@ -15,8 +15,9 @@ import {applyDisplayPreferences,sourceLabel,referenceGroup} from './display-pref
   function queueDraft(){
     if(inFile())return;
     clearTimeout(draftTimer);draftTimer=null;if(!editing||!dirty||!draftReady)return;
-    const revision=draftRevision,doc=MemoEditor.imageDocument(memoEditor,editImages),value={base:currentMemo,references:transferredRefs,...(promote?{promote:true}:{}),content:memoEditor.getText(),html:doc.html,images:doc.images,selection:memoEditor.getSelection(),scrollTop:document.querySelector('.note-window-content').scrollTop,longMode};
-    draftWrites=draftWrites.then(()=>window.memoNote.writeDraft(value)).then(saved=>{lastDraft=saved;draftError=null;if(revision===draftRevision&&!draftTimer)setNoteSaveStatus('saved');}).catch(error=>{draftError=error;setNoteSaveStatus('error');$('#noteWindowStatus').textContent='恢复草稿保存失败：'+error.message;});
+    const revision=draftRevision,doc=MemoEditor.imageDocument(memoEditor,editImages),value={base:currentMemo,references:transferredRefs,...(promote?{promote:true}:{}),content:memoEditor.getText(),html:doc.html,images:doc.images,selection:memoEditor.getSelection(),scrollTop:noteScroller.scrollTop,longMode};
+    if(longMode)value.viewport=$('#noteEditor').writingViewport.capture();
+    draftWrites=draftWrites.then(()=>window.memoNote.writeDraft(value)).then(saved=>{lastDraft=saved;if(draftError&&$('#noteWindowStatus').textContent==='恢复草稿保存失败：'+draftError.message)$('#noteWindowStatus').textContent='';draftError=null;if(revision===draftRevision&&!draftTimer)setNoteSaveStatus('saved');}).catch(error=>{draftError=error;setNoteSaveStatus('error');$('#noteWindowStatus').textContent='恢复草稿保存失败：'+error.message;});
   }
   function scheduleDraft(){if(inFile())return;if(previewReloading||!editing||!dirty||!draftReady)return;clearTimeout(draftTimer);draftTimer=setTimeout(queueDraft,300);}
   async function flushDraft(){queueDraft();await draftWrites;if(draftError)throw draftError;}
@@ -131,10 +132,11 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
         const recovered=info.draft;transferredRefs=recovered.references;
         promote=!MemoCore.isDocument(m)&&(info.expand||!!recovered.promote);
         if(!promote&&!info.expand&&!transferredRefs&&recovered.content===m.content&&recovered.html===(m.html||'')&&JSON.stringify(recovered.images)===JSON.stringify(m.images)){await window.memoNote.discardDraft(recovered);return;}
-        currentMemo=recovered.base;lastDraft=recovered;draftReady=false;editImages=[...recovered.images];showEditing(true);memoEditor.setHTML(MemoEditor.prepareImages(recovered.html||MemoEditor.plainHTML(recovered.content),editImages));memoEditor.restoreSelection(recovered.selection);memoEditor.focus();dirty=true;draftReady=true;setNoteSaveStatus('saved');syncNativeState();
-        if(recovered.longMode){longMode=await window.memoNote.writingMode(true);updateWritingMode();}
-        requestAnimationFrame(()=>{document.querySelector('.note-window-content').scrollTop=recovered.scrollTop||0;});
+        currentMemo=recovered.base;lastDraft=recovered;draftReady=false;editImages=[...recovered.images];showEditing(true);memoEditor.setHTML(MemoEditor.prepareImages(recovered.html||MemoEditor.plainHTML(recovered.content),editImages));memoEditor.restoreSelection(recovered.selection);memoEditor.focus();dirty=true;syncNativeState();
+        if(recovered.longMode&&!longMode){longMode=await window.memoNote.writingMode(true);updateWritingMode();}
         $('#noteWindowStatus').textContent=JSON.stringify(recovered.base)===JSON.stringify(m)?'已恢复未提交的修改':'已恢复未提交的修改；原笔记已更新，提交时将检查冲突';
+        $('#noteEditor').writingViewport.restoreDraft(recovered);
+        draftReady=true;setNoteSaveStatus('saved');
       }else if(info.expand&&!m.deleted&&!info.draftError){
         expandWriting();
       }
@@ -235,7 +237,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       saving=true;saveFailure.hide();syncEditControls();memoEditor.setEditable(false);$('#noteWindowStatus').textContent='正在保存…';
       await flushDraft();const result=await window.memoNote.save({content,html,images:document.images,base:currentMemo,draft:lastDraft,promote,references:transferredRefs});lastDraft=null;promote=false;transferredRefs=undefined;
       if(keepEditing){currentMemo=result.memo;dirty=false;syncNativeState();}else await returnToReading(scrollTop);
-      $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':'已保存';setNoteSaveStatus('committed');setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
+      $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':longMode&&keepEditing?'':'已保存';setNoteSaveStatus('committed');setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
     }catch(error){$('#noteWindowStatus').textContent='保存失败：'+error.message;setNoteSaveStatus(/原笔记已在其他窗口修改/.test(error.message)?'conflict':'saveError');saveFailure.show(error);}
     finally{saving=false;memoEditor.setEditable(editing);syncEditControls();if(keepEditing)memoEditor.focus();}
   }

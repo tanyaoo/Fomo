@@ -280,6 +280,27 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  const position=()=>captureWritingPosition(scroller,root());
  const restore=anchor=>restoreWritingPosition(scroller,root(),anchor);
  let anchor=null;
+ // Restore the viewport and the resize observer's anchor together. Otherwise
+ // the initial window resize can reapply the empty editor's position.
+ element.writingViewport={
+   capture(){
+     const {index,offset}=position();
+     const caret=editorView.caretRect(),bounds=scroller.getBoundingClientRect();
+     return {index,offset,caretVisible:caret.top>=bounds.top&&caret.bottom<=bounds.bottom};
+   },
+   restoreDraft(draft){
+     const saved=draft.viewport;
+     if(saved&&Number.isInteger(saved.index)&&saved.index>=0&&Number.isFinite(saved.offset)){
+       restore({...saved,scrollTop:draft.scrollTop||0});
+     }else scroller.scrollTop=draft.scrollTop||0;
+     if(saved?.caretVisible===true){
+       const caret=editorView.caretRect(),bounds=scroller.getBoundingClientRect();
+       if(caret.top<bounds.top)scroller.scrollTop+=caret.top-bounds.top-24;
+       else if(caret.bottom>bounds.bottom)scroller.scrollTop+=caret.bottom-bounds.bottom+24;
+     }
+     anchor=position();
+   }
+ };
  let width=scroller.clientWidth,height=scroller.clientHeight;
  const observer=new ResizeObserver(()=>{
    if(width===scroller.clientWidth&&height===scroller.clientHeight)return;
@@ -334,6 +355,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
          }
          if(editor.goToHeading(heading.pos)){
            jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();
+           if(innerWidth<760)close();
          }
        };
        nav.append(button);
@@ -343,7 +365,14 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    }
    welcome.hidden=nav.hidden||headings.length>0;mark();
  };
- const close=()=>{const previous=position();document.body.classList.remove('writing-outline-open');panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});restore(previous);anchor=position();};
+ const close=()=>{
+   const previous=position();
+   document.body.classList.remove('writing-outline-open');
+   panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+   if(!element.hidden&&element.isContentEditable)editorView.focus();
+   else toggle.focus({preventScroll:true});
+   restore(previous);anchor=position();
+ };
  const syncMode=()=>{toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
  toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden,files?.side.hidden===false);(files?.side.hidden===false?fileTab:library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children].filter(button=>!button.hidden),index=buttons.indexOf(document.activeElement);let next;
@@ -353,9 +382,12 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    if(e.key==='ArrowLeft')collapsed.add(button.dataset.key);else collapsed.delete(button.dataset.key);
    fold();return;
  }if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
- panel.addEventListener('keydown',event=>{
-   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}
- });
+ document.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||panel.hidden)return;
+   if(innerWidth>=760&&!panel.contains(event.target))return;
+   if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
+   event.preventDefault();event.stopImmediatePropagation();close();
+ },true);
  document.addEventListener('pointerdown',event=>{
    if(innerWidth>=760||panel.hidden||document.querySelector('dialog[open]'))return;
    if(!panel.contains(event.target)&&!toggle.contains(event.target))close();
