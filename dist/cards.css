@@ -41,8 +41,8 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .me
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed {max-height:160px;overflow:hidden;mask-image:none}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after,
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {content:"";position:sticky;display:block;height:36px;width:100%;pointer-events:none;z-index:1}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after {bottom:0;margin-top:-36px;background:linear-gradient(transparent,var(--surface))}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {top:0;margin-bottom:-36px;background:linear-gradient(var(--surface),transparent)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after {bottom:0;margin-top:-36px;background:linear-gradient(transparent 15%,var(--surface) 95%)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {top:0;margin-bottom:-36px;background:linear-gradient(var(--surface) 5%,transparent 85%)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.no-hidden-after::after {display:none}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-footer.has-detail {margin-top:6px;min-height:28px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .expand-button {display:inline-flex;align-items:center;padding:3px 5px;margin-left:-6px;min-height:28px;font-family:inherit;font-size:12px;font-weight:400;line-height:20px;border-radius:8px;color:var(--tag);background:none}

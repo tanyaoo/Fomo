@@ -442,15 +442,15 @@ editor.addEventListener('blur',event=>{if(!$('#selectionToolbar')?.contains(even
 function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)return;const rect=richEditor?.selectionRect?.();if(!rect||document.activeElement!==editor||richEditor.isComposing()||!$('#formatPopover').hidden||!$('#tagSuggestions').hidden){bar.hidden=true;return;}bar.hidden=false;const width=bar.offsetWidth,height=bar.offsetHeight,left=Math.max(8,Math.min(innerWidth-width-8,(rect.left+rect.right)/2-width/2));let top=rect.top-height-8;if(top<8)top=rect.bottom+8;bar.style.left=left+'px';bar.style.top=top+'px';syncFormatState();}
 // Thumb length reflects the visible fraction of the scrollable note list.
 {
- const list=$('#memos'),main=$('.main'),thumb=document.createElement('div');
- thumb.id='memoScrollThumb';thumb.className='memo-scroll-thumb';thumb.tabIndex=0;thumb.setAttribute('role','scrollbar');thumb.setAttribute('aria-label','滚动笔记列表');thumb.setAttribute('aria-controls','memos');thumb.setAttribute('aria-orientation','vertical');thumb.setAttribute('aria-valuemin','0');thumb.setAttribute('aria-valuemax','100');main.append(thumb);
+ const list=$('#memos'),shell=$('.app-shell'),thumb=document.createElement('div');
+ thumb.id='memoScrollThumb';thumb.className='memo-scroll-thumb';thumb.tabIndex=0;thumb.setAttribute('role','scrollbar');thumb.setAttribute('aria-label','滚动笔记列表');thumb.setAttribute('aria-controls','memos');thumb.setAttribute('aria-orientation','vertical');thumb.setAttribute('aria-valuemin','0');thumb.setAttribute('aria-valuemax','100');shell.append(thumb);
  let timer=null,frame=0,dragging=false;
  const hideLater=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!dragging&&!thumb.matches(':hover'))thumb.classList.remove('visible');},1100);};
  const reveal=()=>{if(thumb.hidden)return;thumb.classList.add('visible');hideLater();};
  function update(){
   frame=0;const track=list.clientHeight,scrollHeight=list.scrollHeight,max=scrollHeight-track,overflow=getComputedStyle(list).overflowY,hidden=max<=1||track<=0||!['auto','scroll'].includes(overflow);
   if(hidden){thumb.hidden=true;return;}
-  const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=main.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
+  const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=shell.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
   thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left+(list.matches('.memo-list')&&!['review','random'].includes(view)?5:-7))+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
  }
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};

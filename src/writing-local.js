@@ -63,6 +63,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   let retrySaveAs=false;
   const fileSessions=new Map();
   const expanded=new Set();
+  const folderPreference='fomo-writing-expanded-folders';
+  try{
+    const keys=JSON.parse(localStorage.getItem(folderPreference));
+    if(Array.isArray(keys))for(const id of keys.slice(-128))if(typeof id==='string')expanded.add(id);
+  }catch{}
+  function rememberFolder(id,open=true){
+    if(open)expanded.add(id);else expanded.delete(id);
+    try{localStorage.setItem(folderPreference,JSON.stringify([...expanded].slice(-128)));}catch{}
+  }
   const messageHost=$('#status,#noteWindowStatus');
   let lastNotice='';
   async function api(op,data={}){
@@ -135,7 +144,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         $('#folderDialog').onclose=()=>{
           if($('#folderDialog').returnValue==='ok')run(async()=>{
             await api('folder',{id:row.id,name:$('#folderName').value.trim()});
-            expanded.add(row.id);tree();
+            rememberFolder(row.id);tree();
           });
         };
       }));
@@ -170,7 +179,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         page(0);
       }catch(e){if(n===generation){branch.replaceChildren();message(branch,e.message);}}
     }
-    label.onclick=()=>{const open=branch.hidden;if(open)expanded.add(row.id);else expanded.delete(row.id);show(open);};
+    label.onclick=()=>{const open=branch.hidden;if(!query)rememberFolder(row.id,open);show(open);};
     show(!!query||expanded.has(row.id));
   }
   function tree(){
@@ -187,6 +196,14 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   query.oninput=()=>{problem.textContent='';clearTimeout(searchTimer);recent();$('#tree').replaceChildren();seq++;searchTimer=setTimeout(tree,150);};
   side.addEventListener('keydown',event=>{
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Escape'&&event.target===query&&query.value){
+      event.preventDefault();event.stopPropagation();query.value='';query.oninput();return;
+    }
+    if(event.target.matches('.folder>.item')&&['ArrowLeft','ArrowRight'].includes(event.key)){
+      event.preventDefault();
+      if((event.key==='ArrowRight')!==(event.target.getAttribute('aria-expanded')==='true'))event.target.click();
+      return;
+    }
     if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
     const items=[...side.querySelectorAll('#recentFiles .item'),...side.querySelectorAll('#tree .branch .item')].filter(b=>b.offsetWidth&&!b.hasAttribute('aria-expanded'));
     if(event.target!==query&&!items.includes(event.target))return;
@@ -415,7 +432,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   $('#saveAsFile').onclick=()=>save(true);
   $('#add').onclick=()=>run(async()=>{
     const root=await api('mount');
-    if(root){expanded.add(root.id);$('#fileQuery').value='';await refresh();}
+    if(root){rememberFolder(root.id);$('#fileQuery').value='';await refresh();}
   });
   $('#moveFile').onclick=()=>run(async()=>{
     await checkpoint(true);

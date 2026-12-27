@@ -896,6 +896,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   const {codeActions,paragraphs}=buildWritingMenu(menu,formatIcon);
   const navigation=installMenuNavigation(menu,editor),hide=navigation.hide;
   const show=(x,y,keyboard=false)=>{
+    tools.open=false;
     if(!enabled())return;
     onOpen();
     for(const button of menu.querySelectorAll('[data-format]:not([data-format=clear])')){
@@ -962,7 +963,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   });
   menu.addEventListener('click',e=>{const action=e.target.closest('[data-edit-action]')?.dataset.editAction;if(!action||!enabled())return;hide();editor.focus();if(action==='undo'||action==='redo'){editor.command(action);onFormat();return;}Promise.resolve(onClipboard(action)).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:action+'失败：'+error.message})));});
   element.addEventListener('mousedown',e=>{if(e.button===2&&enabled()&&editor.selectionRect())e.preventDefault();},true);
-  element.addEventListener('contextmenu',e=>{if(!enabled()){hide();return;}e.preventDefault();e.stopImmediatePropagation();show(e.clientX,e.clientY);},true);
+  element.addEventListener('contextmenu',e=>{if(editor.isComposing()){e.preventDefault();return;}if(!enabled()){hide();return;}e.preventDefault();e.stopImmediatePropagation();show(e.clientX,e.clientY);},true);
   element.addEventListener('keydown',event=>{
     if(!enabled()||event.isComposing||event.keyCode===229||editor.isComposing()||event.defaultPrevented)return;
     if(event.key==='ContextMenu'||event.key==='F10'&&event.shiftKey){

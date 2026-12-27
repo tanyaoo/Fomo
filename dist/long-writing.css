@@ -660,3 +660,29 @@ body.fomo-shell.long-writing .material-placement button:first-of-type{background
 .outline-copy{position:fixed;inset:auto;margin:0;padding:10px 14px;background:var(--writing-popover);box-shadow:var(--writing-shadow);border:1px solid var(--writing-rule);color:var(--writing-ink);border-radius:8px}
 .outline-copy:hover{background:var(--writing-selected)}
 body.fomo-shell.long-writing .writing-outline nav button[data-level="2"]:not([aria-current]){font-weight:500;color:var(--writing-ink)}
+
+body.fomo-shell.long-writing .writing-search-bar>div{margin:0;gap:4px}
+body.fomo-shell.long-writing .writing-search-bar [data-replace]{margin-top:6px}
+body.fomo-shell.long-writing .writing-search-bar label{margin:0;position:relative;border-radius:5px;padding:4px 6px;cursor:pointer;color:var(--writing-muted)}
+.writing-search-bar label input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+body.fomo-shell.long-writing .writing-search-bar label:has(:checked){color:var(--writing-accent);background:var(--writing-selected)}
+.writing-search-bar label:focus-within{outline:2px solid var(--writing-accent)}
+.writing-search-bar button[aria-expanded=false] svg{transform:rotate(-90deg)}
+.writing-search-bar [data-result]:not(:empty){display:block;margin-top:5px}
+body.long-writing .writing-search-hit{background:color-mix(in srgb,var(--writing-accent) 18%,transparent);color:inherit}
+body.long-writing .writing-search-current{background:#e6c360;color:#171909}
+::highlight(writing-reading-current){background:#e6c360;color:#171909}
+@media(max-width:500px){
+ body.fomo-shell.long-writing .writing-search-bar{padding-inline:4px}
+ body.fomo-shell.long-writing .writing-search-bar button{padding-inline:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body.long-writing header :is(.writing-window-tools summary,.writing-outline-toggle,#writingReadEdit,#writingMode,#noteWritingMode){transition:opacity .18s ease}
+}
+body.long-writing.writing-typing header:not(:hover,:focus-within,:has(details[open])) :is(.writing-window-tools summary,.writing-outline-toggle:not([aria-expanded=true]),#writingReadEdit,#writingMode,#noteWritingMode){opacity:.64}
+body.long-writing .writing-files .item:focus-visible{outline-offset:-2px}
+body.long-writing .writing-files .folder:focus-within .actions{visibility:visible;opacity:1}
+
+body.fomo-shell.long-writing:not(.writing-library-open) .writing-outline:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+body.fomo-shell.long-writing .writing-outline nav{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;grid-auto-rows:max-content}
+body.fomo-shell.long-writing .writing-outline nav:is(:hover,:focus-within){scrollbar-color:var(--writing-rule) transparent}

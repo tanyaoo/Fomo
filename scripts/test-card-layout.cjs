@@ -33,6 +33,7 @@ if(typeof electron==='string'){
   await until('!!window.MemoInteractions && document.querySelectorAll("#memos>.memo").length===10');await ev('document.fonts.ready');
   await check('(()=>{const card=document.querySelector("#memos>.memo").getBoundingClientRect(),editor=document.querySelector("#composer").getBoundingClientRect();return Math.abs(card.left-editor.left)<=1&&Math.abs(card.right-editor.right)<=1})()','card and composer edges align');
   await check('(()=>{const card=document.querySelector("#memos>.memo"),thumb=document.querySelector("#memoScrollThumb");return !thumb.hidden&&thumb.getBoundingClientRect().left-card.getBoundingClientRect().right>=4})()','note list thumb sits outside the right edge of cards');
+  await check('(()=>{const thumb=document.querySelector("#memoScrollThumb");thumb.focus({preventScroll:true});const r=thumb.getBoundingClientRect(),hit=document.elementFromPoint(r.left+2,r.top+r.height/2);thumb.blur();return hit===thumb})()','scrollbar is not clipped outside the list');
   await ev(`window.__motionMatchMedia=window.matchMedia;window.matchMedia=query=>query.includes('prefers-reduced-motion')?{matches:false}:window.__motionMatchMedia(query);true`);
   await check('fetch("cards.css").then(r=>r.ok)','desktop serves card stylesheet');
   await ev('MemoInteractions.action("float",{id:"inline"})');

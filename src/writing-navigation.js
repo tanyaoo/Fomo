@@ -71,6 +71,21 @@ export function restoreWritingPosition(scroller, root, position) {
 export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplace=enabled}){
  const bar=document.createElement('section');bar.className='writing-search-bar';bar.hidden=true;bar.setAttribute('role','search');bar.setAttribute('aria-label','当前文章查找与替换');
  bar.innerHTML='<div><input name="query" aria-label="查找内容" maxlength="2000" placeholder="在当前文章中查找"><span data-count role="status" aria-live="polite"></span><button type="button" data-prev aria-label="上一处" title="上一处（Shift+Enter）"></button><button type="button" data-next aria-label="下一处" title="下一处（Enter）"></button><button type="button" data-close aria-label="关闭查找" title="关闭（Esc）"></button></div><div data-replace hidden><input name="replacement" aria-label="替换为" placeholder="替换为"><button type="button" data-one>替换</button><button type="button" data-all>全部替换</button></div><label><input type="checkbox" name="caseSensitive">区分大小写</label><span data-result role="status"></span>';
+ const row=bar.firstElementChild,replaceRow=bar.querySelector('[data-replace]');
+ const toggleReplace=document.createElement('button');
+ toggleReplace.type='button';toggleReplace.innerHTML=window.memoIcons.down;
+ toggleReplace.title='展开或收起替换（Ctrl+H）';toggleReplace.setAttribute('aria-label','替换');
+ row.prepend(toggleReplace);
+ const caseLabel=bar.querySelector('label');
+ caseLabel.lastChild.textContent='Aa';
+ caseLabel.title='区分大小写';caseLabel.firstChild.setAttribute('aria-label',caseLabel.title);
+ row.insertBefore(caseLabel,row.querySelector('[data-prev]'));
+ function setReplace(expand){
+   toggleReplace.hidden=!canReplace();
+   replaceRow.hidden=!expand||toggleReplace.hidden;
+   toggleReplace.setAttribute('aria-expanded',String(!replaceRow.hidden));
+ }
+ toggleReplace.onclick=()=>{setReplace(replaceRow.hidden);layout();(replaceRow.hidden?query:replacement).focus();};
  document.body.append(bar);let timer,originalSelection;
  const scroller=element.closest('.note-window-content')||element;
  const content=()=>scroller.querySelector('#noteContent:not([hidden])')||element.querySelector('.ProseMirror')||element;
@@ -87,19 +102,20 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  const refresh=()=>{if(bar.hidden)return;const found=editor.searchState();bar.querySelector('[data-count]').textContent=(found.active<0?0:found.active+1)+' / '+found.count+(found.truncated?'+':'');for(const b of bar.querySelectorAll('[data-prev],[data-next],[data-one],[data-all]'))b.disabled=!found.count;};
  const apply=()=>{clearTimeout(timer);editor.setSearch(query.value,sensitive.checked);bar.querySelector('[data-result]').textContent='';refresh();};
  const close=()=>{clearTimeout(timer);const found=editor.searchState();bar.hidden=true;layout();editor.setSearch('');if(!found.count)editor.restoreSelection(originalSelection);const scroll=element.closest('.note-window-content')||element,top=scroll.scrollTop;editor.focus();scroll.scrollTop=top;};
- const open=(replace=false)=>{if(!enabled())return;menu.hidden=true;if(bar.hidden){originalSelection=editor.getSelection();const text=editor.selectedText();if(text&&!/[\n\ufffc]/.test(text)&&text.length<=2000)query.value=text;}bar.hidden=false;bar.querySelector('[data-replace]').hidden=!replace||!canReplace();layout();apply();query.focus();query.select();};
- query.oninput=()=>{clearTimeout(timer);timer=setTimeout(apply,80);};sensitive.onchange=apply;
+ const open=(replace=false)=>{if(!enabled())return;menu.hidden=true;if(bar.hidden){originalSelection=editor.getSelection();const text=editor.selectedText();if(text&&!/[\n\ufffc]/.test(text)&&text.length<=2000)query.value=text;}bar.hidden=false;toolPanel.parentElement.open=false;setReplace(replace);layout();apply();query.focus();query.select();};
+ query.oninput=e=>{clearTimeout(timer);if(!e.isComposing)timer=setTimeout(apply,80);};
+ query.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(apply,80);};sensitive.onchange=apply;
  bar.querySelector('[data-close]').onclick=close;bar.querySelector('[data-prev]').onclick=()=>{editor.nextSearch(-1);refresh();};bar.querySelector('[data-next]').onclick=()=>{editor.nextSearch(1);refresh();};
  for(const [selector,all]of [['[data-one]',false],['[data-all]',true]])bar.querySelector(selector).onclick=()=>{if(!canReplace())return;if(editor.searchState().query!==query.value)apply();const count=editor.replaceSearch(replacement.value,all);bar.querySelector('[data-result]').textContent=count===false?'替换未完成，原文已保留':'已替换 '+count+' 处';refresh();};
- bar.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();clearTimeout(timer);if(editor.searchState().query!==query.value)apply();editor.nextSearch(e.shiftKey?-1:1);refresh();}};
+ bar.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();e.stopPropagation();clearTimeout(timer);if(editor.searchState().query!==query.value)apply();editor.nextSearch(e.shiftKey?-1:1);refresh();}};
  element.addEventListener('writing-search-change',refresh);
  element.addEventListener('writing-document-change',()=>{
    if(bar.hidden)return;
    if(!enabled()){close();return;}
-   if(!canReplace())bar.querySelector('[data-replace]').hidden=true;
+   setReplace(!replaceRow.hidden);
    apply();
  });
- document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!bar.hidden&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
+ document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!bar.hidden&&menu.hidden&&!toolPanel.parentElement.open&&!document.querySelector(':popover-open')){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
  for(const [action,label,replace] of [['find','查找',false],['replace','替换',true]]){
   const button=document.createElement('button');button.type='button';button.dataset.writingAction=action;button.textContent=label;
   const hint=document.createElement('kbd');hint.textContent=replace?'Ctrl+H':'Ctrl+F';button.append(hint);
@@ -287,7 +303,20 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?Math.min(index+1,buttons.length-1):Math.max(0,index-1);
    buttons[next]?.focus();
  };
- query.onkeydown=event=>{if(event.key==='ArrowDown'){event.preventDefault();rows.querySelector('[data-writing-key]')?.focus();}};
+ query.onkeydown=async event=>{
+   if(event.isComposing||event.keyCode===229||event.repeat)return;
+   if(event.key==='ArrowDown'||event.key==='Enter'){
+     event.preventDefault();
+     if(rows.getAttribute('aria-busy')==='true'){
+       clearTimeout(searchTimer);const revision=request+1;
+       await loadLibrary();
+       if(revision!==request||!retry.hidden||document.activeElement!==query)return;
+     }
+     if(!retry.hidden)return;
+     const first=rows.querySelector('[data-writing-key]');
+     if(event.key==='Enter'&&first)first.click();else first?.focus();
+   }
+ };
  const files=window.localFiles&&installFiles(element,editorView,{panel,enabled,close:()=>close(),beforeOpenWriting,show:()=>{
    if(panel.hidden)toggle.click();
    fileTab.click();
@@ -309,7 +338,21 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
- query.oninput=()=>{clearTimeout(searchTimer);limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ query.oninput=()=>{clearTimeout(searchTimer);request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ let idle;
+ function endTyping(){
+   clearTimeout(idle);
+   document.body.classList.remove('writing-typing');
+ }
+ element.addEventListener('input',event=>{
+   if(!enabled()||!document.body.classList.contains('long-writing')||!event.target.closest('.ProseMirror'))return;
+   clearTimeout(idle);
+   document.body.classList.add('writing-typing');
+   idle=setTimeout(endTyping,1450);
+ });
+ element.addEventListener('focusout',endTyping);
+ document.addEventListener('pointerdown',endTyping,true);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Tab')endTyping();},true);
  const grip=document.createElement('div');
  grip.className='writing-sidebar-resize';
  grip.tabIndex=0;grip.title='拖动调整侧栏宽度，双击恢复默认';
@@ -350,7 +393,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  tools.innerHTML='<input type="search" placeholder="搜索章节" aria-label="搜索章节"><button type="button"></button><small hidden>没有匹配的章节</small>';
  nav.before(tools);
  const filterHeading=tools.firstChild,foldAll=tools.children[1];
- filterHeading.oninput=()=>fold();
+ filterHeading.oninput=()=>{fold();nav.scrollTop=0;};
  filterHeading.onkeydown=e=>{
    if(e.isComposing)return;
    if(e.key==='Escape'&&filterHeading.value){e.preventDefault();filterHeading.value='';fold();}
@@ -454,15 +497,19 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      else button.removeAttribute('aria-current');
    }
    if(!panel.contains(document.activeElement)&&Date.now()>browsingUntil){
-     const button=nav.children[active],bounds=panel.getBoundingClientRect();
-     if(button){const rect=button.getBoundingClientRect();if(rect.bottom>bounds.bottom)panel.scrollTop+=rect.bottom-bounds.bottom;else if(rect.top<bounds.top)panel.scrollTop+=rect.top-bounds.top;}
+     const button=nav.children[active],bounds=nav.getBoundingClientRect();
+     if(button&&!button.hidden){
+       const rect=button.getBoundingClientRect();
+       if(rect.bottom>bounds.bottom)nav.scrollTop+=rect.bottom-bounds.bottom;
+       else if(rect.top<bounds.top)nav.scrollTop+=rect.top-bounds.top;
+     }
    }
  };
  const refresh=()=>{
    if(panel.hidden)return;
    const activeKey=files?.outlineKey??null;
    if(activeKey!==outlineKey){
-     outlineKey=activeKey;signature='';filterHeading.value='';
+     nav.scrollTop=0;outlineKey=activeKey;signature='';filterHeading.value='';
      collapsed=foldStates.get(activeKey)||new Set();
      foldStates.set(activeKey,collapsed);
      if(foldStates.size>20)foldStates.delete(foldStates.keys().next().value);

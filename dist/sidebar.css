@@ -20,7 +20,7 @@
 .fomo-shell #sidebar #sidebarRefresh {display:none}
 .fomo-shell #sidebar #sidebarLayout {display:grid;width:28px;height:28px;min-width:28px;min-height:28px;padding:5px;color:var(--sidebar-muted);border-radius:5px}
 .fomo-shell #sidebar #sidebarLayout:hover {background:var(--hover);color:var(--text)}
-.fomo-shell #sidebar .numbers strong {font-family:var(--fl-font-number);font-weight:600;font-size:26px;line-height:27px;font-variant-numeric:tabular-nums;color:#949494;transition:color 180ms}
+.fomo-shell #sidebar .numbers strong {font-family:var(--fl-font-number);font-weight:500;font-size:23px;line-height:27px;font-variant-numeric:tabular-nums;color:#949494;transition:color 180ms}
 .fomo-shell.system-font-sidebar #sidebar {font-family:var(--fl-font-sidebar)}
 .fomo-shell.system-font-win #sidebar .numbers strong {font-family:"Bahnschrift SemiCondensed","Bahnschrift Condensed",Bahnschrift,"Segoe UI Variable","Segoe UI","Microsoft YaHei",sans-serif;font-stretch:85%}
 .fomo-shell #sidebar .numbers span,.fomo-shell #sidebar .tag-heading,.fomo-shell #sidebar .heat-month {color:var(--sidebar-muted)}
