@@ -81,6 +81,15 @@ if(typeof electron==='string'){
   await wait(async()=>(await memo(short)).form==='document');
   const saved=await memo(short);assert.ok(saved.starred&&saved.pinned&&saved.references.includes(doc));assert.match(saved.content,/继续写/);
   assert.equal(saved.created,initial.memos[0].created);assert.equal((await state()).memos.length,4);
+  await until(note,'!document.querySelector("#classificationNotice").hidden');
+  await click(note,'#undoClassification');
+  await wait(async()=>(await memo(short)).form==='note');
+  assert.deepEqual(await memo(short),{...saved,form:'note'});
+  await until(note,'document.querySelector("#saveNote").title==="保存短笔记"');
+  await ev(note,'document.querySelector("[data-header-action=expandWriting]").click()');
+  await until(note,'document.querySelector("#saveNote").title==="保存为文稿"');
+  await click(note,'#saveNote');
+  await wait(async()=>(await memo(short)).form==='document');
   await wait(async()=>!(await store.readNoteDraft(short)));await pause(200);await click(note,'#closeNote');await wait(()=>note.isDestroyed());
   await writing(main,'tab:all');await until(main,'document.querySelectorAll(".docline").length===2');
   await writing(main,'open:'+short);note=await win('note');await until(note,'document.body.matches(".long-writing:not(.note-editing)")');

@@ -234,9 +234,12 @@
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
-      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: document.querySelector(".note-window-content").scrollTop, longMode };
+      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
+      value.edit = memoEditor.editContext();
+      if (longMode) value.viewport = $("#noteEditor").writingViewport.capture();
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
         lastDraft = saved;
+        if (draftError && $("#noteWindowStatus").textContent === "\u6062\u590D\u8349\u7A3F\u4FDD\u5B58\u5931\u8D25\uFF1A" + draftError.message) $("#noteWindowStatus").textContent = "";
         draftError = null;
         if (revision === draftRevision && !draftTimer) setNoteSaveStatus("saved");
       }).catch((error) => {
@@ -418,6 +421,7 @@
           return;
         }
         const opening = lastOpenedId !== info.memo?.id;
+        if (opening) classificationNotice.hidden = true;
         lastOpenedId = info.memo?.id;
         const previousPosition = currentMemo?.id === info.memo?.id && longMode ? captureWritingPosition(noteScroller, $("#noteContent")) : null;
         $("#noteImages").replaceChildren();
@@ -524,20 +528,19 @@
           editImages = [...recovered.images];
           showEditing(true);
           memoEditor.setHTML(MemoEditor.prepareImages(recovered.html || MemoEditor.plainHTML(recovered.content), editImages));
+          memoEditor.restoreEdit(recovered.edit);
           memoEditor.restoreSelection(recovered.selection);
           memoEditor.focus();
           dirty = true;
-          draftReady = true;
-          setNoteSaveStatus("saved");
           syncNativeState();
-          if (recovered.longMode) {
+          if (recovered.longMode && !longMode) {
             longMode = await window.memoNote.writingMode(true);
             updateWritingMode();
           }
-          requestAnimationFrame(() => {
-            document.querySelector(".note-window-content").scrollTop = recovered.scrollTop || 0;
-          });
           $("#noteWindowStatus").textContent = JSON.stringify(recovered.base) === JSON.stringify(m) ? "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539" : "\u5DF2\u6062\u590D\u672A\u63D0\u4EA4\u7684\u4FEE\u6539\uFF1B\u539F\u7B14\u8BB0\u5DF2\u66F4\u65B0\uFF0C\u63D0\u4EA4\u65F6\u5C06\u68C0\u67E5\u51B2\u7A81";
+          $("#noteEditor").writingViewport.restoreDraft(recovered);
+          draftReady = true;
+          setNoteSaveStatus("saved");
         } else if (info.expand && !m.deleted && !info.draftError) {
           expandWriting();
         }
@@ -704,6 +707,45 @@
         dialog.showModal();
       }
     });
+    const classificationNotice = $("#classificationNotice"), undoClassification = $("#undoClassification");
+    let noticeTimer;
+    function showClassification(message, undoable) {
+      clearTimeout(noticeTimer);
+      classificationNotice.hidden = false;
+      classificationNotice.querySelector("span").textContent = message;
+      undoClassification.hidden = !undoable;
+      noticeTimer = setTimeout(() => {
+        classificationNotice.hidden = true;
+      }, undoable ? 15e3 : 3500);
+    }
+    undoClassification.onclick = async () => {
+      if (saving || reading || inFile() || !currentMemo || memoEditor.isComposing()) return;
+      clearTimeout(noticeTimer);
+      saving = true;
+      syncEditControls();
+      memoEditor.setEditable(false);
+      try {
+        if (dirty) await flushDraft();
+        const restored = await window.memoNote.undoPromotion();
+        if (!restored) {
+          classificationNotice.hidden = true;
+          $("#noteWindowStatus").textContent = "\u6587\u7A3F\u5DF2\u53D8\u5316\uFF0C\u672A\u64A4\u9500\u5206\u7C7B\u3002\u53EF\u5728\u6587\u7A3F\u5217\u8868\u4E2D\u79FB\u56DE\u77ED\u7B14\u8BB0\u3002";
+          return;
+        }
+        currentMemo = restored;
+        showClassification("\u5DF2\u79FB\u56DE\u77ED\u7B14\u8BB0\uFF0C\u6269\u5199\u5185\u5BB9\u5DF2\u4FDD\u7559", false);
+        if (dirty) await flushDraft();
+      } catch (error) {
+        classificationNotice.hidden = true;
+        $("#noteWindowStatus").textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, "");
+      } finally {
+        saving = false;
+        syncEditControls();
+        memoEditor.setEditable(editing);
+        if (editing) memoEditor.focus();
+        else $("#noteWritingMode").focus({ preventScroll: true });
+      }
+    };
     async function saveEditing({ keepEditing = false } = {}) {
       if (inFile()) return;
       if (!memoEditor || !currentMemo || !editing || saving || reading) return;
@@ -714,6 +756,7 @@
         return;
       }
       try {
+        const moving = promote && !MemoCore.isDocument(currentMemo);
         saving = true;
         saveFailure.hide();
         syncEditControls();
@@ -729,8 +772,10 @@
           dirty = false;
           syncNativeState();
         } else await returnToReading(scrollTop);
-        $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : "\u5DF2\u4FDD\u5B58";
-        setNoteSaveStatus("committed");
+        if (moving) showClassification("\u5DF2\u79FB\u5165\u6587\u7A3F", true);
+        else classificationNotice.hidden = true;
+        $("#noteWindowStatus").textContent = result?.draftCleared === false ? "\u5DF2\u4FDD\u5B58\uFF1B\u6062\u590D\u8349\u7A3F\u6682\u672A\u6E05\u7406" : moving || longMode && keepEditing ? "" : "\u5DF2\u4FDD\u5B58";
+        setNoteSaveStatus(moving ? "" : "committed");
         setTimeout(() => {
           if (!editing && $("#noteWindowStatus").textContent === "\u5DF2\u4FDD\u5B58") $("#noteWindowStatus").textContent = "";
         }, 1800);
@@ -812,12 +857,12 @@
       }
     }
     function longDocumentTitle() {
-      return ((editing ? memoEditor.getTitle() : $("#noteContent h1")?.textContent) || (currentMemo && (promote || MemoCore.isDocument(currentMemo)) ? MemoCore.documentTitle(currentMemo) : "\u65E0\u6807\u9898\u6587\u7A3F")).trim().slice(0, 32);
+      return MemoCore.documentTitle(editing ? { headingText: memoEditor.getTitle(), content: memoEditor.getText() } : currentMemo || {});
     }
     function syncReadEdit() {
       const save = $("#saveNote");
       save.classList.toggle("save-as-document", editing && promote);
-      save.title = promote ? "\u4FDD\u5B58\u4E3A\u6587\u7A3F" : longMode ? "\u4FDD\u5B58\u6587\u7A3F" : "\u4FDD\u5B58\u7B14\u8BB0";
+      save.title = promote ? "\u4FDD\u5B58\u4E3A\u6587\u7A3F" : MemoCore.isDocument(currentMemo) ? "\u4FDD\u5B58\u6587\u7A3F" : "\u4FDD\u5B58\u77ED\u7B14\u8BB0";
       save.setAttribute("aria-label", save.title);
       readingToggle.hidden = !longMode;
       readingToggle.disabled = saving || reading || !!currentMemo?.deleted;
@@ -832,7 +877,7 @@
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
       button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
-      button.title = longMode ? "\u5207\u6362\u5230\u77ED\u7B14\u8BB0\u6A21\u5F0F" : "\u5207\u6362\u5230\u957F\u6587\u6A21\u5F0F";
+      button.title = longMode ? "\u5207\u6362\u7F16\u8F91\u5E03\u5C40\u4E3A\u77ED\u7B14\u8BB0\uFF0C\u5206\u7C7B\u4E0D\u53D8" : "\u5207\u6362\u7F16\u8F91\u5E03\u5C40\u4E3A\u957F\u6587\uFF0C\u5206\u7C7B\u4E0D\u53D8";
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
       $("#noteWindowTitle").textContent = longMode ? longDocumentTitle() : "";
@@ -926,6 +971,7 @@
     function syncEditControls() {
       syncNativeState();
       syncReadEdit();
+      undoClassification.disabled = saving || reading;
       $("#saveNote").disabled = saving || reading;
       $("#cancelNote").disabled = saving;
       $("#noteImage").disabled = saving || reading;

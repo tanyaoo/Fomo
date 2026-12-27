@@ -9,6 +9,29 @@ const inside=(root,file)=>{
   const rel=path.relative(root,file);
   return !path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep);
 };
+// Keep the shortest parent suffix that distinguishes each duplicate basename.
+function distinguish(rows){
+  const groups=new Map();
+  for(const row of rows){
+    const key=row.name.toLowerCase();
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  for(const group of groups.values()){
+    if(group.length<2)continue;
+    const dirs=group.map(row=>path.dirname(row.path).split(path.sep));
+    for(const [i,parts] of dirs.entries()){
+      for(let depth=1;depth<=parts.length;depth++){
+        const label=parts.slice(-depth).join(path.sep);
+        if(!dirs.some((other,j)=>j!==i&&other.slice(-depth).join(path.sep).toLowerCase()===label.toLowerCase())){
+          group[i].parent=label;break;
+        }
+      }
+      group[i].parent ||= path.dirname(group[i].path);
+    }
+  }
+  return rows;
+}
 const markdown=name=>/\.(md|markdown)$/i.test(name);
 const collator=new Intl.Collator('zh-CN',{numeric:true});
 const limit=8*1024*1024;
@@ -105,11 +128,28 @@ class LocalFiles {
     await atomicWrite(this.index,JSON.stringify(next));
     this.book=next;
   }
+  async recovery(){
+    const {recent,untitled}=await this.library();
+    const rows=[];
+    if(untitled)recent.push({id:'new',path:null,name:'未命名.md',draft:true});
+    for(const row of recent.filter(r=>r.draft)){
+      try{
+        const file=this.draftPath(row.path),draft=await json(file,null);
+        if(!draft?.text?.trim())continue;
+        const edit=draft.position?.edit;
+        const at=Number.isFinite(edit?.at)?edit.at:(await fs.stat(file)).mtimeMs;
+        const origin=row.parent||(row.path?path.basename(path.dirname(row.path)):'尚未选择保存位置');
+        const summary=[origin,edit?.chapter,edit?.snippet].filter(s=>typeof s==='string'&&s).join(' · ').slice(0,170);
+        rows.push({id:row.id,kind:'local',title:row.name,summary,updated:new Date(at).toISOString(),draft:true});
+      }catch{ /* Keep unreadable drafts available for recovery in the file panel. */ }
+    }
+    return rows;
+  }
   async library(){
     const files=await fs.readdir(path.join(this.dir,'drafts')).catch(e=>{if(e.code==='ENOENT')return [];throw e;});
     const drafts=new Set(files.map(file=>file.replace(/\.json$/,'')));
     const row=p=>({...this.entry(p),draft:drafts.has(hash(p))});
-    return {roots:this.book.roots.map(row),recent:this.book.recent.map(row),untitled:drafts.has('new')};
+    return {roots:this.book.roots.map(row),recent:distinguish(this.book.recent.map(row)),untitled:drafts.has('new')};
   }
   async mount(folder){
     await this.check(folder);
@@ -203,7 +243,7 @@ class LocalFiles {
     const backedUp=text!==doc.text||doc.unavailable||(doc.originalVersion!==undefined&&doc.originalVersion!==doc.version);
     if(!backedUp)await fs.unlink(target).catch(e=>{if(e.code!=='ENOENT')throw e;});
     else await atomicWrite(target,JSON.stringify({base:doc.originalText??doc.text,text,version:doc.originalVersion??doc.version,position,requiresCopy}));
-    if(leaving)await atomicWrite(path.join(this.dir,'positions',(doc.file?hash(doc.file):'new')+'.json'),JSON.stringify({...position,version:doc.originalVersion??doc.version}));
+    if(leaving)await atomicWrite(path.join(this.dir,'positions',(doc.file?hash(doc.file):'new')+'.json'),JSON.stringify({...position,edit:undefined,version:doc.originalVersion??doc.version}));
     return !!backedUp;
   }
   async compare(){
@@ -310,4 +350,4 @@ class LocalFiles {
     return 'data:image/'+(ext==='jpg'?'jpeg':ext)+';base64,'+bytes.toString('base64');
   }
 }
-module.exports={LocalFiles,decode,encode};
+module.exports={LocalFiles,decode,encode,distinguish};

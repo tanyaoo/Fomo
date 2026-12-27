@@ -1,4 +1,5 @@
 /* Note card presentation, shared by the desktop app and standalone preview. */
+body.fomo-shell.dark {--memo-time-color:var(--reading-meta)}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card {padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card > [data-edit-slot] > .inline-composer {width:100%;box-sizing:border-box;margin:0}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list {gap:10px}
@@ -6,7 +7,7 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:hover {box-shadow:0 0 4px rgba(0,0,0,.05)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head {height:20px;min-height:20px;margin-bottom:10px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head-right {gap:10px;font-size:12px}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-time {padding:0;margin:0;min-height:20px;display:inline-flex;align-items:center;border:0;border-radius:3px;background:none;color:var(--reading-meta);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;line-height:20px}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-time {padding:0;margin:0;min-height:20px;display:inline-flex;align-items:center;border:0;border-radius:3px;background:none;color:var(--memo-time-color,#626b65);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;line-height:20px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo time {font-family:var(--fl-font-ui);font-size:12px;line-height:20px;font-weight:400;color:inherit;font-variant-numeric:tabular-nums}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-time:hover {color:var(--text)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-menu-button {min-width:24px;min-height:24px;width:24px;height:24px;padding:0;line-height:1;font-size:0;display:grid;place-items:center;color:var(--reading-meta);border-radius:8px}

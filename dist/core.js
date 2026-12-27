@@ -573,16 +573,17 @@
   }
 
   function isDocument(memo){return memo?.form==='document';}
-  function documentTitle({html='',content=''}){
+  function documentTitle({title='',headingText='',html='',content=''}){
     const heading=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
     const caption=/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(html)?.[1]||/<img\b[^>]*\balt="([^"]+)"/i.exec(html)?.[1];
     const plain=value=>(value||'').replace(/<[^>]*>/g,'').replace(/&(amp|lt|gt|quot|apos|nbsp);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '})[name]).trim();
     let first='';
-    if(!heading)for(const [line] of content.matchAll(/[^\r\n]+/g)){
+    const explicit=(typeof title==='string'?title.trim():'')||headingText.trim()||plain(heading);
+    if(!explicit)for(const [line] of content.matchAll(/[^\r\n]+/g)){
       first=line.replace(/^\s*#+\s+/,'').replace(/^(?:\s*#[^\s#]+(?:\s+|$))+/,'').trim();
       if(first)break;
     }
-    return (plain(heading)||first||plain(caption)||'无标题文稿').slice(0,80);
+    return (explicit||first||plain(caption)||'无标题文稿').slice(0,80);
   }
   const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;

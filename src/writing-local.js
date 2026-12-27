@@ -17,6 +17,21 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   back.onclick=()=>switchTo('close');
   side.append(back);
   const name=document.createElement('strong');name.id='fileTitle';title.after(name);
+  const switcher=document.createElement('button');
+  switcher.type='button';switcher.id='switchFile';name.append(switcher);
+  const query=$('#fileQuery');
+  const problem=document.createElement('div');
+  problem.setAttribute('role','alert');problem.className='file-problem';
+  query.after(problem);
+  matchMedia('(max-width:759px)').addEventListener('change',event=>{
+    if(event.matches&&doc&&!panel.hidden&&!side.hidden&&element.contains(document.activeElement))close();
+  });
+  function pickRecent(){
+    if(busy||editor.isComposing())return;
+    problem.textContent='';query.value='';show();recent();query.focus();query.select();
+    side.querySelector('.file-list').scrollTop=0;
+  }
+  switcher.onclick=pickRecent;
   const saveButton=document.createElement('button');
   saveButton.id='saveFile';saveButton.className='writing-save-button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
   saveButton.innerHTML=writingSaveIcon;
@@ -61,11 +76,16 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   async function run(fn){
     if(busy||editor.isComposing()||!enabled())return;
+    problem.textContent='';
     busy=true;side.setAttribute('aria-busy','true');tools.open=false;
     if(lastNotice&&messageHost?.textContent===lastNotice)messageHost.textContent='';
     lastNotice='';
     try{await fn();return true;}
-    catch(error){notice(error.message);return false;}
+    catch(error){
+      if(!panel.hidden&&!side.hidden&&side.contains(document.activeElement))problem.textContent=error.message;
+      else notice(error.message);
+      return false;
+    }
     finally{busy=false;side.removeAttribute('aria-busy');takeRequest();}
   }
   function button(icon,title,action){
@@ -80,7 +100,12 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     const b=button(row.dir?'folder':'file',row.path||label,()=>switchTo(row.id?'open':'new',{id:row.id}));
     b.className='item';b.removeAttribute('data-icon');b.dataset.path=row.path||'';
     const span=document.createElement('span');span.textContent=label;b.append(span);
-    if(!row.dir&&doc&&doc.path===row.path)b.classList.add('current');
+    if(row.parent){
+      const origin=document.createElement('span');
+      origin.className='file-origin';origin.textContent=row.parent;span.append(origin);
+    }
+    if(!row.dir&&doc&&doc.path===row.path){b.classList.add('current');b.setAttribute('aria-current','page');}
+    if(row.draft)b.setAttribute('aria-label',b.title+'，草稿');
     if(row.draft){const badge=document.createElement('small');badge.textContent='草稿';b.append(badge);}
     return b;
   }
@@ -89,7 +114,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     const root=$('#recentFiles'),q=$('#fileQuery').value.trim().toLowerCase();
     root.replaceChildren();
     if(library.untitled&&!q)root.append(item({path:null,name:'未命名.md',draft:true}));
-    const rows=library.recent.filter(r=>r.name.toLowerCase().includes(q));
+    const rows=library.recent.filter(r=>r.name.toLowerCase().includes(q)||(r.parent||'').toLowerCase().includes(q));
     function more(start){
       for(const row of rows.slice(start,start+12))root.append(item(row));
       if(rows.length>start+12){
@@ -156,9 +181,34 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     for(const row of library.roots)folder(root,row,true,q,seq);
   }
   async function refresh(){
-    library=await api('library');recent();tree();
+    library=await api('library');updateTitle();
+    if(!side.hidden){recent();tree();}
   }
-  $('#fileQuery').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{tree();recent();},180);};
+  query.oninput=()=>{problem.textContent='';clearTimeout(searchTimer);recent();$('#tree').replaceChildren();seq++;searchTimer=setTimeout(tree,150);};
+  side.addEventListener('keydown',event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
+    const items=[...side.querySelectorAll('#recentFiles .item'),...side.querySelectorAll('#tree .branch .item')].filter(b=>b.offsetWidth&&!b.hasAttribute('aria-expanded'));
+    if(event.target!==query&&!items.includes(event.target))return;
+    event.preventDefault();
+    if(event.key==='Enter'){
+      (event.target===query?items[0]:event.target)?.click();
+      return;
+    }
+    const index=items.indexOf(event.target);
+    if(event.key==='ArrowUp'&&index===0)query.focus();
+    else items[index===-1?(event.key==='ArrowDown'?0:items.length-1):index+(event.key==='ArrowDown'?1:-1)]?.focus();
+  });
+  function updateTitle(){
+    if(!doc)return;
+    const parent=library?.recent.find(r=>r.path===doc.path)?.parent;
+    const label=doc.name+(parent?' · '+parent:'');
+    document.title=label+' · Fomo';
+    switcher.textContent=label;
+    switcher.setAttribute('aria-label',label+'，切换文件');
+    switcher.title=[doc.path,doc.encoding,doc.eol,'切换文件（Ctrl+P）'].filter(Boolean).join(' · ');
+    name.title=switcher.title;
+  }
   function status(state){
     const current=warning&&!['error','saveError','savingDisk'].includes(state)?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
     const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':'';
@@ -166,9 +216,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   function update(state){
     if(!doc)return;
-    document.title=doc.name+' · Fomo';
-    name.textContent=doc.name;
-    name.title=[doc.path,doc.encoding,doc.eol].filter(Boolean).join(' · ');
+    updateTitle();
     status(state);
     $('#moveFile').disabled=!doc.path||dirty;
     $('#reloadFile').disabled=!doc.path;
@@ -203,7 +251,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     const version=revision;
     const text=serialize();
     try{
-      const backedUp=await api('checkpoint',{text,requiresCopy:!!model.raw,position:{selection:editor.getSelection(),top:scroller.scrollTop},leaving});
+      const backedUp=await api('checkpoint',{text,requiresCopy:!!model.raw,position:{selection:editor.getSelection(),top:scroller.scrollTop,viewport:element.writingViewport.capture(),edit:editor.editContext()},leaving});
       if(version===revision){dirty=backedUp;$('#moveFile').disabled=!doc.path||dirty;status(dirty?'saved':'');}
     }catch(error){
       if(version===revision)status('error');
@@ -246,7 +294,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   function rememberFile(text){
     const key=doc.path;
     fileSessions.delete(key);
-    fileSessions.set(key,{version:doc.version,text,model,state:editor.captureFileState(),top:scroller.scrollTop,parent});
+    fileSessions.set(key,{version:doc.version,text,model,state:editor.captureFileState(),top:scroller.scrollTop,viewport:element.writingViewport.capture(),parent});
     if(fileSessions.size>8)fileSessions.delete(fileSessions.keys().next().value);
   }
   function load(next,folderId,editable,{reload}){
@@ -279,11 +327,13 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         });
       }else if(next.text.trim())data.raw=true;
     }
+    if(!resumed&&next.restored)editor.restoreEdit(next.position?.edit);
     update(dirty?'saved':'');
     if(innerWidth<760&&!panel.hidden)close();
     if(resumed)editor.setSearch('');
     else if(next.position?.selection)editor.restoreSelection(next.position.selection);
-    editor.focus();scroller.scrollTop=resumed?.top??next.position?.top??0;
+    editor.focus();
+    element.writingViewport.restoreDraft({scrollTop:resumed?.top??next.position?.top??0,viewport:resumed?.viewport??next.position?.viewport});
   }
   function restore(){
     if(!doc)return;
@@ -296,7 +346,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     scroller.scrollTop=previous.top;
     previous=null;
     if(!element.hidden)editor.focus();
-    name.replaceChildren();name.title='';stats.textContent='';setWritingSaveStatus(fileStatus,'');
+    switcher.textContent='';name.title='';stats.textContent='';setWritingSaveStatus(fileStatus,'');
   }
   async function compare(){
     if(!doc?.path)return;
@@ -326,7 +376,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         catch(error){await api('close');restore();throw error;}
         if(warning)await compare();
       }
-      if(!side.hidden)await refresh();
+      if(!side.hidden||doc)await refresh();
     }finally{if(doc)editor.setEditable(true);else if(!wasLocal)editor.setEditable(editable);}
   }
   function switchTo(op,data,folderId){
@@ -401,6 +451,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   window.addEventListener('keydown',event=>{
     if(!enabled()||event.isComposing||event.altKey||!(event.ctrlKey||event.metaKey)||$('dialog[open]'))return;
     const key=event.key.toLowerCase();
+    if(key==='p'&&doc&&!event.shiftKey){event.preventDefault();event.stopImmediatePropagation();pickRecent();return;}
     if(key==='o'&&event.shiftKey||!doc&&key!=='o')return;
     if(!['s','o','n','enter','w'].includes(key))return;
     event.preventDefault();event.stopImmediatePropagation();
@@ -414,7 +465,8 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!enabled()){setTimeout(takeRequest,100);return;}
     const id=requested;requested=undefined;
     show();
-    if(id)switchTo('open',{id});
+    if(id==='new')switchTo('new');
+    else if(id)switchTo('open',{id});
   }
   document.addEventListener('close',()=>queueMicrotask(takeRequest),true);
   window.localFiles.onResult(id=>{requested=id;takeRequest();});

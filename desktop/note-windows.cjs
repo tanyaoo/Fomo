@@ -20,7 +20,7 @@ class NoteWindows {
       if(kind!=='note'||!state.memos.some(note=>note.id===id&&!note.deleted))throw Error('文稿已不存在');
       if(newWindow||[...this.windows.values()].some(other=>other!==entry&&other.id===id))return this.open(id,false);
       if(entry.saving)throw Error('请等待当前保存完成');
-      entry.id=id;entry.lastDraft=null;entry.dirty=false;
+      entry.id=id;entry.promotion=null;entry.lastDraft=null;entry.dirty=false;
       entry.window.webContents.send('note-window:switch');return true;
     });
     ipcMain.handle('note-window:window-action',(event,action)=>require('./writing-window-controls.cjs').windowAction(authorize(event).window,action));
@@ -54,7 +54,22 @@ class NoteWindows {
       const oldInline=new Set([...Core.memoIds(target.content),...Core.memoIds(target.html)]);
       memo.references=payload.references??(target.references||[]).filter(id=>!oldInline.has(id));
       memo.content=payload.content;memo.html=payload.html;memo.updated=new Date().toISOString();memo.references=Core.refsOf(memo);
-      const saved=await this.getStore().save(state,desired);let draftCleared=true;try{if(!asCopy)draftCleared=await this.getStore().clearNoteDraftIfMatches(entry.id,payload.draft);}catch{draftCleared=false;}if(draftCleared&&!asCopy)entry.lastDraft=null;this.notify();this.floatTray?.notify();this.onSaved?.(memo.id);return {draftCleared,memo:saved.memos.find(m=>m.id===memo.id)};
+      const saved=await this.getStore().save(state,desired);
+      if(!asCopy)entry.promotion=payload.promote===true&&!Core.isDocument(target)?saved.memos.find(m=>m.id===entry.id):null;
+      let draftCleared=true;try{if(!asCopy)draftCleared=await this.getStore().clearNoteDraftIfMatches(entry.id,payload.draft);}catch{draftCleared=false;}if(draftCleared&&!asCopy)entry.lastDraft=null;this.notify();this.floatTray?.notify();this.onSaved?.(memo.id);return {draftCleared,memo:saved.memos.find(m=>m.id===memo.id)};
+    });
+    ipcMain.handle('note-window:undo-promotion',async event=>{
+      const entry=authorize(event),store=this.getStore(),promotion=entry.promotion;
+      const state=await store.readState(),memo=state.memos.find(m=>m.id===entry.id);
+      if(!promotion||!memo||memo.deleted||!Core.isDocument(memo)||JSON.stringify(memo)!==JSON.stringify(promotion)){
+        return null;
+      }
+      // Only restore the classification. Never replay the pre-expansion body.
+      const desired={...state,memos:state.memos.map(m=>m===memo?{...m,form:'note'}:m)};
+      const saved=await store.saveIfUnchanged(state,desired);
+      entry.promotion=null;
+      this.notify();this.floatTray?.notify();this.onSaved?.(memo.id);
+      return saved.memos.find(m=>m.id===memo.id);
     });
     ipcMain.handle('note-window:open',async(event,id)=>{const entry=authorize(event),state=await this.getStore().readState(),links=Core.relationships(state.memos,entry.id),target=Core.resolveRef(state.memos,id);if(!target||!Object.values(links).flat().some(m=>m.id===target.id&&!m.missing))throw Error('无效的引用');return this.open(target.id,false);});
     ipcMain.handle('note-window:float',(event,value)=>{const entry=authorize(event);if(typeof value!=='boolean')throw Error('浮窗状态无效');const actual=require('./writing-window-controls.cjs').setWindowPinned(entry.window,value);entry.window.setSkipTaskbar(actual);return actual;});

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('memoNote',{
   read:()=>ipcRenderer.invoke('note-window:read'),
   setFloating:value=>ipcRenderer.invoke('note-window:float',value),
   edit:()=>ipcRenderer.invoke('note-window:edit'),
+  undoPromotion:()=>ipcRenderer.invoke('note-window:undo-promotion'),
   save:payload=>ipcRenderer.invoke('note-window:save',payload),
   open:id=>ipcRenderer.invoke('note-window:open',id),
   onChange:callback=>ipcRenderer.on('note-window:changed',()=>callback())

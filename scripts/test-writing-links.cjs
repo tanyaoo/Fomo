@@ -18,7 +18,7 @@ if(typeof electron==='string'){
   const links=()=>ev(note,'Array.from(document.querySelectorAll("#noteEditor a")).map(a=>({text:a.textContent,href:a.getAttribute("href")}))');
   assert.deepEqual(await links(),[{text:'来源网站',href:'https://example.com/research?a=1&b=2'},{text:'邮件',href:'mailto:writer@example.com'}]);
   note.webContents.sendInputEvent({type:'keyDown',keyCode:'S',modifiers:['control']});note.webContents.sendInputEvent({type:'keyUp',keyCode:'S',modifiers:['control']});
-  await wait(()=>ev(note,'document.querySelector("#noteWindowStatus").textContent.includes("已保存")'));
+  await wait(()=>ev(note,'document.querySelector("#noteSaveStatus").dataset.state==="committed"'));
   const stored=JSON.parse(fs.readFileSync(path.join(directory,'data/state.json'))).memos[0];assert.ok(stored.html.includes('https://example.com/research?a=1&amp;b=2'));assert.ok(stored.html.includes('mailto:writer@example.com'));
   console.log('PASS: entering long writing and saving an unchanged note preserves external URLs, labels and mailto links');
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusTextBlock(1,3)');
@@ -37,7 +37,10 @@ if(typeof electron==='string'){
   assert.deepEqual(await ev(note,'document.querySelector("#noteEditor").memoEditor.getReferenceIds()'),[id]);
   assert.ok(await ev(note,'!document.querySelector("#noteEditor a a")'));
   fs.writeFileSync(path.join(directory,'links.png'),(await note.webContents.capturePage()).toPNG());
-  console.log('PASS: Ctrl+K edits the whole link without changing its label, supports undo/redo, rejects unsafe URLs and preserves memo references');console.log('Evidence: '+directory);app.exit(0);
+  console.log('PASS: Ctrl+K edits the whole link without changing its label, supports undo/redo, rejects unsafe URLs and preserves memo references');console.log('Evidence: '+directory);
+  electron.dialog.showMessageBox=async(_win,{buttons})=>({response:buttons.indexOf('保留草稿并关闭')});
+  note.close();await wait(()=>note.isDestroyed());
+  app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});
  require('../desktop/main.cjs');
 }

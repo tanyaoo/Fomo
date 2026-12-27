@@ -97,7 +97,7 @@ if(typeof electron==='string'){
  await ev(note,'document.querySelector(".writing-sidebar-tabs button:first-child").click()');
  assert.ok(await ev(note,'!document.querySelector(".writing-outline nav").hidden&&document.querySelector(".writing-library").hidden'));
  console.log('PASS: beginner formats and insert controls, shared sidebar, search, recent, favorites and opening an existing draft');
- await ev(compose,'document.querySelector("#composeEditor").memoEditor.setHTML("<h1>新文稿</h1><p>第一段</p>");document.querySelector("#send").click()');await wait(()=>state().memos.length===2);await wait(()=>ev(compose,'document.querySelector("#status").textContent==="文稿已保存"'));
+ await ev(compose,'document.querySelector("#composeEditor").memoEditor.setHTML("<h1>新文稿</h1><p>第一段</p>");document.querySelector("#send").click()');await wait(()=>state().memos.length===2);await wait(()=>ev(compose,'document.querySelector("#writingSaveStatus").dataset.state==="committed"&&document.querySelector("#status").textContent===""'));
  const savedId=state().memos.find(m=>m.id!==id).id;
  assert.equal(compose.isDestroyed(),false);assert.ok(await ev(compose,'document.querySelector("#composeEditor").textContent.includes("第一段")'));
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.focusEnd();document.querySelector("#composeEditor").memoEditor.insertText("继续写");document.querySelector("#send").click()');await wait(()=>state().memos.find(m=>m.id===savedId)?.content.includes('继续写'));
@@ -128,7 +128,7 @@ if(typeof electron==='string'){
      return {characters:api.getText().length,tables:e.querySelectorAll('table').length,codeBlocks:e.querySelectorAll('pre').length,images:e.querySelectorAll('img').length,searchMatches:found.count,searchMs,inputToFrameP95Ms:p95(inputs),scrollToFrameP95Ms:p95(frames)};
    })()`);
    const start=Date.now();await ev(perf,'document.querySelector("#send").click()');
-   await wait(()=>ev(perf,'document.querySelector("#status").textContent==="文稿已保存"'));
+   await wait(()=>ev(perf,'document.querySelector("#writingSaveStatus").dataset.state==="committed"&&document.querySelector("#status").textContent===""'));
    measured.saveMs=Date.now()-start;
    assert.ok(state().memos.some(m=>m.content.startsWith('性能样稿')&&m.content.length>90000));
    fs.writeFileSync(path.join(dir,'performance.json'),JSON.stringify(measured,null,2));

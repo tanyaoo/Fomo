@@ -374,7 +374,18 @@ async function start() {
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
-  handle('desktop:writing-drafts',(query,limit)=>require('./writing-library.cjs').listWriting(store,'drafts',query,limit));
+  handle('desktop:resume-local',id=>local.resume(id));
+  handle('desktop:writing-drafts',async(query,limit)=>{
+    const result=await require('./writing-library.cjs').listWriting(store,'drafts',query,limit);
+    if(query&&!limit)return result;
+    try{
+      const files=(await local.recovery()).filter(r=>!query||r.title.toLowerCase().includes(query.toLowerCase()));
+      result.rows.push(...files);
+      result.rows.sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
+      if(limit)result.total+=files.length;
+    }catch{result.failed++;}
+    return result;
+  });
   handle('desktop:resume-writing',id=>composeWindow.openWritingDraft(id,null));
   handle('desktop:open-note',(id,floating)=>noteWindows.open(id,floating));
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));

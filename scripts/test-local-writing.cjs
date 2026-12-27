@@ -76,8 +76,8 @@ if(typeof electron==='string'){
   await action('#add');await check('!!document.querySelector("#tree .branch .item")');
   const search=async term=>ev(main,'document.querySelector("#search").value='+JSON.stringify(term)+';document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await search('春天');await until(main,'!!document.querySelector(".writing-sources input")');
-  assert.equal(await ev(main,'document.querySelector(".writing-sources input").checked'),false);
-  await click(main,'.writing-sources input');await until(main,'!!document.querySelector(".local-result button")');
+  assert.equal(await ev(main,'document.querySelector(".writing-sources input").checked'),true);
+  await until(main,'!!document.querySelector(".local-result button")');
   await shot(main,'local-search');
   const count=BrowserWindow.getAllWindows().length;
   await click(main,'.local-result button');await loaded('春天的第一封信.md');
@@ -159,7 +159,9 @@ if(typeof electron==='string'){
   w.focus();
   for(const type of ['keyDown','keyUp'])w.webContents.sendInputEvent({type,keyCode:'S',modifiers:['control']});
   await wait(()=>fs.readFileSync(other,'utf8').includes('草稿保留'),'Ctrl+S');
+  await check('document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
   await action(row('春天的第一封信.md','#recentFiles'));
+  await loaded('春天的第一封信.md');
   await append('未保存');fs.writeFileSync(file,'# 磁盘更新');
   await action('#saveFile');await check('document.querySelector("#conflict").open');await shot(w,'conflict');
   await action('#later');
@@ -237,6 +239,16 @@ if(typeof electron==='string'){
   assert.deepEqual(await ev(w,pm+'.getSelection()'),otherSelection);
   await ev(w,pm+'.command("undo")');
   assert.doesNotMatch(await ev(w,pm+'.getText()'),/另一份撤销记录/);
+  const twin=path.join(folder,'山野.markdown');
+  fs.writeFileSync(twin,'# 同名文件',{flag:'wx'});open=twin;
+  await action('#quickOpen');await loaded('山野.markdown');
+  assert.equal(await ev(w,'document.querySelectorAll("#recentFiles .file-origin").length>=2'),true);
+  await action('#switchFile');
+  for(const key of ['ArrowDown','ArrowDown','Enter']){
+    await ev(w,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"'+key+'",bubbles:true,cancelable:true}))');
+  }
+  await check('document.querySelector("#fileTitle").title.includes('+JSON.stringify(other)+')');
+  assert.equal(fs.readFileSync(twin,'utf8'),'# 同名文件');
   await action('#create');await append('未命名的第一篇');
   save=path.join(folder,'另一篇.md');await action('#create');await loaded('另一篇.md');
   await action('#recentFiles .item');assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
@@ -252,10 +264,19 @@ if(typeof electron==='string'){
     await until(target,'document.querySelectorAll(".writing-material").length===1&&document.querySelector(".writing-material").innerText.includes("晨间")');
   };
   await findSource(note);
-  await click(note,'.insert-material');
-  assert.ok(await ev(note,'!document.body.classList.contains("note-editing")'));
-  await click(note,'#writingReadEdit');await until(note,'document.body.classList.contains("note-editing")');
+  assert.equal(await ev(note,'document.querySelector(".insert-material").title'),'编辑后引用');
+  await ev(note,'document.querySelector(".writing-material [data-writing-key]").focus();document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}))');
+  assert.ok(await ev(note,'document.activeElement.matches(".insert-material")'));
+  await ev(note,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
   const editor='document.querySelector("#noteEditor").memoEditor';
+  await until(note,'document.body.classList.contains("note-editing")&&!document.querySelector(".material-placement").hidden');
+  assert.equal(await ev(note,editor+'.getReferenceIds().length'),0);
+  assert.equal(await ev(note,'document.querySelector(".writing-library input").value'),'晨间');
+  await ev(note,editor+'.focusTextBlock(1,2)');
+  await click(note,'.material-placement button');
+  await until(note,editor+'.getReferenceIds().length===1');
+  await ev(note,editor+'.command("undo")');
+  await until(note,editor+'.getReferenceIds().length===0');
   await ev(note,editor+'.focusTextBlock(1,2)');
   const selection=await ev(note,editor+'.getSelection()');
   await ev(note,editor+'.restoreSelection('+JSON.stringify({...selection,anchor:selection.head-2})+')');
@@ -283,6 +304,7 @@ if(typeof electron==='string'){
   note.close();await wait(()=>note.isDestroyed(),'close saved note');
   await writing(main,'open:'+doc);const reopened=await win('note');
   await until(reopened,'document.querySelector("#noteContent .memo-reference-link")?.title.includes("晨间随想")');
+  await search('');
   await writing(main,'new');const compose=await win('compose');
   await until(compose,'document.body.classList.contains("long-writing")');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("素材测试")');
@@ -297,6 +319,7 @@ if(typeof electron==='string'){
   await wait(async()=>(await store.readState()).memos.some(m=>m.id!==doc&&m.form==='document'&&m.references?.includes(sourceId)),'new document saved');
   assert.deepEqual((await store.readState()).memos.find(m=>m.id===sourceId),before.find(m=>m.id===sourceId));
   assert.deepEqual(await store.readComposeDraft(),draft);
+  await until(main,'[...document.querySelectorAll(".docline")].some(row=>row.textContent.includes("素材测试"))');
   console.log('PASS scoped file search and references in new and existing documents');
   console.log('PASS integrated Markdown editor, folders, image, table, formula, reopen, conflict, save, move, reconnect and isolated Fomo state');app.exit(0);
  }).catch(async error=>{

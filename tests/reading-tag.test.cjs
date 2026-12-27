@@ -15,8 +15,9 @@ test("editor hashtags use the current reading palette and compact size", () => {
   assert.match(cardCss, /\.editor-tag\{font-size:calc\(var\(--memo-font-size, 14px\) - 1px\)!important;background:var\(--reading-tag-bg\);color:var\(--reading-tag\);padding:2px 4px/);
 });
 
-test("memo timestamps use the reference meta colour and size", () => {
-  assert.match(cardCss, /\.memo-time \{[^}]*color:var\(--reading-meta\)[^}]*font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;line-height:20px\}/);
+test("memo timestamps use a dedicated light colour and inherit dark metadata", () => {
+  assert.match(cardCss, /body\.fomo-shell\.dark \{--memo-time-color:var\(--reading-meta\)\}/);
+  assert.match(cardCss, /\.memo-time \{[^}]*color:var\(--memo-time-color,#626b65\)[^}]*font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;line-height:20px\}/);
   assert.match(cardCss, /--reading-meta:#949494/);
   assert.match(cardCss, /--reading-meta:hsla\(0,0%,100%,\.52\)/);
 });

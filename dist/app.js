@@ -66,7 +66,7 @@ try {state=await MemoStore.init(legacy);if(/^WriteBoom(?: |$)/.test(state.profil
 if(window.FomoPreviewBridge?.readOnly){document.body.classList.add('preview-read-only');const previewEditor=$('#editor');previewEditor.setAttribute('contenteditable','false');previewEditor.setAttribute('aria-readonly','true');previewEditor.dataset.placeholder='现在的想法是...';$('#composer').querySelectorAll('button,input').forEach(control=>{control.disabled=true;});}
 const TRASH_RETENTION_DAYS=30;
 const writingEnabled=!!desktop?.expandWriting;
-let includeLocal=false;
+let includeLocal=true;
 let writingScope='all',libraryTab='all',libraryRevision=0;
 if(writingEnabled){
  try{const last=localStorage.getItem('fomo.writingScope');if(['short','docs'].includes(last))writingScope=last;}catch{}
@@ -92,6 +92,7 @@ function setupWriting(){
    if(action==='short'||action==='docs'){setView('all','',{writingScope:action});return;}
    if(action==='scope'){writingScope=id;libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
+   if(action==='resumeLocal'){await desktop.resumeLocal(id);return;}
    if(action==='localResult'){await desktop.openLocalResult(id);return;}
    if(action==='files'){await desktop.localWriting();return;}
    if(action==='new'){if(!await desktop.newDocument())toast('暂时无法新建文稿');return;}
@@ -106,7 +107,7 @@ function setupWriting(){
   }catch(error){toast(error.message);}
  },true);
  desktop.onShowDocuments?.(()=>setView('all','',{writingScope:'docs'}));
- window.addEventListener('focus',()=>{if(isWritingList()&&libraryTab==='drafts')renderWriting(filtered());});
+ window.addEventListener('focus',()=>{if(isWritingList()&&!query)renderWriting(filtered());});
 }
 function isWritingList(){return writingEnabled&&writingScope==='docs'&&['tag','all'].includes(view);}
 function writingShortcut(m){
@@ -145,13 +146,17 @@ async function changeForms(ids,form){
  render();toast(form==='document'?'已归入文稿':'已移回短笔记',()=>undoChange(before,after,'已撤销分类调整'));
  return true;
 }
-function writingRow(m,draft){
+function writingRow(m,draft,lead=false,base=null){
  const title=draft?m.title:MemoCore.documentTitle(m),id=escape(m.id);
  const summary=draft?m.summary:m.content.slice(0,260).replace(title,'').trim();
- const hint=draft?'继续写作':cardStamp(m.updated||m.created).slice(0,10);
- const favorite=m.starred?'取消收藏':'收藏';
- return '<div class="docline"><button class="doc-open" data-writing="'+(draft&&m.kind==='compose'?'resume:':'open:')+id+'">'+writingGlyph('doc')+'<span><strong>'+escape(title)+'</strong><small>'+escape(summary.replace(/\s+/g,' '))+'</small></span><time>'+escape(hint)+'</time></button>'+
- (draft?'':'<button class="docfav '+(m.starred?'chosen':'')+'" data-writing="fav:'+id+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docback" data-writing="demote:'+id+'" title="移回短笔记" aria-label="移回短笔记">'+writingGlyph('compactWriting')+'</button>')+'</div>';
+ const stamp=cardStamp(m.updated||m.created);
+ const hint=draft?stamp.slice(5):stamp.slice(0,10);
+ const label=draft?(m.kind==='local'?'本地文件 · 草稿':m.baseId?'文稿 · 草稿':'新建草稿'):'';
+ const action=draft&&m.kind==='local'?'resumeLocal:':draft&&m.kind==='compose'?'resume:':'open:';
+ const source=base||m,sourceId=escape(source.id);
+ const favorite=source.starred?'取消收藏':'收藏';
+ return '<div class="docline'+(lead?' resume-line':'')+'"><button class="doc-open" data-writing="'+action+id+'">'+writingGlyph('doc')+'<span>'+(draft?'<span class="resume-meta">'+(lead?'继续写作　':'')+label+' · '+escape(hint)+'</span>':'')+'<strong>'+escape(title)+'</strong><small>'+escape(summary.replace(/\s+/g,' '))+'</small></span>'+(draft?'':'<time>'+escape(hint)+'</time>')+'</button>'+
+ (draft&&!base?'':'<button class="docfav '+(source.starred?'chosen':'')+'" data-writing="fav:'+sourceId+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docback" data-writing="demote:'+sourceId+'" title="移回短笔记" aria-label="移回短笔记">'+writingGlyph('compactWriting')+'</button>')+'</div>';
 }
 function localMatches(container,revision){
  const section=document.createElement('section');
@@ -185,7 +190,7 @@ function renderWriting(list){
  bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['最近','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('organize','整理历史文稿')+writingButton('files','本地文件')+writingButton('new','新建文稿','plus','createDoc'):inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
  const offerLocal=lib&&libraryTab==='all'&&!!query&&!!desktop.searchLocal;
- if(!offerLocal&&includeLocal){includeLocal=false;desktop.searchLocal('').catch(()=>{});}
+ if(!offerLocal&&desktop.searchLocal)desktop.searchLocal('').catch(()=>{});
  if(!isWritingList())return;
  const drafts=lib&&libraryTab==='drafts',star=lib&&libraryTab==='star';
  const items=drafts?[]:list.filter(m=>!star||m.starred).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
@@ -195,7 +200,7 @@ function renderWriting(list){
   if(offerLocal){
     const heading=$('#filterBar .querybar-left');
     heading.classList.add('writing-sources');
-    heading.innerHTML='<span class="querybar-count" role="status">Fomo 文稿（'+total+'）</span><label><input type="checkbox">同时搜索本地文件名</label>';
+    heading.innerHTML='<span class="querybar-count" role="status">文稿正文（'+total+'）</span><label><input type="checkbox">本地文件名</label>';
     const box=heading.querySelector('input');box.checked=includeLocal;
     box.onchange=()=>{
       includeLocal=box.checked;
@@ -208,16 +213,25 @@ function renderWriting(list){
   if($('#loadMore'))$('#loadMore').onclick=()=>{pageSize+=50;render(true);};
   $('#listSubtitle').textContent='共 '+total+' 篇'+(drafts?'草稿':'文稿');
  };
- if(!drafts)show(items.slice(0,pageSize).map(m=>writingRow(m,false)).join(''),items.length);
- else rootList.innerHTML='<div class="empty">正在读取草稿…</div>';
- desktop.writingDrafts(drafts?query:'',drafts?Math.max(60,pageSize):0).then(result=>{
+ const ordinary=()=>show(items.slice(0,pageSize).map(m=>writingRow(m,false)).join(''),items.length);
+ if(offerLocal)rootList.querySelector('.local-matches')?.remove();
+ if(!rootList.querySelector('.docline'))rootList.innerHTML='<div class="empty">正在读取文稿…</div>';
+ desktop.writingDrafts(drafts||offerLocal?query:'',drafts?Math.max(60,pageSize):0).then(result=>{
   if(revision!==libraryRevision)return;
   if(drafts)show(result.rows.slice(0,pageSize).map(m=>writingRow(m,true)).join(''),result.total,result.failed);
   else{
-   const ids=new Set(result.draftIds);
-   for(const b of rootList.querySelectorAll('.doc-open'))if(ids.has(b.dataset.writing.slice(5)))b.querySelector('time').textContent='有草稿';
+   const byId=new Map(items.map(m=>[m.id,m])),seen=new Set(),recent=[];
+   for(const row of result.rows||[]){
+     if(row.kind==='local'?!!query:!row.longMode)continue;
+     const key=row.baseId||row.id;
+     if(seen.has(key)||((!lib||star)&&!byId.has(key)))continue;
+     seen.add(key);recent.push({row,base:byId.get(key),draft:true});
+   }
+   for(const row of items)if(!seen.has(row.id))recent.push({row});
+   recent.sort((a,b)=>Date.parse(b.row.updated||b.row.created)-Date.parse(a.row.updated||a.row.created));
+   show(recent.slice(0,pageSize).map(({row,draft,base},i)=>writingRow(row,draft,draft&&i===0&&lib&&!star,base)).join(''),recent.length,result.failed);
   }
- }).catch(error=>{if(revision===libraryRevision&&drafts)rootList.textContent='无法读取草稿：'+error.message;});
+ }).catch(error=>{if(revision!==libraryRevision)return;if(drafts)rootList.textContent='无法读取草稿：'+error.message;else ordinary();});
 }
 
 let view='all',activeTag='',query='',dateFilter='',anniversaryFilter=false,appliedFilterPreset='',sortMode='created',sortAscending=false,noteSource='all',editing='',editingBase=null,draftImages=[],draftAudio='',newDraft={content:'',html:'',images:[],audio:''},randomCurrent='',randomGraph=null,randomNodeSeq=0,randomPan={x:0,y:0},randomZoom=1,searchFilters={starred:false,noTags:false,from:'',to:'',media:'',include:'',exclude:''};

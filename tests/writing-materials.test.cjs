@@ -3,6 +3,15 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {listWriting}=require('../desktop/writing-library.cjs');
 const created='2026-12-15T04:00:00Z';
+test('document titles follow the same priority in drafts and saved documents',()=>{
+  const {documentTitle}=require('../dist/core.js');
+  const doc={content:'#观察 #随笔\n\n第一段\n第二段',html:'<h1>山 <em>&amp;</em> 海</h1>'};
+  assert.equal(documentTitle({...doc,title:' 手记 ',headingText:'标题'}),'手记');
+  assert.equal(documentTitle({...doc,headingText:'标题'}),'标题');
+  assert.equal(documentTitle(doc),'山 & 海');
+  assert.equal(documentTitle({content:doc.content}),'第一段');
+  assert.equal(documentTitle({content:'#标签'}),'无标题文稿');
+});
 function fixture(){
   const memos=[
     {id:'source',form:'note',content:'林间晨雾 #随笔',created},

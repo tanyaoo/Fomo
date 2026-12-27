@@ -42,6 +42,11 @@ body.fomo-shell.note-window.long-writing.note-editing #noteFormatBar{display:non
 body.fomo-shell.note-window.long-writing.note-editing .note-window-content{margin-bottom:16px;border-radius:12px}
 body.fomo-shell.note-window #noteWindowStatus{flex:none;margin:0 16px 8px;font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 body.fomo-shell.note-window #noteWindowStatus:empty{display:none}
+body.note-window:not(.local-active) #classificationNotice:not([hidden]){display:flex;flex:none;align-items:center;justify-content:center;gap:10px;margin:0 12px 6px;font-size:12px;color:var(--writing-ink,inherit)}
+body.note-window.local-active #classificationNotice{display:none}
+#classificationNotice button{background:transparent;color:#346949;font-size:12px;padding:4px 7px;border:0;border-radius:6px;cursor:pointer}
+.dark #classificationNotice button{color:#95caa4}
+#classificationNotice button:hover{background:var(--writing-tint,#87978d18)}
 body.fomo-shell.note-window .note-window-toolbar #saveNote:focus-visible,body.fomo-shell.note-window #noteBold:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 /* Keep the effective writing column 680px, excluding surrounding window whitespace. */
 body.compose-window.long-writing #trayComposer{top:44px}
@@ -53,7 +58,7 @@ body.fomo-shell.note-window.long-writing .note-window-content,body.fomo-shell.no
 body.fomo-shell.note-window #noteWritingMode svg,body.fomo-shell.compose-window #writingMode svg{display:block;width:12px;height:12px}
 
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1.08em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h5{font-size:1.04em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h6{font-size:1em}body:is(.compose-window.long-writing,.note-window) pre[data-language]::before{content:attr(data-language);display:block;font:11px/1.4 var(--fl-font-ui);color:var(--muted,#888);margin-bottom:6px}
-body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status{width:auto;min-width:0;height:24px;padding:0 5px;font-size:11px;line-height:24px;color:var(--writing-muted,var(--muted));white-space:nowrap;border:0;border-radius:5px;background:transparent}
+body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status{box-sizing:border-box;flex:none;width:max-content;min-width:0;height:24px;padding:0 5px;font-size:11px;line-height:24px;color:var(--writing-muted,var(--muted));white-space:nowrap;border:0;border-radius:5px;background:transparent}
 body.fomo-shell.long-writing header .writing-save-status:disabled{opacity:1;cursor:default}
 body.fomo-shell.long-writing header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:var(--danger,#b8453e);background:color-mix(in srgb,currentColor 9%,transparent)}
 body.fomo-shell.long-writing.dark header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:#f1a39c}
@@ -97,26 +102,30 @@ body.compose-window.long-writing header #composeTitle{min-width:0;overflow:hidde
 
 /* Quiet writing surface and shared reading rhythm. */
 body.fomo-shell.long-writing{
- --writing-page:#fafaf8;--writing-ink:#303431;--writing-muted:#626b65;
- --writing-rule:#e2e5e1;--writing-tint:#f0f2ee;
+ --writing-page:#fcfbf7;--writing-ink:#292e2b;--writing-muted:#606961;
+ --writing-rule:#e2e4dc;--writing-tint:#f1f2ec;--writing-rail:#f5f5ef;
+ --writing-accent:#306646;--writing-selected:#e0ede2;--writing-popover:#fffefa;
+ --writing-shadow:0 10px 32px #22302517,0 2px 5px #2230250a;
  background:var(--writing-page);color:var(--writing-ink);
 }
 body.fomo-shell.long-writing.dark{
- --writing-page:#222523;--writing-ink:#dce1dc;--writing-muted:#a0a8a1;
- --writing-rule:#3c433d;--writing-tint:#2b302c;
+ --writing-page:#1c1e1d;--writing-ink:#e2e5e1;--writing-muted:#b1b9b2;
+ --writing-rule:#3a403c;--writing-tint:#2b302d;--writing-rail:#232724;
+ --writing-accent:#a2d4b4;--writing-selected:#2d4436;--writing-popover:#282c29;
+ --writing-shadow:0 12px 36px #0004,0 1px 5px #0002;
 }
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent){
- letter-spacing:.1px;line-height:var(--writing-line-height,1.75);
+ letter-spacing:.1px;line-height:var(--writing-line-height,1.75);color:var(--memo-font-color,var(--writing-ink));
  scroll-padding-block:40px 140px;
 }
-body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) p{margin:0 0 .7em}
-body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(h1,h2,h3,h4,h5,h6){margin:1.5em 0 .55em;line-height:1.35;font-weight:600;letter-spacing:0}
-body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h1{font-size:1.75em}
-body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h2{font-size:1.4375em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) p{margin:0 0 .86em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(h1,h2,h3,h4,h5,h6){margin:1.65em 0 .65em;line-height:1.4;font-weight:600;letter-spacing:.01em;text-wrap:pretty}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h1{font-size:1.9em;letter-spacing:.015em}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h2{font-size:1.4em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h3{font-size:1.1875em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1.08em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(h5,h6){font-size:1em;color:var(--writing-muted)}
-body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-color:var(--writing-rule);color:var(--writing-muted);padding-left:16px}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-left:3px solid color-mix(in srgb,var(--writing-accent) 40%,var(--writing-rule));color:var(--writing-muted);padding-left:1.1em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote :is(p,li){line-height:inherit!important}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(pre,code){background:var(--writing-tint)}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre code{background:none}
@@ -139,15 +148,15 @@ body.fomo-shell.long-writing .writing-outline{box-sizing:border-box;top:72px;lef
 body.fomo-shell.long-writing .writing-outline>div{padding:0 8px 12px}
 body.fomo-shell.long-writing .writing-outline>div strong{font-weight:500;font-size:12px}
 body.fomo-shell.long-writing .writing-outline nav button{position:relative;line-height:1.5;padding-block:7px}
-body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-ink);background:color-mix(in srgb,var(--writing-ink) 6%,transparent)}
-body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--green)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-accent);background:var(--writing-selected);font-weight:600}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--writing-accent)}
 @media(min-width:760px){
- body.fomo-shell.long-writing .writing-outline{top:64px;left:16px;width:200px;height:calc(100dvh - 80px);max-height:none;border-radius:0;border-right:1px solid var(--writing-rule)}
+ body.fomo-shell.long-writing .writing-outline{top:52px;left:10px;width:210px;height:calc(100dvh - 64px);max-height:none;border-radius:12px;padding:10px 8px;background:var(--writing-rail)}
  body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,
  body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{width:min(708px,calc(100% - 240px));margin-left:calc(224px + max(0px,(100vw - 948px)/2));margin-right:16px}
 }
 @media(max-width:759px){
- body.fomo-shell.long-writing .writing-outline{top:52px;left:12px;width:min(320px,calc(100% - 24px));height:calc(100dvh - 64px);max-height:none;padding:12px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:0 8px 24px #0003;z-index:12}
+ body.fomo-shell.long-writing .writing-outline{top:52px;left:12px;width:min(320px,calc(100% - 24px));height:calc(100dvh - 64px);max-height:none;padding:12px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:var(--writing-shadow);z-index:12}
 }
 body.fomo-shell.long-writing .writing-outline-toggle[aria-expanded=true]{color:var(--green);background:var(--writing-tint)}
 body.fomo-shell.long-writing .writing-structure{margin:1.4em 0;padding:12px 0;border:0;border-radius:0}
@@ -237,7 +246,7 @@ body.fomo-shell.long-writing :is(#noteDate,#charCount,#noteCharCount){color:var(
 body.fomo-shell.long-writing .writing-link-dialog [role=status]:not(:empty){color:#b54d46}
 body.fomo-shell.long-writing.dark .writing-link-dialog [role=status]:not(:empty){color:#edaaa1}
 @media(prefers-reduced-motion:no-preference){
- body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus)[data-state=saved]{animation:writing-saved-feedback 2.2s ease-out both}
+ body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus):is([data-state=saved],[data-state=committed]){animation:writing-saved-feedback 2.2s ease-out both}
  @keyframes writing-saved-feedback{0%,78%{opacity:1}100%{opacity:0}}
 }
 
@@ -282,7 +291,6 @@ body.fomo-shell.long-writing .writing-header-actions>.writing-mode-button{order:
 body.fomo-shell.long-writing .writing-header-actions>.writing-window-control{order:50;width:28px;min-width:28px;height:30px;padding:0}
 body.fomo-shell.long-writing .writing-header-actions>.writing-close-button{order:60;width:30px;min-width:30px;height:30px;padding:0}
 body.fomo-shell.long-writing .writing-header-actions .writing-save-button{width:34px;min-width:34px;height:28px;min-height:28px;padding:0;margin:0;border:0;border-radius:6px;display:grid;place-items:center;background:var(--green);color:#fff}
-body.fomo-shell.long-writing .writing-header-actions .writing-save-button svg{width:11px;height:11px;margin:0;fill:currentColor;stroke:none;transform:rotate(45deg)}
 body.fomo-shell.long-writing .writing-header-actions .writing-save-button:disabled{opacity:.55;cursor:default}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){padding-inline:12px;box-sizing:border-box}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header-actions{gap:3px}
@@ -313,6 +321,19 @@ body.long-writing .writing-material button.insert-material{flex:none;width:28px;
 body.long-writing.dark .writing-library :is(.insert-material,.writing-local-files){color:#95caa4}
 body.long-writing .writing-material .insert-material svg{width:16px;height:16px}
 .writing-material .insert-material:disabled{opacity:.35}
+body.long-writing .writing-material button.insert-material:not(:has(svg)){width:auto;padding:4px;font-size:11px}
+body.long-writing:not(.dark) .writing-material button.insert-material{color:#346949}
+body.long-writing .writing-material [data-writing-key]:is(:hover,:focus-visible) .writing-library-meta{display:none}
+.writing-material [data-writing-key]:is(:hover,:focus-visible)::after{content:'查看原笔记 ↗';display:block;padding-top:3px;font-size:11px;color:var(--writing-muted)}
+.material-placement:not([hidden]){display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:36px;padding:0 14px;color:var(--writing-ink);font-size:12px}
+.material-placement span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.material-placement button{flex:none;border:0;border-radius:6px;padding:6px 9px;background:transparent;color:inherit;font-size:12px;cursor:pointer}
+.material-placement button:first-of-type{background:var(--writing-tint);font-weight:600}
+.material-placement button:hover{background:var(--writing-rule)}
+.material-placement button:focus-visible{outline:2px solid var(--green)}
+body.compose-window.long-writing .material-placement:not([hidden]){position:absolute;top:44px;left:0;right:0}
+body.compose-window.long-writing:has(.material-placement:not([hidden])) #trayComposer{top:80px}
+@media(min-width:760px){.writing-outline-open .material-placement{margin-left:224px}}
 .writing-library-rows{display:grid;gap:2px;min-width:0}
 .writing-library-rows button{min-width:0;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .writing-library small{display:block;padding:5px 8px}
@@ -347,7 +368,17 @@ body:not(.long-writing) .writing-caption-edit{border:0;background:transparent;pa
 /* Navigation occupies its own band and leaves the article unobstructed. */
 body.fomo-shell.long-writing #writingReadEdit{order:35;width:30px;min-width:30px;height:30px;padding:6px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center}
 body.fomo-shell #writingReadEdit[hidden]{display:none!important}
-body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){width:24px;min-width:24px;padding:0;font-size:14px}
+/* The status is text, not a fixed-size toolbar button. Compact only in narrow windows. */
+@media(max-width:560px){
+ body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:not(:is([data-state=error],[data-state=saveError],[data-state=conflict])){
+   width:24px;padding:0;font-size:0;
+ }
+ body.fomo-shell.long-writing .writing-save-status::before{font-size:14px}
+ .writing-save-status:is([data-state=committed],[data-state=disk])::before{content:"✓"}
+ .writing-save-status[data-state=saved]::before{content:"✎"}
+ .writing-save-status:is([data-state=saving],[data-state=savingDisk])::before{content:"…"}
+ .writing-save-status[data-state=pending]::before{content:"●"}
+}
 body.fomo-shell.long-writing .writing-search-bar{top:48px;left:12px;right:12px;width:auto;box-sizing:border-box;border-radius:0;border:0;border-bottom:1px solid var(--writing-rule);box-shadow:none;background:var(--writing-page);padding:8px 12px;animation:none}
 body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(48px + var(--writing-search-height,0px))}
 body.fomo-shell.note-window.long-writing.writing-search-open .note-window-content{margin-top:var(--writing-search-height,0px);height:calc(100dvh - 48px - var(--writing-search-height,0px))}
@@ -389,7 +420,7 @@ body.fomo-shell.long-writing .writing-table-picker .writing-table-grid button{wi
 /* Document rows retain a clear hierarchy without adding another card surface. */
 body.long-writing .writing-library-rows button{display:block;width:100%;padding:8px;text-align:start;border-radius:6px;line-height:1.4}
 .writing-library-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.long-writing .writing-library-rows button .writing-library-meta{display:block;padding:3px 0 0;color:var(--writing-muted);font-size:11px}
+body.long-writing .writing-library-rows button .writing-library-meta{display:block;padding:3px 0 0;color:var(--writing-muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.long-writing .writing-library-rows button[aria-current=page]{background:var(--writing-tint);color:var(--writing-ink)}
 body.long-writing .writing-library-action{width:100%;padding:7px;margin-top:5px;color:var(--green);text-align:center}
 body.long-writing .writing-library-action[hidden]{display:none}
@@ -408,7 +439,7 @@ body.long-writing .writing-library :is(input,.writing-library-filters,.writing-l
 
 body.fomo-shell.note-window.long-writing #editNoteHere{display:none}
 
-body.fomo-shell.long-writing .writing-header-actions .writing-save-button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button svg{width:15px;height:15px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
 body.fomo-shell.long-writing #writingReadEdit svg{fill:none;stroke:currentColor;stroke-width:1.7}
 .writing-save-failure{border:1px solid var(--writing-rule);border-radius:8px;padding:10px;margin:8px 0;color:var(--writing-ink);background:var(--writing-tint);font-size:13px}
 .writing-save-failure[hidden]{display:none}
@@ -489,7 +520,7 @@ body.fomo-shell.long-writing header .writing-window-tools>div{
  position:fixed;top:44px;right:8px;box-sizing:border-box;display:block;width:min(228px,calc(100vw - 16px));min-width:0;
  max-height:calc(100dvh - 58px);overflow:auto;z-index:75;padding:5px;white-space:normal;
  font-size:13px;line-height:1.5;color:var(--writing-ink);background:var(--writing-page);
- border:1px solid var(--writing-rule);border-radius:11px;box-shadow:0 6px 24px #0002,0 1px 4px #0001;-webkit-app-region:no-drag
+ border:1px solid var(--writing-rule);border-radius:12px;box-shadow:var(--writing-shadow);-webkit-app-region:no-drag
 }
 body.fomo-shell.long-writing header .writing-secondary-actions{display:block;border:none;padding:0;margin:0}
 body.fomo-shell.long-writing header .writing-window-tools .writing-menu-group{padding:3px 0;border-color:var(--writing-rule)}
@@ -512,13 +543,21 @@ body.fomo-shell.long-writing .writing-markdown-dialog input::file-selector-butto
 body.fomo-shell.long-writing.dark header .writing-window-tools .writing-menu-group button:is([data-header-action=cancelNote],[data-header-action=cancelCompose]){color:#f4978e}
 body.fomo-shell.long-writing .writing-markdown-dialog button[hidden]{display:none}
 @media(max-width:480px){
- body.fomo-shell.long-writing header .writing-header-actions{gap:1px}
+ body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header-actions{gap:1px}
+ body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){padding-inline:2px}
  body.fomo-shell.long-writing .writing-markdown-dialog button{padding:7px 9px}
 }
 
 body.fomo-shell.note-window #saveNote.save-as-document{width:auto!important;min-width:max-content!important;padding:0 9px!important;white-space:nowrap}
 body.fomo-shell.note-window #saveNote.save-as-document svg{display:none}
 body.fomo-shell.note-window #saveNote.save-as-document::after{content:"保存为文稿";font-size:12px}
+@media(max-width:420px){
+ body.fomo-shell.long-writing :is(header,.note-window-toolbar){gap:4px;padding-inline:6px}
+ body.fomo-shell.long-writing header>.writing-outline-toggle{margin-right:0}
+ body.fomo-shell.note-window.long-writing #saveNote.save-as-document{width:34px!important;min-width:34px!important;padding:0!important}
+ body.fomo-shell.note-window.long-writing #saveNote.save-as-document svg{display:block}
+ body.fomo-shell.note-window.long-writing #saveNote.save-as-document::after{content:none}
+}
 
 /* Local files use the same writing surface, sidebar and window controls. */
 body:not(.local-active) :is(#returnToWriting,#saveFile,#fileTitle,#fileSaveStatus,.file-actions,.file-stats),
@@ -526,6 +565,8 @@ body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writin
 body.local-active .writing-window-tools :is(.fomo-document-actions,.writing-menu-stat:not(.file-stats)){display:none!important}
 body.local-active .writing-header-actions #saveFile{order:30}
 .writing-files:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;font-size:12px;line-height:1.5}
+.writing-files .file-problem:not(:empty){margin:6px 3px;color:#a13b32;overflow-wrap:anywhere}
+.dark .writing-files .file-problem:not(:empty){color:#ffa69c}
 .writing-files .file-list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
 .writing-files>.file-controls{margin:0 0 6px;padding:0}
@@ -542,8 +583,13 @@ body.fomo-shell.long-writing.dark #quickOpen{color:#91cda3}
 body.fomo-shell .writing-menu-stat.file-stats{border-top:0;margin:0}
 .writing-files .item,.writing-files .folder,.writing-files .actions,.writing-files [data-icon]{display:flex;align-items:center;min-width:0}
 .writing-files .item{gap:6px;min-height:30px;width:100%;text-align:left;flex:1}
+body.fomo-shell.long-writing header #switchFile{display:block;width:fit-content;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;height:28px;padding:0 6px;font:inherit;color:inherit;background:none;border:0;border-radius:6px;cursor:pointer;-webkit-app-region:no-drag}
+body.fomo-shell.long-writing header #switchFile::after{content:"⌄";margin-left:6px;color:var(--writing-muted)}
+body.fomo-shell.long-writing header #switchFile:is(:hover,:focus-visible){background:var(--writing-tint)}
+.writing-files .item .file-origin{display:block;font-size:11px;color:var(--writing-muted);margin-top:2px}
 .writing-files .item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.writing-files .item small{color:var(--green);margin-left:auto;white-space:nowrap}
+body.long-writing.dark .writing-files{--file-draft-color:#95caa4}
+.writing-files .item small{font-size:11px;color:var(--file-draft-color,#397354);margin-left:auto;white-space:nowrap}
 .writing-files .branch{padding-inline-start:9px;border-inline-start:1px solid var(--writing-rule);margin-inline-start:10px}
 .writing-files .folder:not(:hover,:focus-within) .actions{position:absolute;opacity:0;pointer-events:none}
 .writing-files [data-icon]{padding:5px;justify-content:center;color:var(--muted)}
@@ -555,3 +601,32 @@ body.fomo-shell .writing-menu-stat.file-stats{border-top:0;margin:0}
 .file-dialogs textarea{height:36vh;resize:none}
 .file-dialogs button.primary{background:var(--green);color:white}
 .file-dialogs #folderName{margin-top:10px}
+
+/* Long-form windows share one canvas, including local files and read-only views. */
+body.fomo-shell.long-writing.compose-window #trayComposer footer,
+body.fomo-shell.long-writing:is(.note-window,.compose-window){
+ background-color:var(--writing-page)!important;
+}
+body.fomo-shell.long-writing #noteDate{font-size:12px;letter-spacing:.02em}
+body.fomo-shell.long-writing header :is(.writing-outline-toggle,.writing-window-tools summary,#writingReadEdit,#writingMode,#noteWritingMode) svg{width:16px;height:16px}
+body.fomo-shell.long-writing header .writing-outline-toggle[aria-expanded=true]{background:var(--writing-selected);color:var(--writing-accent)}
+body.fomo-shell.long-writing :is(.writing-sidebar-tabs,.writing-library-filters) button{border-radius:7px;min-height:29px}
+body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);color:var(--writing-ink);box-shadow:0 1px 3px #162e201c; font-weight:600}
+body.fomo-shell.long-writing .writing-library-filters button[aria-pressed=true],
+body.fomo-shell.long-writing .writing-library-rows button[aria-current=page],
+body.fomo-shell.long-writing .writing-files .item[aria-current=page]{color:var(--writing-accent);background:var(--writing-selected)}
+body.fomo-shell.long-writing .writing-library-rows .writing-library-title{font-weight:500;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-library-rows button[aria-current] .writing-library-title{color:inherit;font-weight:600}
+body.fomo-shell.long-writing .writing-outline :is(.writing-library,.writing-files) input[type=search]{
+ background:var(--writing-page);border:1px solid var(--writing-rule);border-radius:8px;padding:7px 10px;font-size:13px;
+}
+body.fomo-shell.long-writing .writing-outline input::placeholder{color:var(--writing-muted)}
+body.fomo-shell.long-writing :is(.writing-context-menu,.writing-search-bar,header .writing-window-tools>div){
+ background:var(--writing-popover);border-color:var(--writing-rule);box-shadow:var(--writing-shadow);border-radius:12px;
+}
+body.fomo-shell.long-writing :is(.writing-outline,header,.writing-search-bar,.writing-context-menu) :is(button,summary,input):focus-visible{outline:2px solid var(--writing-accent);outline-offset:-2px}
+body.fomo-shell.long-writing .material-placement button:first-of-type{background:var(--writing-selected);color:var(--writing-accent)}
+/* While using find, keep the overlay's tab and scroll position without obscuring matches. */
+@media(max-width:759px){
+ body.fomo-shell.long-writing.writing-search-open:has(.writing-search-bar:focus-within) .writing-outline{visibility:hidden}
+}

@@ -3,7 +3,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const composeURL=pathToFileURL(path.join(__dirname,'../dist/compose.html')).href;
 const {dialog,ipcMain}=require('electron');
-const {LocalFiles}=require('./local-files.cjs');
+const {LocalFiles,distinguish}=require('./local-files.cjs');
 const {fromMarkdown}=require('./writing-markdown.cjs');
 const validateDocument=text=>fromMarkdown(text,{tables:true,local:{key:'validation',links:new Map(),blocks:[]}});
 const filters=[{name:'Markdown',extensions:['md','markdown']}];
@@ -11,7 +11,7 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
   let owner,opening,queue=Promise.resolve(),index;
   const library=()=>index??=new LocalFiles(profile,dataDir,validateDocument).init().catch(error=>{index=null;throw error;});
   const isOpen=()=>!!owner&&!owner.isDestroyed();
-  async function open(id=null){
+  async function open(id=null,recovery=false){
     if(!canOpen())throw Error('请等待当前操作完成');
     const files=await library();
     if(!opening)opening=(async()=>{
@@ -24,8 +24,14 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
     if(!win||win.isDestroyed())throw Error('无法打开长文编辑器');
     if(win.isMinimized())win.restore();
     win.show();win.focus();
-    if(id&&(!results.has(id)||!files.isMounted(results.get(id))))throw Error('请重新添加文件夹后再打开');
-    win.webContents.send('local:open-result',id?files.entry(results.get(id)).id:null);
+    if(recovery){
+      if(!(await files.recovery()).some(r=>r.id===id))throw Error('草稿已更新，请刷新后再试');
+      win.webContents.send('local:open-result',id);
+    }else{
+      const file=results.get(id);
+      if(id&&(!file||!(files.isMounted(file)||files.book.recent.includes(file))))throw Error('访问权限已变化，请重新选择');
+      win.webContents.send('local:open-result',id?files.entry(file).id:null);
+    }
     return true;
   }
   // Main-window search receives display names and opaque ids only. Recheck the
@@ -40,6 +46,13 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
     const index=await new LocalFiles(profile,dataDir).init();
     const cancelled=()=>revision!==searchRevision||!canOpen();
     const rows=[];
+    for(const file of index.book.recent){
+      const row=index.entry(file);
+      if(!row.name.toLowerCase().includes(term.toLowerCase()))continue;
+      results.set(row.id,file);
+      rows.push({...row,location:path.basename(path.dirname(file))});
+      if(rows.length===100)break;
+    }
     let skipped=0,limited=false;
     for(const folder of index.book.roots){
       if(cancelled())return null;
@@ -54,11 +67,11 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
         if(results.has(row.id))continue;
         if(rows.length===100){limited=true;break;}
         results.set(row.id,row.path);
-        rows.push({id:row.id,name:row.name,location:path.join(root.name,row.relative)});
+        rows.push({...row,location:path.join(root.name,path.dirname(row.relative))});
       }
       if(rows.length>=100){limited=true;break;}
     }
-    return {rows,skipped,limited,roots:index.book.roots.length};
+    return {rows:distinguish(rows).map(({id,name,location,parent})=>({id,name,location:parent||location})),skipped,limited,roots:index.book.roots.length+index.book.recent.length};
   }
   async function openResult(id){
     const file=results.get(id);
@@ -155,9 +168,9 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
       queue=pending.catch(()=>{});
       return {value:await pending};
     }catch(error){
-      return {error:({ENOENT:'找不到原文件或目录，请检查路径',EACCES:'没有访问权限，请另存副本',EPERM:'文件只读或被占用，请另存副本',EEXIST:'名称已存在，请换一个名称',EXDEV:'跨磁盘移动请使用另存为',ENOSPC:'磁盘空间不足'})[error.code]||error.message};
+      return {error:({ENOENT:'找不到原文件或目录，请检查路径',EACCES:op==='open'?'无法访问目标文件，当前内容已保留':'没有访问权限，请另存副本',EPERM:'文件只读或被占用，请另存副本',EEXIST:'名称已存在，请换一个名称',EXDEV:'跨磁盘移动请使用另存为',ENOSPC:'磁盘空间不足'})[error.code]||error.message};
     }
   });
-  return {open,isOpen,search,openResult};
+  return {open,isOpen,search,openResult,recovery:async()=> (await library()).recovery(),resume:id=>open(id,true)};
 }
 module.exports={createLocalWorkspace};
