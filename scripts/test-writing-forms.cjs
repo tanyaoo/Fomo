@@ -53,7 +53,7 @@ if(typeof electron==='string'){
   await until(main,'document.querySelectorAll(".docline").length===0');
   await ev(main,'document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await until(main,'document.querySelectorAll(".docline").length===1');
-  await writing(main,'organize');assert.equal(await ev(main,'document.querySelector("#searchMenu").hidden'),true);await until(main,'document.querySelectorAll(".writing-candidates input").length===1');
+  await writing(main,'libraryMenu');await writing(main,'organize');assert.equal(await ev(main,'document.querySelector("#searchMenu").hidden'),true);await until(main,'document.querySelectorAll(".writing-candidates input").length===1');
   await click(main,'#selectWriting');await click(main,'#confirmWriting');await until(main,'document.querySelectorAll(".docline").length===2');
   assert.deepEqual(await memo(legacy),{...initial.memos.find(m=>m.id===legacy),form:'document'});
   await click(main,'#undoAction');await until(main,'document.querySelectorAll(".docline").length===1');
@@ -87,8 +87,12 @@ if(typeof electron==='string'){
   await writing(main,'open:'+short);note=await win('note');await until(note,'document.body.matches(".long-writing.note-editing")');
   await click(note,'#noteWritingMode');await until(note,'!document.body.classList.contains("long-writing")');
   await click(note,'#closeNote');await wait(()=>note.isDestroyed());assert.equal((await memo(short)).form,'document');
-  await writing(main,'demote:'+short);await wait(async()=>(await memo(short)).form==='note');
+  await writing(main,'rowMenu:'+short);await writing(main,'demote:'+short);await wait(async()=>(await memo(short)).form==='note');
   assert.equal((await memo(short)).content,saved.content);
+  await writing(main,'rowMenu:'+doc);await writing(main,'trashDoc:'+doc);await wait(async()=>(await memo(doc)).deleted);
+  await click(main,'[data-view=trash]');await click(main,'[data-id="'+doc+'"] [data-action=restore]');
+  await wait(async()=>!(await memo(doc)).deleted);
+  assert.equal((await memo(doc)).html,initial.memos[1].html);
   await writing(main,'short');await click(main,'[data-id="'+inline+'"] [data-action=edit]');
   await until(main,'!!document.querySelector("#composer.inline-composer")');
   await ev(main,'document.querySelector("#editor").memoEditor.setText("原位编辑未保存");document.querySelector("#editor").memoEditor.focusEnd()');
@@ -132,6 +136,18 @@ if(typeof electron==='string'){
   await until(main,'document.body.matches(".dark.documentList")&&document.querySelectorAll(".docline").length===4');
   assert.ok(await ev(main,'document.documentElement.scrollWidth<=innerWidth&&document.querySelector(".createDoc").getBoundingClientRect().right<=innerWidth'));
   await shot(main,'dark-narrow');
+  await writing(main,'rowMenu:'+doc);await writing(main,'renameDoc:'+doc);
+  await ev(main,'document.querySelector("#writingRename").value="写作节奏";document.querySelector("#confirmWritingRename").click()');
+  await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');
+  assert.match((await memo(doc)).html,/<p>第一段 #写作<\/p>/);
+  await writing(main,'short');
+  await until(main,'!document.querySelector(".composer-bottom").getClientRects().length');
+  await ev(main,'document.querySelector("#editor").focus();document.querySelector("#editor").memoEditor.insertText("随手记验收 #写作")');
+  await until(main,'!!document.querySelector(".composer-bottom").getClientRects().length');
+  await shot(main,'capture-dark');
+  await click(main,'#saveMemo');
+  await wait(async()=>(await state()).memos.some(m=>m.content==='随手记验收 #写作'&&m.form!=='document'));
+  assert.equal((await store.readComposeDraft()).content,'原有托盘草稿');
   console.log('PASS writing forms, history, undo, reclassification, recovery, compact view, inline and new drafts');app.exit(0);
  }).catch(async error=>{
   console.error(error);for(const w of BrowserWindow.getAllWindows())if(!w.isDestroyed())await shot(w,'fail-'+w.id).catch(()=>{});app.exit(1);

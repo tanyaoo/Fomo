@@ -144,9 +144,16 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  header.append(tabs);
  const fileTab=document.createElement('button');
  const outlineTab=document.createElement('button'),libraryTab=document.createElement('button');
- for(const [button,label] of [[outlineTab,'大纲'],[fileTab,'文件'],[libraryTab,'文稿']]){
+ for(const [button,label] of [[outlineTab,'大纲'],[libraryTab,'文档']]){
    button.type='button';button.textContent=label;tabs.append(button);
  }
+ const sources=document.createElement('div');
+ sources.className='writing-document-sources';sources.hidden=true;
+ sources.setAttribute('role','group');sources.setAttribute('aria-label','文档来源');
+ const noteSource=document.createElement('button');
+ noteSource.type=fileTab.type='button';
+ noteSource.textContent='Fomo 文稿';fileTab.textContent='本地 Markdown';
+ sources.append(noteSource,fileTab);panel.insertBefore(sources,library);
  const bridge=window.memoCompose||window.memoNote;
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
  let savedSidebar={};
@@ -481,14 +488,16 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    try{preferred=Number(localStorage.getItem(widthKey));}catch{}
    resizeRail(preferred);
    tools.hidden=showLibrary||showFiles||headings.length<10;
+   sources.hidden=!showLibrary&&!showFiles;
+   noteSource.setAttribute('aria-pressed',String(showLibrary));
    fileTab.setAttribute('aria-pressed',String(showFiles));
    if(files)files.side.hidden=!showFiles;
    document.body.classList.toggle('writing-library-open',showLibrary||showFiles);
    library.hidden=!showLibrary;nav.hidden=showLibrary||showFiles;welcome.hidden=nav.hidden||headings.length>0;
-   outlineTab.setAttribute('aria-pressed',String(!showLibrary&&!showFiles));libraryTab.setAttribute('aria-pressed',String(showLibrary));
+   outlineTab.setAttribute('aria-pressed',String(!showLibrary&&!showFiles));libraryTab.setAttribute('aria-pressed',String(showLibrary||showFiles));
    if(showFiles)files.refresh();else if(showLibrary)void loadLibrary();else refresh();
  };
- outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);
+ outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);noteSource.onclick=()=>showTab(true);
  outlineTab.setAttribute('aria-pressed','true');libraryTab.setAttribute('aria-pressed','false');
  let current=-1, jump=null;
  const foldPreference='fomo-writing-outline-folds';

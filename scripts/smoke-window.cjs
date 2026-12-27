@@ -28,7 +28,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     console.error('Isolated UI diagnostic: '+JSON.stringify(await evaluate(`({text:document.querySelector('#editor')?.textContent,model:document.querySelector('#editor')?.value,html:document.querySelector('#editor')?.innerHTML,count:document.querySelectorAll('.memo').length,disabled:document.querySelector('#saveMemo')?.disabled,status:document.querySelector('#noteStatus')?.textContent,toast:document.querySelector('#toast')?.textContent,open:document.querySelector('#dialog')?.open,dark:document.body.classList.contains('dark'),prompt:!!document.querySelector('#dialogDiscardPrompt'),theme:document.querySelector('#themeInput')?.value,pending:settingsPending,busy:busy,disabled:document.querySelector('#closeDialog')?.disabled})`)));
     throw Error('UI condition timed out: ' + code);
   }
-  await until('document.querySelector("#editor").isContentEditable && document.querySelector("#viewTitle").textContent === "全部内容"');
+  await until('document.querySelector("#editor").isContentEditable && document.querySelector("#viewTitle").textContent === "笔记"');
   assert.equal(await evaluate('typeof require'), 'undefined');
   assert.equal(window.webContents.getLastWebPreferences().sandbox, true);
   assert.equal(window.webContents.getLastWebPreferences().contextIsolation, true);
