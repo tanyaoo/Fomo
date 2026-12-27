@@ -10,7 +10,28 @@ if(typeof electron==='string'){
   for(let i=0;i<160;i++){win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('app/index.html'));if(win)break;await pause(35);}assert.ok(win);win.webContents.setBackgroundThrottling(false);win.setContentSize(1087,900);for(let i=0;i<160;i++){if(await ev('document.querySelectorAll("#memos .memo").length===32'))break;await pause(35);}
   let layout;for(let i=0;i<160;i++){await ev('document.querySelector("#memos").dispatchEvent(new Event("scroll"))');layout=await ev('(()=>{const list=document.querySelector("#memos"),thumb=document.querySelector("#memoScrollThumb"),r=thumb.getBoundingClientRect();return {width:r.width,height:r.height,expected:Math.min(list.clientHeight,Math.max(24,list.clientHeight**2/list.scrollHeight)),overflow:list.scrollHeight>list.clientHeight,horizontal:list.scrollWidth>list.clientWidth,hidden:thumb.hidden,overflowY:getComputedStyle(list).overflowY};})()');if(layout.width===5&&layout.overflow&&layout.horizontal===false)break;await pause(35);}assert.equal(layout.width,5,JSON.stringify(layout));assert.ok(Math.abs(layout.height-layout.expected)<1);assert.ok(layout.overflow);assert.equal(layout.horizontal,false);console.log('PASS: thumb is five pixels wide and proportional to visible content');
   await ev('document.querySelector("#memos").scrollTop=0;document.querySelector("#memos").dispatchEvent(new WheelEvent("wheel"))');await pause(70);const point=await ev('(()=>{const r=document.querySelector("#memoScrollThumb").getBoundingClientRect();return {x:Math.round(r.left+2),y:Math.round(r.top+8)};})()');
-  win.webContents.sendInputEvent({type:'mouseMove',...point});win.webContents.sendInputEvent({type:'mouseDown',...point,button:'left',clickCount:1});win.webContents.sendInputEvent({type:'mouseMove',x:point.x,y:point.y+100});win.webContents.sendInputEvent({type:'mouseUp',x:point.x,y:point.y+100,button:'left',clickCount:1});await pause(100);assert.ok(await ev('document.querySelector("#memos").scrollTop>20'));assert.equal(await ev('document.querySelector("#memoScrollThumb").classList.contains("dragging")'),false,'mouse release ends scrollbar dragging');console.log('PASS: dragging the proportional thumb scrolls the note list and releases');
+  assert.ok(await ev('document.querySelector("#memos .memo").getBoundingClientRect().right < '+point.x),'drag starts outside cards');
+  const mouse=(type,x,y,modifiers=[])=>win.webContents.sendInputEvent({type,x,y,button:'left',clickCount:1,modifiers});
+  mouse('mouseMove',point.x,point.y);
+  mouse('mouseDown',point.x,point.y);
+  await pause(50);
+  assert.ok(await ev('document.querySelector("#memoScrollThumb").classList.contains("dragging")'),'pressed thumb captures drag');
+  let top=0;
+  for(const delta of [25,60,100]){
+   mouse('mouseMove',point.x-32,point.y+delta,['leftButtonDown']);
+   let next=top;
+   for(let i=0;i<50&&next<=top;i++){
+    await pause(20);
+    next=await ev('document.querySelector("#memos").scrollTop');
+   }
+   assert.ok(next>top,'drag continues outside the thumb');top=next;
+  }
+  mouse('mouseUp',point.x-32,point.y+100);
+  await pause(100);
+  assert.equal(await ev('document.querySelector("#memoScrollThumb").classList.contains("dragging")'),false,'mouse release ends scrollbar dragging');
+  win.webContents.sendInputEvent({type:'mouseMove',x:point.x,y:point.y+150});await pause(60);
+  assert.equal(await ev('document.querySelector("#memos").scrollTop'),top,'released thumb stops scrolling');
+  console.log('PASS: proportional thumb captures off-track drags and releases');
   await ev('document.querySelector("#memoScrollThumb").dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}))');await pause(50);assert.ok(await ev('(()=>{const list=document.querySelector("#memos");return Math.abs(list.scrollTop-(list.scrollHeight-list.clientHeight))<2;})()'));await ev('document.querySelector("#memoScrollThumb").dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}))');assert.equal(await ev('document.querySelector("#memos").scrollTop'),0);console.log('PASS: the proportional thumb still reaches both ends');
   win.webContents.sendInputEvent({type:'mouseMove',x:60,y:80});await ev('document.querySelector("#memos").scrollTop+=100');await pause(70);assert.ok(await ev('document.querySelector("#memoScrollThumb").classList.contains("visible")'));console.log('PASS: scrolling reveals the proportional handle');
   fs.writeFileSync(path.join(directory,'scroll-visible.png'),(await win.webContents.capturePage()).toPNG());await ev('(()=>{const thumb=document.querySelector("#memoScrollThumb");thumb.style.pointerEvents="none";thumb.dispatchEvent(new PointerEvent("pointerleave"));})()');let status;for(let i=0;i<50;i++){await pause(100);status=await ev('(()=>{const t=document.querySelector("#memoScrollThumb");return {visible:t.classList.contains("visible"),dragging:t.classList.contains("dragging"),hover:t.matches(":hover")};})()');if(!status.visible)break;}assert.equal(status.visible,false,JSON.stringify(status));await ev('document.querySelector("#memoScrollThumb").style.pointerEvents=""');console.log('PASS: scrolling state clears after inactivity');

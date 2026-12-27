@@ -12,6 +12,7 @@ if(typeof electron==='string'){
  const now=new Date().toISOString(),longTitle='这是用于测试大纲长标题在窄侧栏中显示两行的真实测试文字';
  const html='<h1>写作视觉测试</h1><h2>'+longTitle+'</h2><h3>子章节</h3><p>'+('正文用于检验不同窗口宽度下的连续阅读。'.repeat(15))+'</p>'+Array.from({length:12},(_,n)=>`<h2>第 ${n+1} 节</h2><p>正常正文内容。</p>`).join('')+'<blockquote><p>引用内容</p></blockquote><pre data-language="js"><code>const long = '+('1 + '.repeat(45))+'2;</code></pre><table><tbody><tr><th>甲</th><th>乙</th></tr><tr><td>内容</td><td>内容</td></tr></tbody></table>';
  const notes=[{id,form:'document',content:'写作视觉测试\n'+longTitle+'\n子章节\n正文',html,created:now,updated:now,images:[],starred:true},...Array.from({length:64},(_,n)=>({id:'20261227070000-'+(n+16).toString(16).padStart(16,'0'),form:'document',content:'文稿 '+n+'\n'+('正文段落。'.repeat(40))+'独特关键词',html:'<h1>文稿 '+n+'</h1><p>'+('正文段落。'.repeat(40))+'独特关键词</p>',images:[],created:now,updated:new Date(Date.now()-86400000).toISOString()}))];
+ notes[1].html+='<h2>另一篇的章节</h2><p>用于验证双窗口。</p>';
  fs.writeFileSync(path.join(directory,'data/state.json'),JSON.stringify(Core.upgrade({memos:notes})));
  const file=path.join(directory,'真实拖入.md'),original='# 原生拖入 Markdown\n\n**保留原件**\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n';fs.writeFileSync(file,original);
  const ev=(win,code)=>win.webContents.executeJavaScript(code,true),pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -30,10 +31,24 @@ if(typeof electron==='string'){
   let peer;
   await wait(()=>peer=BrowserWindow.getAllWindows().find(w=>w!==note&&w.webContents.getURL().endsWith('/note.html')),'second note');
   await wait(()=>ev(peer,'!!document.querySelector(".writing-outline-toggle")'),'second outline');
-  await ev(peer,`localStorage.setItem('fomo-writing-outline-folds',JSON.stringify([['note:other',['h1']]]))`);
-  await ev(note,`[...document.querySelectorAll('.writing-outline nav button')].find(b=>b.title===${JSON.stringify(longTitle)}).querySelector('.writing-outline-disclosure').click()`);
+  const openOutline=async w=>{
+   await wait(()=>ev(w,'document.body.classList.contains("long-writing")&&!!document.querySelector("#noteContent h2")&&!!document.querySelector(".writing-outline-toggle")'),'outline ready');
+   await ev(w,'if(document.querySelector(".writing-outline").hidden)document.querySelector(".writing-outline-toggle").click()');
+   await wait(()=>ev(w,'!!document.querySelector(".writing-outline nav button[aria-expanded]")'),'foldable heading');
+  };
+  await openOutline(peer);
+  await Promise.all([
+   click(peer,'.writing-outline nav button[aria-expanded] .writing-outline-disclosure'),
+   ev(note,`[...document.querySelectorAll('.writing-outline nav button')].find(b=>b.title===${JSON.stringify(longTitle)}).querySelector('.writing-outline-disclosure').click()`)
+  ]);
   await wait(()=>ev(note,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')||'[]').some(([key,values])=>key==='note:${id}'&&values.some(v=>v.includes(${JSON.stringify(longTitle)})))`),'fold saved per document');
-  assert.ok(await ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')).some(([key,values])=>key==='note:other'&&values.includes('h1'))`),'fold changes preserve other windows');
+  await wait(()=>ev(note,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')).some(([key,values])=>key==='note:${notes[1].id}'&&values.length)`),'peer fold saved');
+  for(const w of [peer,note]){
+   const loaded=new Promise(resolve=>w.webContents.once('did-finish-load',resolve));
+   w.webContents.reload();await loaded;await openOutline(w);
+   await wait(()=>ev(w,'!!document.querySelector(\'.writing-outline nav button[aria-expanded="false"]\')'),'fold restored after reload');
+  }
+  note.focus();
   await ev(peer,`localStorage.setItem('fomo-writing-library-scroll', JSON.stringify({'favorites|other':135}))`);
   await click(note,'.writing-sidebar-tabs button:last-child');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length>=60'),'library');
   await wait(()=>ev(note,'(()=>{const r=document.querySelector(".writing-library-rows");return r.clientHeight>0&&r.scrollHeight>r.clientHeight&&r.getAttribute("aria-busy")==="false"})()'),'library layout');await ev(note,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))'); await ev(note,'document.querySelector(".writing-library-rows").scrollTop=260');await pause(180);const libraryTop=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(libraryTop>0,'scrollable library');
