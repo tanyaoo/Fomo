@@ -143,11 +143,11 @@ body.fomo-shell.long-writing :is(#newCompose,#composeNote){margin-left:10px}
 body.fomo-shell.long-writing :is(#writingMode,#noteWritingMode)[aria-pressed=true]{background:transparent;color:var(--writing-muted)}
 body.fomo-shell.long-writing :is(#writingSaveStatus,#noteSaveStatus){font-variant-numeric:tabular-nums}
 body.fomo-shell.long-writing .writing-outline{box-sizing:border-box;top:72px;left:max(20px,calc((100vw - 956px)/2));width:200px;max-height:calc(100dvh - 96px);padding:10px 4px;background:transparent;border:0;box-shadow:none;border-radius:10px;color:var(--writing-muted);font-size:13px}
-body.fomo-shell.long-writing .writing-outline>div{padding:0 8px 12px}
+body.fomo-shell.long-writing .writing-outline>div{padding:0 2px 9px;gap:4px}
 body.fomo-shell.long-writing .writing-outline>div strong{font-weight:500;font-size:12px}
 body.fomo-shell.long-writing .writing-outline nav button{position:relative;line-height:1.5;padding-block:7px}
 body.fomo-shell.long-writing .writing-outline nav button[aria-current]{color:var(--writing-accent);background:var(--writing-selected);font-weight:600}
-body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--writing-accent)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{content:'';position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--writing-accent)}
 @media(min-width:760px){
  body.fomo-shell.long-writing .writing-outline{top:52px;left:10px;width:var(--rail-width);container-type:inline-size;height:calc(100dvh - 64px);max-height:none;border-radius:12px;padding:10px 8px;background:var(--writing-rail)}
  body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,
@@ -184,16 +184,21 @@ body.fomo-shell.long-writing .writing-structure :is(button,summary):focus-visibl
 
 /* Shared auxiliary surfaces for long-form editing. */
 body.fomo-shell.long-writing .writing-search-bar{
- top:56px;right:16px;padding:10px 12px;border:1px solid var(--writing-rule);border-radius:10px;
- background:var(--writing-page);color:var(--writing-ink);box-shadow:0 4px 18px #0002;font-size:13px;
+ top:48px;left:12px;right:12px;width:auto;box-sizing:border-box;padding:4px 6px 6px;
+ background:var(--writing-page);color:var(--writing-ink);font-size:13px;
+ border:0;border-bottom:1px solid var(--writing-rule);border-radius:0;box-shadow:none;
 }
-body.fomo-shell.long-writing .writing-search-bar>div{gap:5px;margin-bottom:8px}
-body.fomo-shell.long-writing .writing-search-bar input:not([type=checkbox]){padding:7px 9px;border-color:var(--writing-rule);border-radius:6px;background:var(--writing-tint)}
-body.fomo-shell.long-writing .writing-search-bar [data-count]{min-width:42px;text-align:center;font-size:11px;color:var(--writing-muted);font-variant-numeric:tabular-nums}
-body.fomo-shell.long-writing .writing-search-bar button{min-height:28px;background:transparent;color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-search-bar input:not([type=checkbox]){
+ box-sizing:border-box;height:30px;padding:4px 9px;line-height:20px;color:var(--writing-ink);
+ border:1px solid transparent;border-radius:6px;background:var(--writing-tint)
+}
+body.fomo-shell.long-writing .writing-search-bar input::placeholder{color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-search-bar [data-count]{white-space:nowrap;min-width:42px;text-align:center;font-size:11px;color:var(--writing-muted);font-variant-numeric:tabular-nums}
+body.fomo-shell.long-writing .writing-search-bar button{min-height:28px;min-width:28px;background:transparent;color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-search-bar button:has(svg){display:grid;place-items:center;padding:0;width:28px;flex:none}
 body.fomo-shell.long-writing .writing-search-bar button:hover{background:var(--writing-tint);color:var(--writing-ink)}
 body.fomo-shell.long-writing .writing-search-bar button:disabled{opacity:.35}
-body.fomo-shell.long-writing .writing-search-bar :is(input,button):focus-visible{outline:2px solid var(--green);outline-offset:1px}
+
 body.fomo-shell.long-writing .writing-link-dialog{
  padding:24px;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:auto;
  border:1px solid var(--writing-rule);border-radius:14px;background:var(--writing-page);color:var(--writing-ink);
@@ -239,7 +244,7 @@ body.fomo-shell.long-writing :is(#noteDate,#charCount,#noteCharCount){color:var(
  body.fomo-shell.long-writing :is(.writing-outline,.writing-context-menu,.writing-search-bar,.writing-link-dialog[open]){animation:writing-surface-appear .12s ease-out}
  @keyframes writing-surface-appear{from{opacity:0}to{opacity:1}}
 }
-@media(max-width:480px){body.fomo-shell.long-writing .writing-search-bar{right:8px;width:calc(100vw - 16px);box-sizing:border-box;padding:8px}}
+
 
 body.fomo-shell.long-writing .writing-link-dialog [role=status]:not(:empty){color:#b54d46}
 body.fomo-shell.long-writing.dark .writing-link-dialog [role=status]:not(:empty){color:#edaaa1}
@@ -296,16 +301,12 @@ body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div.writing-header
 
 #finishNoteEditing{display:none!important}
 
-@media(max-width:759px){
- body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{
-  top:calc(60px + min(180px,30dvh));width:min(460px,calc(100vw - 24px));box-sizing:border-box;
- }
-}
+
 
 .writing-sidebar-tabs button[aria-pressed=true],.writing-library button[aria-pressed=true],.writing-library button:hover{background:var(--writing-tint);color:var(--writing-ink)}
 .writing-library :is(input,button):focus-visible,.writing-sidebar-tabs button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
-.writing-outline .writing-sidebar-tabs{display:flex;gap:3px;order:-1}
-.writing-outline .writing-sidebar-tabs button{padding:5px 8px}
+.writing-outline .writing-sidebar-tabs{display:flex;gap:2px;order:-1;flex:1;min-width:0}
+.writing-outline .writing-sidebar-tabs button{flex:1;white-space:nowrap;padding:4px 5px}
 .writing-outline :is(nav,section,p)[hidden]{display:none!important}
 .writing-library input{width:100%;box-sizing:border-box;border:1px solid var(--writing-rule);border-radius:6px;padding:6px 8px;background:var(--writing-page);color:var(--writing-ink);font:inherit}
 .writing-library-filters{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}
@@ -377,9 +378,9 @@ body.fomo-shell #writingReadEdit[hidden]{display:none!important}
  .writing-save-status:is([data-state=saving],[data-state=savingDisk])::before{content:"…"}
  .writing-save-status[data-state=pending]::before{content:"●"}
 }
-body.fomo-shell.long-writing .writing-search-bar{top:48px;left:12px;right:12px;width:auto;box-sizing:border-box;border-radius:0;border:0;border-bottom:1px solid var(--writing-rule);box-shadow:none;background:var(--writing-page);padding:8px 12px;animation:none}
-body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(48px + var(--writing-search-height,0px))}
-body.fomo-shell.note-window.long-writing.writing-search-open .note-window-content{margin-top:var(--writing-search-height,0px);height:calc(100dvh - 48px - var(--writing-search-height,0px))}
+body.fomo-shell.long-writing .writing-search-bar{animation:none}
+body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(54px + var(--writing-search-height,0px))}
+body.fomo-shell.note-window.long-writing.writing-search-open .note-window-content{margin-top:calc(6px + var(--writing-search-height,0px));height:calc(100dvh - 54px - var(--writing-search-height,0px))}
 body.fomo-shell.long-writing.writing-search-open .writing-outline{top:calc(54px + var(--writing-search-height,0px));max-height:calc(100dvh - 70px - var(--writing-search-height,0px))}
 body.fomo-shell.long-writing .writing-outline nav button[hidden]{display:none!important}
 .writing-outline-disclosure{display:inline-grid;place-items:center;width:20px;height:22px;vertical-align:middle;margin-left:-5px;margin-right:2px}
@@ -388,7 +389,7 @@ body.fomo-shell.long-writing .writing-outline nav button[hidden]{display:none!im
 ::highlight(writing-reading-hits){background:color-mix(in srgb,#4d9169 25%,transparent);color:inherit}
 ::highlight(writing-reading-current){background:#c5a447;color:#151914}
 
-body.fomo-shell.long-writing.writing-outline-open .writing-search-bar{top:48px;left:12px;right:12px;width:auto}
+
 body.fomo-shell.long-writing.writing-reading .writing-save-actions{display:none!important}
 
 
@@ -566,7 +567,7 @@ body.local-active .writing-header-actions #saveFile{order:30}
 .writing-files .file-problem:not(:empty){margin:6px 3px;color:#a13b32;overflow-wrap:anywhere}
 .dark .writing-files .file-problem:not(:empty){color:#ffa69c}
 .writing-files .file-list{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
-.writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
+.writing-files .file-controls{display:flex;align-items:center;gap:2px;color:var(--writing-muted);min-height:28px;margin:6px 0 3px;padding-left:6px}
 .writing-files>.file-controls{margin:0 0 6px;padding:0}
 .writing-files #quickOpen{color:var(--green);padding:4px 7px}
 .writing-files #quickOpen{margin-right:auto}
@@ -590,8 +591,8 @@ body.long-writing.dark .writing-files{--file-draft-color:#95caa4}
 .writing-files .item small{font-size:11px;color:var(--file-draft-color,#397354);margin-left:auto;white-space:nowrap}
 .writing-files .branch{padding-inline-start:9px;border-inline-start:1px solid var(--writing-rule);margin-inline-start:10px}
 .writing-files .folder:not(:hover,:focus-within) .actions{position:absolute;opacity:0;pointer-events:none}
-.writing-files [data-icon]{padding:5px;justify-content:center;color:var(--muted)}
-.writing-files .muted{padding:6px;color:var(--muted);font-size:11px}
+.writing-files [data-icon]{padding:5px;justify-content:center;color:var(--writing-muted)}
+.writing-files .muted{padding:6px;color:var(--writing-muted);font-size:11px}
 .file-dialogs dialog{background:var(--writing-page);color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:12px;padding:20px;max-width:calc(100vw - 64px);font-size:13px}
 .file-dialogs dialog::backdrop{background:#0004}
 .file-dialogs .row,.file-dialogs #versions:not([hidden]){display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
@@ -616,17 +617,19 @@ body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-
 body.fomo-shell.long-writing header :is(#closeCompose,#closeNote):hover{background:#c6443c;color:white}
 body.fomo-shell.long-writing header .writing-outline-toggle[aria-expanded=true]{background:var(--writing-selected);color:var(--writing-accent)}
 body.fomo-shell.long-writing :is(.writing-sidebar-tabs,.writing-library-filters) button{border-radius:7px;min-height:29px}
-body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);color:var(--writing-ink);box-shadow:0 1px 3px #162e201c; font-weight:600}
+body.fomo-shell.long-writing .writing-sidebar-tabs button:hover{background:var(--writing-tint)}
+body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);color:var(--writing-ink);box-shadow:0 1px 2px #162e2014; font-weight:600}
 body.fomo-shell.long-writing .writing-library-filters button[aria-pressed=true],
 body.fomo-shell.long-writing .writing-library-rows button[aria-current=page],
 body.fomo-shell.long-writing .writing-files .item[aria-current=page]{color:var(--writing-accent);background:var(--writing-selected)}
 body.fomo-shell.long-writing .writing-library-rows .writing-library-title{font-weight:500;color:var(--writing-ink)}
 body.fomo-shell.long-writing .writing-library-rows button[aria-current] .writing-library-title{color:inherit;font-weight:600}
-body.fomo-shell.long-writing .writing-outline :is(.writing-library,.writing-files) input[type=search]{
- background:var(--writing-page);border:1px solid var(--writing-rule);border-radius:8px;padding:7px 10px;font-size:13px;
+body.fomo-shell.long-writing .writing-outline input[type=search]{
+ background:var(--writing-page);color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:7px;
+ padding:4px 8px;box-sizing:border-box;height:30px;line-height:20px;font-size:13px;min-width:0;
 }
 body.fomo-shell.long-writing .writing-outline input::placeholder{color:var(--writing-muted)}
-body.fomo-shell.long-writing :is(.writing-context-menu,.writing-search-bar,header .writing-window-tools>div){
+body.fomo-shell.long-writing :is(.writing-context-menu,header .writing-window-tools>div){
  background:var(--writing-popover);border-color:var(--writing-rule);box-shadow:var(--writing-shadow);border-radius:12px;
 }
 body.fomo-shell.long-writing :is(.writing-outline,header,.writing-search-bar,.writing-context-menu) :is(button,summary,input):focus-visible{outline:2px solid var(--writing-accent);outline-offset:-2px}
@@ -648,16 +651,20 @@ body.fomo-shell.long-writing .material-placement button:first-of-type{background
  .writing-outline .writing-library-filters{flex-wrap:wrap}
 }
 .outline-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 2px 8px}
-.outline-tools input{width:0;flex:1;min-width:0;padding:6px 7px;border:0;border-radius:6px;color:var(--writing-ink);background:var(--writing-tint);font:inherit}
+.outline-tools input{width:0;flex:1;font:inherit}
 .outline-tools small{width:100%;padding:6px}
 body.fomo-shell.long-writing .writing-outline nav button.outline-match{background:var(--writing-selected);outline:1px solid var(--writing-accent);outline-offset:-1px}
-.outline-tools button{font-size:12px;padding:5px;color:inherit}
+body.fomo-shell.long-writing .outline-tools button{font-size:12px;min-height:28px;padding:4px 6px;color:var(--writing-muted)}
+.outline-tools button:enabled:hover{background:var(--writing-selected)}
+.outline-tools button:disabled{opacity:.55;cursor:default}
 .outline-copy{position:fixed;inset:auto;margin:0;padding:10px 14px;background:var(--writing-popover);box-shadow:var(--writing-shadow);border:1px solid var(--writing-rule);color:var(--writing-ink);border-radius:8px}
 .outline-copy:hover{background:var(--writing-selected)}
-body.fomo-shell.long-writing .writing-outline nav button[data-level="2"]:not([aria-current]){font-weight:500;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-outline nav button[data-level="2"]:not([aria-current]){font-weight:400;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-outline nav button:not([aria-current]):hover{background:color-mix(in srgb,var(--writing-ink) 6%,transparent)}
 
 body.fomo-shell.long-writing .writing-search-bar>div{margin:0;gap:4px}
-body.fomo-shell.long-writing .writing-search-bar [data-replace]{margin-top:6px}
+body.fomo-shell.long-writing .writing-search-bar [data-replace]{margin-top:4px;padding-left:32px}
+body.fomo-shell.long-writing :is(.writing-outline,.writing-search-bar) input:not([type=checkbox]):focus-visible{outline:1px solid var(--writing-accent);outline-offset:-1px;background:var(--writing-page)}
 body.fomo-shell.long-writing .writing-search-bar label{margin:0;position:relative;border-radius:5px;padding:4px 6px;cursor:pointer;color:var(--writing-muted)}
 .writing-search-bar label input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
 body.fomo-shell.long-writing .writing-search-bar label:has(:checked){color:var(--writing-accent);background:var(--writing-selected)}
@@ -668,8 +675,16 @@ body.long-writing .writing-search-hit{background:color-mix(in srgb,var(--writing
 body.long-writing .writing-search-current{background:#e6c360;color:#171909}
 ::highlight(writing-reading-current){background:#e6c360;color:#171909}
 @media(max-width:500px){
- body.fomo-shell.long-writing .writing-search-bar{padding-inline:4px}
+ body.fomo-shell.long-writing .writing-search-bar{padding-inline:0;left:8px;right:8px}
+ body.fomo-shell.long-writing .writing-search-bar>div{gap:2px}
+ body.fomo-shell.long-writing .writing-search-bar [data-replace]{padding-left:30px}
  body.fomo-shell.long-writing .writing-search-bar button{padding-inline:5px}
+}
+@media(max-width:340px){
+ body.fomo-shell.long-writing .writing-search-bar [data-replace]{padding-left:0}
+ body.fomo-shell.long-writing .writing-search-bar label{padding-inline:3px}
+ body.fomo-shell.long-writing .writing-search-bar [data-count]{min-width:0;font-size:11px}
+ body.fomo-shell.long-writing .writing-search-bar input:not([type=checkbox]){padding-inline:4px}
 }
 @media(prefers-reduced-motion:no-preference){
  body.long-writing header :is(.writing-window-tools summary,.writing-outline-toggle,#writingReadEdit,#writingMode,#noteWritingMode){transition:opacity .18s ease}
@@ -722,7 +737,8 @@ body.long-writing :is(.image-paragraph:hover,.image-paragraph:focus-within)+.wri
 .writing-files :is(.item,#recentFiles,.file-controls)[hidden]{display:none!important}
 
 /* Author feedback: optically small, uniform outline glyphs, not smaller click targets. */
-body.fomo-shell.long-writing{--writing-title-glyph:12px;--writing-native-glyph:11px}
+body.fomo-shell.long-writing{--writing-title-glyph:14px;--writing-native-glyph:12px}
+body.fomo-shell.long-writing header :is(#writingMode,#noteWritingMode){--writing-title-glyph:13px}
 body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#send,#saveNote,#saveFile,#writingReadEdit,#writingMode,#noteWritingMode) svg.writing-chrome-icon{width:var(--writing-title-glyph);height:var(--writing-title-glyph);flex:none;margin:0;fill:none;stroke:currentColor;stroke-width:1.32;stroke-linecap:round;stroke-linejoin:round;transform:none}
 body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-control,#closeCompose,#closeNote) svg.writing-chrome-icon{width:var(--writing-native-glyph);height:var(--writing-native-glyph);flex:none;margin:0;fill:none;stroke:currentColor;stroke-width:1.32;stroke-linecap:round;stroke-linejoin:round}
 body.fomo-shell.long-writing header .writing-header-actions .writing-chrome-icon .writing-chrome-fill{fill:currentColor;stroke:none}
