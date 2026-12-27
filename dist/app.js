@@ -78,7 +78,27 @@ function setupWriting(){
  document.body.classList.add('writing-enabled');
  $('#editorExpandBtn').innerHTML=writingGlyph('expandWriting');
  const nav=$('.nav-all-row');
- nav.insertAdjacentHTML('beforebegin',writingButton('short','短笔记','edit','nav-item writing-choice')+writingButton('docs','文稿','doc','nav-item writing-choice'));
+ const shortcuts=$('#quickFilters')||nav;
+ shortcuts.insertAdjacentHTML('afterend',writingButton('short','短笔记','menuEdit','nav-item writing-choice')+
+   '<div class="docs-entry">'+writingButton('docs','文稿','fileText','nav-item writing-choice')+
+   '<button type="button" class="new-writing" aria-label="新建文稿" title="新建文稿">'+writingGlyph('plus')+'</button></div>');
+ const entry=$('.docs-entry'),menu=document.createElement('div');
+ menu.className='docs-entry-menu';menu.popover='auto';
+ menu.innerHTML='<button>新建文稿</button><button>打开本地文件面板</button>';
+ document.body.append(menu);
+ entry.querySelector('.new-writing').onclick=menu.firstElementChild.onclick=async()=>{
+   try{if(!await desktop.newDocument())toast('暂时无法新建文稿');}catch(error){toast(error.message);}
+ };
+ menu.lastElementChild.onclick=()=>desktop.localWriting().catch(error=>toast(error.message));
+ entry.oncontextmenu=event=>{
+   event.preventDefault();
+   menu.showPopover();
+   const rect=entry.getBoundingClientRect();
+   menu.style.left=Math.max(4,Math.min(event.clientX||rect.left,innerWidth-menu.offsetWidth-6))+'px';
+   menu.style.top=Math.max(4,Math.min(event.clientY||rect.bottom,innerHeight-menu.offsetHeight-6))+'px';
+   menu.firstElementChild.focus();
+ };
+ menu.addEventListener('click',()=>menu.hidePopover());
  for(let n of document.querySelectorAll('.writing-choice')){let b=document.createElement('span');b.append(n.firstChild);n.prepend(b)}
  nav.querySelector('[data-view=all]').childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent='全部内容'});
  $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" hidden></nav>');
@@ -90,7 +110,7 @@ function setupWriting(){
   const [action,id]=button.dataset.writing.split(':');
   try{
    if(action==='short'||action==='docs'){setView('all','',{writingScope:action});return;}
-   if(action==='scope'){writingScope=id;libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
+   if(action==='scope'){if(!['all','short','docs'].includes(id))return;writingScope=id;try{localStorage.setItem('fomo.writingScope',writingScope);}catch{}libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='resumeLocal'){await desktop.resumeLocal(id);return;}
    if(action==='localResult'){await desktop.openLocalResult(id);return;}
@@ -422,16 +442,18 @@ editor.addEventListener('blur',event=>{if(!$('#selectionToolbar')?.contains(even
 function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)return;const rect=richEditor?.selectionRect?.();if(!rect||document.activeElement!==editor||richEditor.isComposing()||!$('#formatPopover').hidden||!$('#tagSuggestions').hidden){bar.hidden=true;return;}bar.hidden=false;const width=bar.offsetWidth,height=bar.offsetHeight,left=Math.max(8,Math.min(innerWidth-width-8,(rect.left+rect.right)/2-width/2));let top=rect.top-height-8;if(top<8)top=rect.bottom+8;bar.style.left=left+'px';bar.style.top=top+'px';syncFormatState();}
 // Thumb length reflects the visible fraction of the scrollable note list.
 {
- const list=$('#memos'),main=$('.main'),thumb=document.createElement('div');
- thumb.id='memoScrollThumb';thumb.className='memo-scroll-thumb';thumb.tabIndex=0;thumb.setAttribute('role','scrollbar');thumb.setAttribute('aria-label','滚动笔记列表');thumb.setAttribute('aria-controls','memos');thumb.setAttribute('aria-orientation','vertical');thumb.setAttribute('aria-valuemin','0');thumb.setAttribute('aria-valuemax','100');main.append(thumb);
+ const list=$('#memos'),shell=$('.app-shell'),thumb=document.createElement('div');
+ thumb.id='memoScrollThumb';thumb.className='memo-scroll-thumb';thumb.tabIndex=0;thumb.setAttribute('role','scrollbar');thumb.setAttribute('aria-label','滚动笔记列表');thumb.setAttribute('aria-controls','memos');thumb.setAttribute('aria-orientation','vertical');thumb.setAttribute('aria-valuemin','0');thumb.setAttribute('aria-valuemax','100');shell.append(thumb);
  let timer=null,frame=0,dragging=false;
  const hideLater=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!dragging&&!thumb.matches(':hover'))thumb.classList.remove('visible');},1100);};
  const reveal=()=>{if(thumb.hidden)return;thumb.classList.add('visible');hideLater();};
  function update(){
   frame=0;const track=list.clientHeight,scrollHeight=list.scrollHeight,max=scrollHeight-track,overflow=getComputedStyle(list).overflowY,hidden=max<=1||track<=0||!['auto','scroll'].includes(overflow);
   if(hidden){thumb.hidden=true;return;}
-  const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=main.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
-  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left-7)+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
+  const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=shell.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
+  // Five-pixel thumb plus its 4px hit slop / 5px focus outline must fit the viewport.
+  const desiredLeft=rect.right+(list.matches('.memo-list')&&!['review','random'].includes(view)?5:-7),viewportLeft=Math.max(0,Math.min(desiredLeft,document.documentElement.clientWidth-10));
+  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(viewportLeft-parent.left)+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
  }
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
  list.addEventListener('scroll',()=>{update();reveal();},{passive:true});list.addEventListener('wheel',reveal,{passive:true});list.addEventListener('mouseenter',reveal);list.addEventListener('load',schedule,true);
@@ -1077,7 +1099,7 @@ function bindSettingsSelects(){
 }
 function settingsMarkup(info,localFonts=[]){
  const native=!!info,p=MemoCore.displayPreferences(state.display);
- return `<div class="settings-layout"><nav class="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类"><button id="tabAppearance" role="tab" aria-selected="true" aria-controls="settingsAppearance">${icon('settings')}通用</button><button id="tabShortcuts" role="tab" aria-selected="false" aria-controls="settingsShortcuts" tabindex="-1">${icon('keyboard')}快捷键</button><button id="tabReview" role="tab" aria-selected="false" aria-controls="settingsReview" tabindex="-1">${icon('sparkles')}每日回顾</button><button id="tabMemo" role="tab" aria-selected="false" aria-controls="settingsMemo" tabindex="-1">${icon('notes')}笔记</button><button id="tabAi" role="tab" aria-selected="false" aria-controls="settingsAi" tabindex="-1">${icon('sparkles')}Fomo AI</button><button id="tabTransfer" role="tab" aria-selected="false" aria-controls="settingsTransfer" tabindex="-1">${icon('shuffle')}导入导出</button><button id="tabStorage" role="tab" aria-selected="false" aria-controls="settingsStorage" tabindex="-1">${icon('notes')}存储与备份</button><button id="tabAbout" role="tab" aria-selected="false" aria-controls="settingsAbout" tabindex="-1">${icon('help')}关于</button></nav><div class="settings-content">
+ return `<div class="settings-layout"><nav class="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类"><button id="tabAppearance" role="tab" aria-selected="true" aria-controls="settingsAppearance">${icon('settings')}通用</button><button id="tabShortcuts" role="tab" aria-selected="false" aria-controls="settingsShortcuts" tabindex="-1">${icon('keyboard')}快捷键</button><button id="tabReview" role="tab" aria-selected="false" aria-controls="settingsReview" tabindex="-1">${icon('clock')}每日回顾</button><button id="tabMemo" role="tab" aria-selected="false" aria-controls="settingsMemo" tabindex="-1">${icon('notes')}笔记</button><button id="tabAi" role="tab" aria-selected="false" aria-controls="settingsAi" tabindex="-1">${icon('sparkles')}Fomo AI</button><button id="tabTransfer" role="tab" aria-selected="false" aria-controls="settingsTransfer" tabindex="-1">${icon('transfer')}导入导出</button><button id="tabStorage" role="tab" aria-selected="false" aria-controls="settingsStorage" tabindex="-1">${icon('storage')}存储与备份</button><button id="tabAbout" role="tab" aria-selected="false" aria-controls="settingsAbout" tabindex="-1">${icon('help')}关于</button></nav><div class="settings-content">
  <section id="settingsAppearance" role="tabpanel" aria-labelledby="tabAppearance"><h3>通用</h3><p class="settings-caption">显示偏好</p><div class="settings-group"><div class="settings-row"><label for="themeInput">外观</label><select id="themeInput"><option value="light" ${state.theme==='light'?'selected':''}>浅色</option><option value="dark" ${state.theme==='dark'?'selected':''}>深色</option><option value="system" ${state.theme==='system'?'selected':''}>跟随系统</option></select></div><div class="settings-row"><label for="noteFontInput">字体</label><select id="noteFontInput">${[['default','默认'],['system','跟随系统'],...(p.font==='serif'?[['serif','衬线字体（旧版设置）']]:[])].map(([v,t])=>`<option value="${v}" ${p.font===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="settings-row"><label for="noteFontSizeInput">正文字体大小</label><select id="noteFontSizeInput">${[...new Set([13,14,15,16,20,24,28,p.fontSize])].sort((a,b)=>a-b).map(v=>`<option value="${v}" ${p.fontSize===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="settings-row"><label for="noteLineHeightInput">正文字体行高</label><select id="noteLineHeightInput">${[[1.6,'紧凑'],[1.8,'默认'],[2,'宽松'],...(p.lineHeight===2.2?[[2.2,'更宽松（旧版设置）']]:[])].map(([v,t])=>`<option value="${v}" ${p.lineHeight===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="settings-row"><label for="showHeatmapInput">显示热力图</label><input id="showHeatmapInput" type="checkbox" role="switch" ${p.showHeatmap?'checked':''}></div></div>${native?`<p class="settings-caption">客户端设置</p><div class="settings-group"><div class="settings-row"><label for="trayActionInput">托盘图标操作</label><select id="trayActionInput">${[["compose","新建笔记"],["main","打开 Fomo"],["agent","打开洞察"],["none","关闭"]].map(([v,t])=>`<option value="${v}" ${info.trayAction===v?"selected":""}>${t}</option>`).join('')}</select></div><div class="settings-row"><label for="newNoteAfterPublishInput">新建笔记窗口</label><select id="newNoteAfterPublishInput"><option value="show" ${info.newNoteCloseAfterPublish?'':'selected'}>发布后展示</option><option value="close" ${info.newNoteCloseAfterPublish?'selected':''}>发布后关闭</option></select></div><div class="settings-row"><label for="closeToTrayInput">关闭主窗口时最小化到托盘</label><input id="closeToTrayInput" type="checkbox" role="switch" ${info.closeToTray?'checked':''}></div><div class="settings-row"><div><label for="autoLaunchInput">开机自启</label>${!info.autoLaunchSupported?'<small class="settings-row-note">安装版 Windows 应用可设置</small>':''}</div><input id="autoLaunchInput" type="checkbox" role="switch" ${info.autoLaunch?'checked':''} ${!info.autoLaunchSupported?'disabled':''}></div></div>`:''}<p class="settings-caption">个人资料</p><div class="settings-group"><div class="settings-row"><label for="nameInput">显示名称</label><input id="nameInput" value="${escape(state.profile)}" maxlength="30"></div></div><p class="dialog-hint">外观与正文设置实时预览，点击保存后保留；禅定模式与客户端设置即时生效。</p><div class="dialog-actions"><button id="saveSettings" class="primary-button">保存设置</button></div></section>
  <section id="settingsMemo" role="tabpanel" aria-labelledby="tabMemo" hidden><h3>笔记</h3><p class="settings-caption">显示偏好</p><div class="settings-group"><div class="settings-row"><label for="showSourcesInput">显示笔记来源</label><input id="showSourcesInput" type="checkbox" role="switch" ${p.showSources?'checked':''}></div></div><p class="settings-caption">笔记</p><div class="settings-group"><div class="settings-row"><label for="collapseNotesInput">笔记折叠</label><input id="collapseNotesInput" type="checkbox" role="switch" ${p.collapseNotes?'checked':''}></div><div class="settings-row"><label for="collapseReferencesInput">引用/被引用折叠</label><input id="collapseReferencesInput" type="checkbox" role="switch" ${p.collapseReferences?'checked':''}></div><div class="settings-row"><div><label for="originalImageInput">原图上传</label><small class="settings-row-note">本地版始终保留原图</small></div><input id="originalImageInput" type="checkbox" role="switch" checked disabled></div><div class="settings-row"><label for="spellcheckInput">拼写检查</label><input id="spellcheckInput" type="checkbox" role="switch" ${p.spellcheck?'checked':''}></div><div class="settings-row"><label for="zenModeInput">禅定模式</label><input id="zenModeInput" type="checkbox" role="switch" ${zenModeEnabled?'checked':''}></div></div><p class="dialog-hint">笔记相关设置点击保存后生效；禅定模式即时生效。</p><div class="dialog-actions"><button id="saveNoteSettings" class="primary-button">保存设置</button></div></section><section id="settingsReview" role="tabpanel" aria-labelledby="tabReview" hidden>${reviewSettingsMarkup()}</section>
  <section id="settingsAi" role="tabpanel" aria-labelledby="tabAi" hidden>

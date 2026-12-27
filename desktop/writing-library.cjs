@@ -54,7 +54,7 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
   }else{
     rows=notes.filter(isDocument).filter(note=>filter!=='favorites'||note.starred)
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
-      .map(note=>({id:note.id,kind:'note',title:documentTitle(note),summary:note.content.replace(documentTitle(note),'').trim().slice(0,80),content:note.content,updated:note.updated||note.created}));
+      .map(note=>({id:note.id,kind:'note',title:documentTitle(note),summary:note.content.replace(documentTitle(note),'').trim().slice(0,80),content:note.content,updated:note.updated||note.created,starred:!!note.starred}));
   }
   if(filter==='recent'&&store.directory){
     const drafts=await listWriting(store,'drafts',term,Number.MAX_SAFE_INTEGER,state);
@@ -72,7 +72,13 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
   const requested=Number.isInteger(limit)?Math.max(60,limit):60;
   const count=filter==='drafts'?requested:Math.min(600,requested);
   if(filter==='drafts'&&limit===0)return {draftIds:rows.map(d=>d.baseId||d.id).filter(Boolean),rows:matches.map(({content,...row})=>row),failed};
-  return {failed,total:matches.length,rows:matches.slice(0,count).map(({content,...row})=>row)};
+  return {failed,total:matches.length,rows:matches.slice(0,count).map(({content,...row})=>{
+    if(term&&typeof content==='string'&&!row.title.toLocaleLowerCase().includes(term)&&!String(row.summary||'').toLocaleLowerCase().includes(term)){
+      const at=content.toLocaleLowerCase().indexOf(term);
+      if(at>=0){const start=Math.max(0,at-18),end=Math.min(content.length,at+term.length+55);row.summary=(start?'…':'')+content.slice(start,end)+(end<content.length?'…':'');}
+    }
+    return row;
+  })};
 
 }
 module.exports={listWriting,SESSION};

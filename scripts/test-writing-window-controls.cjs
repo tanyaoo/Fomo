@@ -70,11 +70,12 @@ if(!process.versions.electron){
    assert.ok(await ev(win,"document.querySelector('#writingMode,#noteWritingMode').getClientRects().length>0"),'mode toggle stays outside menu');
    assert.ok(await ev(win,"[...document.querySelectorAll('#newCompose,#composeNote,#pinCompose,#floatNote')].every(b=>!b.getClientRects().length)"),'secondary header actions hidden in long mode');
    await ev(win,"document.querySelector('.writing-window-tools').open=true");await pause(60);
-   assert.ok(await ev(win,"document.body.classList.contains('note-window')&&!document.body.classList.contains('note-editing')?document.querySelector('.writing-menu-stat').hidden:document.querySelector('.writing-menu-stat').textContent.startsWith('字数：')"),'menu word count has a label');
+   assert.ok(await ev(win,"document.body.classList.contains('note-window')&&!document.body.classList.contains('note-editing')?document.querySelector('.writing-menu-stat:not(.file-stats)').hidden:document.querySelector('.writing-menu-stat:not(.file-stats)').textContent.startsWith('字数：')"),'menu word count has a label');
+   assert.ok(await ev(win,`(()=>{const icons=[...document.querySelectorAll('header .writing-header-actions svg.writing-chrome-icon')].filter(svg=>svg.getClientRects().length);return icons.length>=6&&icons.every(svg=>{const r=svg.getBoundingClientRect(),b=svg.closest('button,summary').getBoundingClientRect();const size=svg.closest('.writing-window-control,.writing-close-button')?12:svg.dataset.chromeIcon==='compactWriting'?13:14;return r.width===size&&r.height===size&&b.width>=28&&b.height>=28&&svg.getAttribute('viewBox')==='0 0 16 16';})})()`),'lightweight shared glyphs retain button targets');
    assert.ok(await ev(win,"document.querySelector('#writingReadEdit').getBoundingClientRect().height>=28"),JSON.stringify(await ev(win,"(()=>{let b=document.querySelector('.writing-save-button');return {height:b.getBoundingClientRect().height,className:b.className,body:document.body.className};})()")));
    await ev(win,"document.querySelector('.writing-window-tools summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}))");
    assert.ok(await ev(win,"document.activeElement.matches('.writing-window-tools button')"),'keyboard enters more actions');
-   assert.ok(await ev(win,"[...document.querySelectorAll('.writing-menu-group button')].filter(b=>!b.hidden).every(b=>b.getBoundingClientRect().width>=150)"),'menu rows retain text width');
+   assert.ok(await ev(win,"[...document.querySelectorAll('.writing-menu-group:not(.file-actions) button')].filter(b=>!b.hidden).every(b=>b.getBoundingClientRect().width>=150)"),'menu rows retain text width');
    const pin=bridge==='memoCompose'?'pinCompose':'floatNote';
    await ev(win,`document.querySelector('[data-header-action=${pin}]').click()`);
    await wait(()=>win.isAlwaysOnTop(),'menu pins native window');
@@ -85,6 +86,12 @@ if(!process.versions.electron){
    const beforeFull=win.getBounds();
    await ev(win,"document.querySelector('[data-writing-action=fullscreen]').click()");
    await wait(()=>win.isFullScreen(),bridge+' fullscreen');
+   await wait(()=>ev(win,"document.body.classList.contains('writing-fullscreen')"),'fullscreen visual state');
+   await ev(win,`document.querySelector('${selector}').focus()`);
+   win.webContents.sendInputEvent({type:'mouseMove',x:350,y:200});
+   await wait(()=>ev(win,"Number(getComputedStyle(document.querySelector('.writing-window-control')).opacity)===0"),'fullscreen hides secondary window controls');
+   await ev(win,"document.querySelector('.writing-window-tools summary').focus()");
+   await wait(()=>ev(win,"Number(getComputedStyle(document.querySelector('.writing-window-control')).opacity)===1"),'keyboard focus restores fullscreen controls');
    await ev(win,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
    await wait(()=>!win.isFullScreen(),bridge+' escape fullscreen');
    await pause(250);assert.deepEqual(win.getBounds(),beforeFull);

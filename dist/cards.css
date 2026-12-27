@@ -1,9 +1,20 @@
 /* Note card presentation, shared by the desktop app and standalone preview. */
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list{padding-right:0}
+body.fomo-shell #sidebar .nav-item svg{width:var(--fomo-icon-nav,15px);height:var(--fomo-icon-nav,15px)}
+body.fomo-shell .memo-head button:not(.tag-link) svg{width:var(--fomo-icon-card,13px);height:var(--fomo-icon-card,13px)}
+body.fomo-shell #sidebar .docs-entry{position:relative;margin-bottom:9px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+body.fomo-shell #sidebar .docs-entry .nav-item{width:100%;padding-right:34px}
+.docs-entry .new-writing{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;color:var(--muted);background:transparent;opacity:0}
+.docs-entry:is(:hover,:focus-within) .new-writing{opacity:1}
+.docs-entry .new-writing:hover,.docs-entry-menu button:is(:hover,:focus-visible){background:var(--hover);color:var(--text)}
+.docs-entry .new-writing svg{width:13px;height:13px}
+.docs-entry-menu{position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0002;background:var(--surface);color:var(--text)}
+.docs-entry-menu button{display:block;width:100%;border:0;border-radius:6px;padding:7px 12px;background:none;color:inherit;font-size:13px;text-align:left}
 body.fomo-shell.dark {--memo-time-color:var(--reading-meta)}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card {padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card > [data-edit-slot] > .inline-composer {width:100%;box-sizing:border-box;margin:0}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list {gap:10px}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card) {padding:15px;border:0;border-radius:12px;min-height:0;background:var(--surface);box-shadow:0 0 4px rgba(0,0,0,.05);transition:background-color var(--motion-standard) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card) {padding:15px;border:0;border-radius:var(--fomo-radius-panel,12px);min-height:0;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.035);transition:background-color var(--motion-standard) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:hover {box-shadow:0 0 4px rgba(0,0,0,.05)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head {height:20px;min-height:20px;margin-bottom:10px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head-right {gap:10px;font-size:12px}
@@ -30,8 +41,8 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .me
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed {max-height:160px;overflow:hidden;mask-image:none}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after,
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {content:"";position:sticky;display:block;height:36px;width:100%;pointer-events:none;z-index:1}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after {bottom:0;margin-top:-36px;background:linear-gradient(transparent,var(--surface))}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {top:0;margin-bottom:-36px;background:linear-gradient(var(--surface),transparent)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed::after {bottom:0;margin-top:-36px;background:linear-gradient(transparent 0%,var(--surface) 38%,var(--surface) 100%)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.has-hidden-before::before {top:0;margin-bottom:-36px;background:linear-gradient(var(--surface) 0%,var(--surface) 62%,transparent 100%)}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-content.collapsed.no-hidden-after::after {display:none}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-footer.has-detail {margin-top:6px;min-height:28px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .expand-button {display:inline-flex;align-items:center;padding:3px 5px;margin-left:-6px;min-height:28px;font-family:inherit;font-size:12px;font-weight:400;line-height:20px;border-radius:8px;color:var(--tag);background:none}
@@ -1179,3 +1190,10 @@ body.fomo-shell .topbar .search-wrap kbd{display:none}
 @keyframes fomo-dialog-enter{from{opacity:0}to{opacity:1}}
 @keyframes fomo-backdrop-enter{from{opacity:0}to{opacity:1}}
 @keyframes fomo-feedback-enter{from{opacity:0}to{opacity:1}}
+
+/* Consistent card operations and image rhythm without changing list geometry. */
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head{align-items:center}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head button:not(.tag-link){border-radius:var(--fomo-radius-control,6px)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-images{gap:8px}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-images :is(button,img){border-radius:8px}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .expand-button{min-height:28px;align-items:center}

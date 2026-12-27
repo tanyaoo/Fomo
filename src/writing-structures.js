@@ -74,6 +74,14 @@ export function renderReadingStructures(root){
     const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('span');
     details.className='writing-footnote-reading';summary.textContent=dom.textContent;body.textContent=dom.dataset.body;
     details.append(summary,body);dom.replaceWith(details);
+    let preview=false,timer;
+    details.addEventListener('pointerenter',event=>{
+      if(event.pointerType!=='mouse'||details.open)return;
+      timer=setTimeout(()=>{preview=true;details.open=true;},180);
+    });
+    details.addEventListener('pointerleave',()=>{clearTimeout(timer);if(preview){preview=false;details.open=false;}});
+    summary.addEventListener('click',event=>{clearTimeout(timer);if(preview){event.preventDefault();preview=false;}});
+    details.addEventListener('keydown',event=>{if(event.key==='Escape'&&details.open){event.preventDefault();event.stopPropagation();preview=false;details.open=false;summary.focus({preventScroll:true});}},true);
     details.addEventListener('toggle',()=>{
       if(!details.open)return;
       body.style.left='0';body.style.right='auto';

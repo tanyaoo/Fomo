@@ -105,6 +105,12 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
         await fs.writeFile(file,'',{flag:'wx',mode:0o600});
         return files.open(file);
       }
+      case 'drop':{
+        if(typeof p.file!=='string'||!path.isAbsolute(p.file)||!['.md','.markdown'].includes(path.extname(p.file).toLowerCase()))throw Error('请选择 .md 或 .markdown 文件');
+        const result=await files.open(p.file);
+        if(result.missing)throw Error('文件已移动');
+        return result;
+      }
       case 'open':{
         const file=p.id?files.lookup(p.id):await pick();
         if(!file)return null;
@@ -151,13 +157,13 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
     if(!browsing&&isOpen()&&owner!==win){
       owner.focus();throw Error('请先在另一个长文窗口关闭本地文件');
     }
-    if(!browsing&&!['open','new'].includes(op)&&owner!==win)throw Error('请先打开文件');
+    if(!browsing&&!['open','new','drop'].includes(op)&&owner!==win)throw Error('请先打开文件');
     const value=await perform(win,files,op,p);
-    if(op==='close')owner=null;else if(['open','new'].includes(op)&&value)owner=win;
+    if(op==='close')owner=null;else if(['open','new','drop'].includes(op)&&value)owner=win;
     return value;
   }
   const lastSearch=new WeakMap();
-  ipcMain.handle('local:action',async(event,op,p={})=>{
+  async function dispatch(event,op,p={}){
     const win=hosts().find(h=>h.longMode&&h.window&&!h.window.isDestroyed()&&h.window.webContents===event.sender)?.window;
     if(!win||event.senderFrame!==event.sender.mainFrame||!['fomo://app/note.html',composeURL].includes(event.senderFrame.url.split('?')[0]))throw Error('拒绝外部访问');
     try{
@@ -170,7 +176,9 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
     }catch(error){
       return {error:({ENOENT:'找不到原文件或目录，请检查路径',EACCES:op==='open'?'无法访问目标文件，当前内容已保留':'没有访问权限，请另存副本',EPERM:'文件只读或被占用，请另存副本',EEXIST:'名称已存在，请换一个名称',EXDEV:'跨磁盘移动请使用另存为',ENOSPC:'磁盘空间不足'})[error.code]||error.message};
     }
-  });
+  }
+  ipcMain.handle('local:action',(event,op,p={})=>op==='drop'?{error:'请直接拖入本地文件'}:dispatch(event,op,p));
+  ipcMain.handle('local:drop',(event,file)=>dispatch(event,'drop',{file}));
   return {open,isOpen,search,openResult,recovery:async()=> (await library()).recovery(),resume:id=>open(id,true)};
 }
 module.exports={createLocalWorkspace};

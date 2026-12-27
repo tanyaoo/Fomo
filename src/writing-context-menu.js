@@ -135,7 +135,13 @@ export function installMenuNavigation(menu,editor){
   function show(x,y,keyboard){
     closeGroup();menu.hidden=false;menu.scrollTop=0;
     menu.style.left=clamp(x,menu.offsetWidth,innerWidth)+'px';
-    menu.style.top=clamp(y,menu.offsetHeight,innerHeight)+'px';
+    let top=clamp(y,menu.offsetHeight,innerHeight);
+    const selected=editor.selectionRect?.(),left=parseFloat(menu.style.left);
+    if(selected&&left<selected.right&&left+menu.offsetWidth>selected.left&&top<selected.bottom&&top+menu.offsetHeight>selected.top){
+      if(selected.bottom+6+menu.offsetHeight<=innerHeight-8)top=selected.bottom+6;
+      else if(selected.top-6-menu.offsetHeight>=8)top=selected.top-6-menu.offsetHeight;
+    }
+    menu.style.top=top+'px';
     // Both panels share the same width. Choose the side before displaying the arrows.
     const root=menu.getBoundingClientRect();
     menu.dataset.side=root.right+root.width<=innerWidth-8?'right':root.left>=root.width+8?'left':'inside';

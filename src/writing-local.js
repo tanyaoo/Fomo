@@ -1,3 +1,4 @@
+import {readPreference,updatePreference} from './writing-preferences.js';
 import {fromMarkdown,toMarkdown} from './writing-markdown.cjs';
 import {setWritingSaveStatus} from './writing-save-status.js';
 import {writingSaveIcon} from './writing-window-controls.js';
@@ -62,7 +63,20 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   let previous,model,busy=false,timer,revision=0,requested;
   let retrySaveAs=false;
   const fileSessions=new Map();
-  const expanded=new Set();
+  const folderPreference='fomo-writing-expanded-folders';
+  const folderSet=keys=>new Set(Array.isArray(keys)?keys.slice(-128).filter(id=>typeof id==='string'):[]);
+  let expanded=folderSet(readPreference(folderPreference));
+  window.addEventListener('storage',event=>{
+    if(event.key===folderPreference)expanded=folderSet(readPreference(folderPreference));
+  });
+  function rememberFolder(id,open=true){
+    if(open)expanded.add(id);else expanded.delete(id);
+    updatePreference(folderPreference,stored=>{
+      const ids=folderSet(stored);
+      if(open)ids.add(id);else ids.delete(id);
+      return [...ids].slice(-128);
+    });
+  }
   const messageHost=$('#status,#noteWindowStatus');
   let lastNotice='';
   async function api(op,data={}){
@@ -112,18 +126,30 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   function recent(){
     if(!library)return;
     const root=$('#recentFiles'),q=$('#fileQuery').value.trim().toLowerCase();
-    root.replaceChildren();
+    root.hidden=false;root.previousElementSibling.hidden=false;root.replaceChildren();
     if(library.untitled&&!q)root.append(item({path:null,name:'未命名.md',draft:true}));
     const rows=library.recent.filter(r=>r.name.toLowerCase().includes(q)||(r.parent||'').toLowerCase().includes(q));
     function more(start){
       for(const row of rows.slice(start,start+12))root.append(item(row));
       if(rows.length>start+12){
         const b=document.createElement('button');b.textContent='显示更多';
-        b.onclick=()=>{b.remove();more(start+12);};root.append(b);
+        b.onclick=()=>{b.remove();more(start+12);if(q)dedupeSearchRecent();};root.append(b);
       }
     }
     more(0);
     if(!root.children.length)message(root,q?'无匹配文件':'还没有打开过文件');
+  }
+  function dedupeSearchRecent(){
+    if(!query.value.trim())return;
+    const recent=$('#recentFiles'),key=p=>String(p||'').replaceAll('\\','/').toLocaleLowerCase();
+    const visible=new Map([...$('#tree').querySelectorAll('.item[data-path]:not([aria-expanded])')].filter(b=>b.getClientRects().length).map(b=>[key(b.dataset.path),b]));
+    let duplicates=0;
+    for(const b of recent.querySelectorAll('.item[data-path]')){
+      const target=visible.get(key(b.dataset.path)),focused=b===document.activeElement;b.hidden=!!target;
+      if(target){duplicates++;if(focused)target.focus({preventScroll:true});}
+    }
+    const hide=duplicates>0&&!recent.querySelector('button:not([hidden])');
+    recent.hidden=hide;recent.previousElementSibling.hidden=hide;
   }
   function folder(node,row,root,query,token){
     const bar=document.createElement('div'),branch=document.createElement('div'),actions=document.createElement('div');
@@ -135,7 +161,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         $('#folderDialog').onclose=()=>{
           if($('#folderDialog').returnValue==='ok')run(async()=>{
             await api('folder',{id:row.id,name:$('#folderName').value.trim()});
-            expanded.add(row.id);tree();
+            rememberFolder(row.id);tree();
           });
         };
       }));
@@ -148,7 +174,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     async function show(open){
       const n=++generation;
       branch.hidden=!open;branch.replaceChildren();label.setAttribute('aria-expanded',String(open));
-      if(!open)return;
+      if(!open){if(query)dedupeSearchRecent();return;}
       message(branch,'读取中…');
       try{
         const result=await api('list',{id:row.id,query,seq:token});
@@ -162,6 +188,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
             if(child.dir)folder(branch,child,false,'',token);
             else branch.append(item(child,query?child.relative:child.name));
           }
+          if(query)dedupeSearchRecent();
           if(result.rows.length>start+100){
             const b=document.createElement('button');b.textContent='显示更多';
             b.onclick=()=>{b.remove();page(start+100);};branch.append(b);
@@ -170,13 +197,13 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
         page(0);
       }catch(e){if(n===generation){branch.replaceChildren();message(branch,e.message);}}
     }
-    label.onclick=()=>{const open=branch.hidden;if(open)expanded.add(row.id);else expanded.delete(row.id);show(open);};
+    label.onclick=()=>{const open=branch.hidden;if(!query)rememberFolder(row.id,open);show(open);};
     show(!!query||expanded.has(row.id));
   }
   function tree(){
     if(!library)return;
     const root=$('#tree'),q=$('#fileQuery').value.trim();
-    root.replaceChildren();seq++;
+    root.replaceChildren();seq++;if(q)dedupeSearchRecent();
     if(!library.roots.length)message(root,'添加文件夹以浏览 .md 文件');
     for(const row of library.roots)folder(root,row,true,q,seq);
   }
@@ -187,6 +214,14 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   query.oninput=()=>{problem.textContent='';clearTimeout(searchTimer);recent();$('#tree').replaceChildren();seq++;searchTimer=setTimeout(tree,150);};
   side.addEventListener('keydown',event=>{
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Escape'&&event.target===query&&query.value){
+      event.preventDefault();event.stopPropagation();query.value='';query.oninput();return;
+    }
+    if(event.target.matches('.folder>.item')&&['ArrowLeft','ArrowRight'].includes(event.key)){
+      event.preventDefault();
+      if((event.key==='ArrowRight')!==(event.target.getAttribute('aria-expanded')==='true'))event.target.click();
+      return;
+    }
     if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
     const items=[...side.querySelectorAll('#recentFiles .item'),...side.querySelectorAll('#tree .branch .item')].filter(b=>b.offsetWidth&&!b.hasAttribute('aria-expanded'));
     if(event.target!==query&&!items.includes(event.target))return;
@@ -365,7 +400,12 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     try{
       if(doc)rememberFile(await checkpoint(true));
       else await beforeOpenWriting();
-      const result=await api(op,data);
+      let result;
+      if(op==='drop'){
+        const opened=await window.localFiles.openDropped(data.file);
+        if(opened.error)throw Error(opened.error);
+        result=opened.value;
+      }else result=await api(op,data);
       if(op==='close'||result)$('.writing-search-bar:not([hidden]) [data-close]')?.click();
       if(op==='close'){
         if(innerWidth<760&&!panel.hidden)close();
@@ -404,6 +444,27 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     });
   }
   $('#quickOpen').onclick=()=>switchTo('open');
+  function clearDrop(){side.classList.remove('is-file-drop');}
+  side.addEventListener('dragover',event=>{
+    if(!enabled()||busy||!event.dataTransfer?.types.includes('Files'))return;
+    event.preventDefault();event.dataTransfer.dropEffect='copy';side.classList.add('is-file-drop');
+  });
+  side.addEventListener('dragleave',event=>{if(!side.contains(event.relatedTarget))clearDrop();});
+  document.addEventListener('dragend',clearDrop,true);
+  document.addEventListener('drop',event=>{
+    clearDrop();
+    if(!enabled()||!event.dataTransfer?.files.length)return;
+    const all=[...event.dataTransfer.files],files=all.filter(file=>/\.(?:md|markdown)$/i.test(file.name));
+    if(!files.length){if(side.contains(event.target)){event.preventDefault();notice('请拖入 Markdown 文件');}return;}
+    event.preventDefault();event.stopImmediatePropagation();
+    if(files.length!==1||all.length!==1){notice('一次可以打开一个 Markdown 文件');return;}
+    if(busy||editor.isComposing()){notice('请等待当前编辑操作完成后再打开文件');return;}
+    if(!window.localFiles.openDropped){notice('开发版后台需要重新启动以打开拖入文件');return;}
+    void switchTo('drop',{file:files[0]});
+  },true);
+  document.addEventListener('dragover',event=>{
+    if(enabled()&&event.dataTransfer?.types.includes('Files'))event.preventDefault();
+  },true);
   $('#create').onclick=()=>switchTo('new',{create:true});
   fileStatus.onclick=()=>{
     if(fileStatus.dataset.state==='saveError')save(retrySaveAs);
@@ -415,7 +476,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   $('#saveAsFile').onclick=()=>save(true);
   $('#add').onclick=()=>run(async()=>{
     const root=await api('mount');
-    if(root){expanded.add(root.id);$('#fileQuery').value='';await refresh();}
+    if(root){rememberFolder(root.id);$('#fileQuery').value='';await refresh();}
   });
   $('#moveFile').onclick=()=>run(async()=>{
     await checkpoint(true);
@@ -474,6 +535,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     get images(){return model?.images;},
     side,refresh:()=>refresh().catch(e=>notice(e.message)),
     get active(){return !!doc;},
+    get outlineKey(){return doc?doc.path||'untitled':null;},
     async leave(){
       if(busy){notice('正在处理文件，请稍后再试');return false;}
       if(!doc)return true;

@@ -1,3 +1,5 @@
+import {readPreference,updatePreference} from './writing-preferences.js';
+
 export function createReadingSearch(root,scroller){
  let query='',caseSensitive=false,matches=[],active=-1,truncated=false;
  const paint=()=>{
@@ -48,9 +50,15 @@ export function createReadingSearch(root,scroller){
 
 export function captureWritingPosition(scroller, root) {
   const top=scroller.getBoundingClientRect().top;
-  const blocks=[...(root?.children||[])].filter(node=>node.getBoundingClientRect().height>0);
-  const index=blocks.findIndex(node=>node.getBoundingClientRect().bottom>top+1);
-  const block=blocks[index],rect=block?.getBoundingClientRect();
+  const blocks=root?.children||[];
+  let index=-1,block,rect;
+  for(const node of blocks){
+    const bounds=node.getBoundingClientRect();
+    if(!bounds.height)continue;
+    index++;
+    if(bounds.bottom>top+1){block=node;rect=bounds;break;}
+  }
+  if(!block)index=-1;
   return {block,index,offset:rect?(top-rect.top)/rect.height:0,scrollTop:scroller.scrollTop};
 }
 
@@ -65,6 +73,21 @@ export function restoreWritingPosition(scroller, root, position) {
 export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplace=enabled}){
  const bar=document.createElement('section');bar.className='writing-search-bar';bar.hidden=true;bar.setAttribute('role','search');bar.setAttribute('aria-label','当前文章查找与替换');
  bar.innerHTML='<div><input name="query" aria-label="查找内容" maxlength="2000" placeholder="在当前文章中查找"><span data-count role="status" aria-live="polite"></span><button type="button" data-prev aria-label="上一处" title="上一处（Shift+Enter）"></button><button type="button" data-next aria-label="下一处" title="下一处（Enter）"></button><button type="button" data-close aria-label="关闭查找" title="关闭（Esc）"></button></div><div data-replace hidden><input name="replacement" aria-label="替换为" placeholder="替换为"><button type="button" data-one>替换</button><button type="button" data-all>全部替换</button></div><label><input type="checkbox" name="caseSensitive">区分大小写</label><span data-result role="status"></span>';
+ const row=bar.firstElementChild,replaceRow=bar.querySelector('[data-replace]');
+ const toggleReplace=document.createElement('button');
+ toggleReplace.type='button';toggleReplace.innerHTML=window.memoIcons.down;
+ toggleReplace.title='展开或收起替换（Ctrl+H）';toggleReplace.setAttribute('aria-label','替换');
+ row.prepend(toggleReplace);
+ const caseLabel=bar.querySelector('label');
+ caseLabel.lastChild.textContent='Aa';
+ caseLabel.title='区分大小写';caseLabel.firstChild.setAttribute('aria-label',caseLabel.title);
+ row.insertBefore(caseLabel,row.querySelector('[data-prev]'));
+ function setReplace(expand){
+   toggleReplace.hidden=!canReplace();
+   replaceRow.hidden=!expand||toggleReplace.hidden;
+   toggleReplace.setAttribute('aria-expanded',String(!replaceRow.hidden));
+ }
+ toggleReplace.onclick=()=>{setReplace(replaceRow.hidden);layout();(replaceRow.hidden?query:replacement).focus();};
  document.body.append(bar);let timer,originalSelection;
  const scroller=element.closest('.note-window-content')||element;
  const content=()=>scroller.querySelector('#noteContent:not([hidden])')||element.querySelector('.ProseMirror')||element;
@@ -81,19 +104,20 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  const refresh=()=>{if(bar.hidden)return;const found=editor.searchState();bar.querySelector('[data-count]').textContent=(found.active<0?0:found.active+1)+' / '+found.count+(found.truncated?'+':'');for(const b of bar.querySelectorAll('[data-prev],[data-next],[data-one],[data-all]'))b.disabled=!found.count;};
  const apply=()=>{clearTimeout(timer);editor.setSearch(query.value,sensitive.checked);bar.querySelector('[data-result]').textContent='';refresh();};
  const close=()=>{clearTimeout(timer);const found=editor.searchState();bar.hidden=true;layout();editor.setSearch('');if(!found.count)editor.restoreSelection(originalSelection);const scroll=element.closest('.note-window-content')||element,top=scroll.scrollTop;editor.focus();scroll.scrollTop=top;};
- const open=(replace=false)=>{if(!enabled())return;menu.hidden=true;if(bar.hidden){originalSelection=editor.getSelection();const text=editor.selectedText();if(text&&!/[\n\ufffc]/.test(text)&&text.length<=2000)query.value=text;}bar.hidden=false;bar.querySelector('[data-replace]').hidden=!replace||!canReplace();layout();apply();query.focus();query.select();};
- query.oninput=()=>{clearTimeout(timer);timer=setTimeout(apply,80);};sensitive.onchange=apply;
+ const open=(replace=false)=>{if(!enabled())return;menu.hidden=true;if(bar.hidden){originalSelection=editor.getSelection();const text=editor.selectedText();if(text&&!/[\n\ufffc]/.test(text)&&text.length<=2000)query.value=text;}bar.hidden=false;toolPanel.parentElement.open=false;setReplace(replace);layout();apply();query.focus();query.select();};
+ query.oninput=e=>{clearTimeout(timer);if(!e.isComposing)timer=setTimeout(apply,80);};
+ query.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(apply,80);};sensitive.onchange=apply;
  bar.querySelector('[data-close]').onclick=close;bar.querySelector('[data-prev]').onclick=()=>{editor.nextSearch(-1);refresh();};bar.querySelector('[data-next]').onclick=()=>{editor.nextSearch(1);refresh();};
  for(const [selector,all]of [['[data-one]',false],['[data-all]',true]])bar.querySelector(selector).onclick=()=>{if(!canReplace())return;if(editor.searchState().query!==query.value)apply();const count=editor.replaceSearch(replacement.value,all);bar.querySelector('[data-result]').textContent=count===false?'替换未完成，原文已保留':'已替换 '+count+' 处';refresh();};
- bar.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();clearTimeout(timer);if(editor.searchState().query!==query.value)apply();editor.nextSearch(e.shiftKey?-1:1);refresh();}};
+ bar.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();e.stopPropagation();clearTimeout(timer);if(editor.searchState().query!==query.value)apply();editor.nextSearch(e.shiftKey?-1:1);refresh();}};
  element.addEventListener('writing-search-change',refresh);
  element.addEventListener('writing-document-change',()=>{
    if(bar.hidden)return;
    if(!enabled()){close();return;}
-   if(!canReplace())bar.querySelector('[data-replace]').hidden=true;
+   setReplace(!replaceRow.hidden);
    apply();
  });
- document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!bar.hidden&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
+ document.addEventListener('keydown',e=>{if(!enabled()||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&!e.target.closest?.('.writing-outline')&&!bar.hidden&&menu.hidden&&!toolPanel.parentElement.open&&!document.querySelector(':popover-open')){e.preventDefault();e.stopImmediatePropagation();close();return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const key=e.key.toLowerCase();if(key==='f'||key==='h'){e.preventDefault();e.stopPropagation();open(key==='h');}},true);
  for(const [action,label,replace] of [['find','查找',false],['replace','替换',true]]){
   const button=document.createElement('button');button.type='button';button.dataset.writingAction=action;button.textContent=label;
   const hint=document.createElement('kbd');hint.textContent=replace?'Ctrl+H':'Ctrl+F';button.append(hint);
@@ -104,7 +128,7 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  return {open,close};
 }
 
-export function createOutline(element,editor,{enabled,canInsert,editorView,installFiles,beforeOpenWriting=()=>Promise.resolve()}){
+export function createOutline(element,editor,{enabled,canInsert,editorView,installFiles,beforeOpenWriting=()=>Promise.resolve(),documentKey=()=>null}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
  const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲、文件与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML='<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M8 3v14"/></svg>';mode.closest('header').prepend(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
@@ -131,6 +155,35 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
  query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
  let documentQuery=query.value;
+ const scrollPreference='fomo-writing-library-scroll';
+ let displayedKey=null,scrollDirty=false;
+ let scrollTimer,restoringScroll=false;
+ const scrollKey=()=>filter+'|'+query.value.trim().slice(0,200);
+ function rememberScroll(){
+   if(!displayedKey||restoringScroll||library.hidden||!rows.clientHeight||!scrollDirty)return;
+   scrollDirty=false;
+   const key=displayedKey,top=rows.scrollTop;
+   updatePreference(scrollPreference,stored=>{
+     const prefs=Object.assign(Object.create(null),stored);
+     delete prefs[key];prefs[key]=top;
+     return Object.fromEntries(Object.entries(prefs).slice(-24));
+   });
+ }
+ rows.addEventListener('scroll',()=>{if(restoringScroll)return;scrollDirty=true;clearTimeout(scrollTimer);scrollTimer=setTimeout(rememberScroll,100);},{passive:true});
+ window.addEventListener('pagehide',rememberScroll);
+ function highlight(node,text,term){
+   text=String(text||'');term=term.trim();
+   if(!term){node.textContent=text;return;}
+   const lower=text.toLocaleLowerCase(),needle=term.toLocaleLowerCase();let start=0,at;
+   while((at=lower.indexOf(needle,start))>=0){node.append(document.createTextNode(text.slice(start,at)));const mark=document.createElement('mark');mark.textContent=text.slice(at,at+term.length);node.append(mark);start=at+term.length;}
+   node.append(document.createTextNode(text.slice(start)));
+ }
+ function relativeTime(value){
+   const ms=Date.parse(value);if(!Number.isFinite(ms))return '';
+   const minutes=Math.max(0,Math.floor((Date.now()-ms)/60000));
+   if(minutes<1)return '刚刚';if(minutes<60)return minutes+' 分钟前';if(minutes<1440)return Math.floor(minutes/60)+' 小时前';if(minutes<10080)return Math.floor(minutes/1440)+' 天前';
+   return new Date(ms).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric',...(new Date(ms).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
+ }
  const remember=()=>{
    if(filter==='materials'){materialQuery=query.value;return;}
    documentQuery=query.value;
@@ -215,7 +268,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    return group;
  }
  async function loadLibrary(){
-   const revision=++request,focused=document.activeElement?.dataset.writingKey;
+   const revision=++request,focused=document.activeElement?.dataset.writingKey,key=scrollKey(),top=key===displayedKey&&!library.hidden&&rows.clientHeight?rows.scrollTop:Number(readPreference(scrollPreference)?.[key])||0;
    status.textContent='正在读取…';rows.setAttribute('aria-busy','true');retry.hidden=true;more.disabled=true;
    try{
      const result=await bridge.writingLibrary(filter,query.value,limit);
@@ -223,12 +276,17 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      const fragment=document.createDocumentFragment();
      for(const row of result.rows){
        const button=document.createElement('button'),title=document.createElement('span');
-       button.type='button';title.textContent=row.title;title.className='writing-library-title';button.append(title);button.title=row.title+'（Shift+单击在新窗口打开）';
+       button.type='button';highlight(title,row.title,query.value);title.className='writing-library-title';button.append(title);button.title=row.title+'（Shift+单击在新窗口打开）';
        button.dataset.writingKey=row.kind+':'+row.id;
        const current=result.current?.kind===row.kind&&result.current.id===row.id;
        if(current){button.setAttribute('aria-current','page');button.setAttribute('aria-label',row.title+'，当前文稿');}
        const meta=document.createElement('span');meta.className='writing-library-meta';
-       meta.textContent=current?'当前文稿':row.draft?'草稿 · '+new Date(row.updated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'　'+row.summary:row.summary?row.summary:row.updated?new Date(row.updated).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+       const date=relativeTime(row.updated);
+       if(current)meta.textContent='当前文稿';else{
+         if(row.draft||row.starred){const badge=document.createElement('span');badge.className='writing-library-badge';badge.innerHTML=row.draft?window.memoIcons.fileText:window.memoIcons.star;badge.setAttribute('aria-label',row.draft?'草稿':'收藏');badge.title=row.draft?'草稿':'收藏';meta.append(badge,document.createTextNode(row.draft?'草稿 · ':'收藏 · '));}
+         if(date){const time=document.createElement('time');time.dateTime=row.updated;time.title=new Date(row.updated).toLocaleString('zh-CN');time.textContent=date;meta.append(time);if(row.summary)meta.append(' · ');}
+         if(row.summary)highlight(meta.appendChild(document.createElement('span')),row.summary,query.value);
+       }
        if(meta.textContent)button.append(meta);
        if(filter==='materials'){
          fragment.append(materialRow(row,button,current));continue;
@@ -252,17 +310,18 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
        };
        fragment.append(button);
      }
-     rows.replaceChildren(fragment);
+     displayedKey=key;scrollDirty=false;restoringScroll=true;rows.replaceChildren(fragment);
+     requestAnimationFrame(()=>{if(revision===request&&!library.hidden)rows.scrollTop=top;requestAnimationFrame(()=>{if(revision===request)restoringScroll=false;});});
      if(filter==='materials')syncMaterials();
      if(focused)[...rows.querySelectorAll('[data-writing-key]')].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
      more.hidden=!Number.isInteger(result.total)||result.rows.length>=result.total||result.rows.length>=600;
      more.textContent='显示更多（'+result.rows.length+'/'+result.total+'）';
      status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':filter==='materials'?'没有匹配的短笔记':'没有匹配的文稿';
      retry.hidden=!result.failed;
-   }catch(error){if(revision===request){status.textContent=error.message;retry.hidden=false;}}
+   }catch(error){if(revision===request){restoringScroll=false;status.textContent=error.message;retry.hidden=false;}}
    finally{if(revision===request){rows.setAttribute('aria-busy','false');more.disabled=false;}}
  }
- more.onclick=()=>{limit+=60;void loadLibrary();};
+ more.onclick=()=>{rememberScroll();limit+=60;void loadLibrary();};
  retry.onclick=()=>void loadLibrary();
  rows.onkeydown=event=>{
    if(event.key==='Enter'&&event.shiftKey&&document.activeElement?.dataset.writingKey){event.preventDefault();document.activeElement.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));return;}
@@ -281,7 +340,20 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?Math.min(index+1,buttons.length-1):Math.max(0,index-1);
    buttons[next]?.focus();
  };
- query.onkeydown=event=>{if(event.key==='ArrowDown'){event.preventDefault();rows.querySelector('[data-writing-key]')?.focus();}};
+ query.onkeydown=async event=>{
+   if(event.isComposing||event.keyCode===229||event.repeat)return;
+   if(event.key==='ArrowDown'||event.key==='Enter'){
+     event.preventDefault();
+     if(rows.getAttribute('aria-busy')==='true'){
+       clearTimeout(searchTimer);const revision=request+1;
+       await loadLibrary();
+       if(revision!==request||!retry.hidden||document.activeElement!==query)return;
+     }
+     if(!retry.hidden)return;
+     const first=rows.querySelector('[data-writing-key]');
+     if(event.key==='Enter'&&first)first.click();else first?.focus();
+   }
+ };
  const files=window.localFiles&&installFiles(element,editorView,{panel,enabled,close:()=>close(),beforeOpenWriting,show:()=>{
    if(panel.hidden)toggle.click();
    fileTab.click();
@@ -296,15 +368,107 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    button.dataset.filter=value;
    if(value==='materials')button.title='搜索短笔记并引用原文';
    button.onclick=()=>{
-     clearTimeout(searchTimer);remember();filter=value;limit=60;
+     clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();remember();filter=value;limit=60;
      query.value=value==='materials'?materialQuery:documentQuery;
      query.placeholder=value==='materials'?'搜索短笔记素材':'搜索文稿';
      query.setAttribute('aria-label',query.placeholder);
      remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
- query.oninput=()=>{clearTimeout(searchTimer);limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ query.oninput=()=>{clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ let idle;
+ function endTyping(){
+   clearTimeout(idle);
+   document.body.classList.remove('writing-typing');
+ }
+ element.addEventListener('input',event=>{
+   if(!enabled()||!document.body.classList.contains('long-writing')||!event.target.closest('.ProseMirror'))return;
+   clearTimeout(idle);
+   document.body.classList.add('writing-typing');
+   idle=setTimeout(endTyping,1450);
+ });
+ element.addEventListener('focusout',endTyping);
+ document.addEventListener('pointerdown',endTyping,true);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Tab')endTyping();},true);
+ const grip=document.createElement('div');
+ grip.className='writing-sidebar-resize';
+ grip.tabIndex=0;grip.title='拖动调整侧栏宽度，双击恢复默认';
+ for(const [attr,value] of Object.entries({role:'separator','aria-orientation':'vertical','aria-controls':panel.id,'aria-label':'侧栏宽度','aria-valuemin':168}))grip.setAttribute(attr,value);
+ document.body.append(grip);
+ let widthKey,drag;
+ const maxRailWidth=()=>Math.min(400,Math.floor(innerWidth*.4));
+ function resizeRail(value,persist=false){
+   const px=Math.max(168,Math.min(400,Math.round(value)||224));
+   const before=drag?.anchor||position();
+   document.body.style.setProperty('--rail-pref',px+'px');
+   restore(before);anchor=before;
+   if(persist)try{localStorage.setItem(widthKey,String(px));}catch{}
+ }
+ new ResizeObserver(()=>{
+   grip.setAttribute('aria-valuemax',maxRailWidth());
+   grip.setAttribute('aria-valuenow',panel.offsetWidth);
+ }).observe(panel);
+ grip.onpointerdown=e=>{
+   if(e.button!==0||drag)return;
+   e.preventDefault();grip.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,width:panel.offsetWidth,anchor:position()};
+ };
+ grip.onpointermove=e=>{
+   if(drag?.id===e.pointerId)resizeRail(Math.min(maxRailWidth(),Math.max(168,drag.width+e.clientX-drag.x)));
+ };
+ grip.onlostpointercapture=e=>{
+   if(drag?.id===e.pointerId){drag=null;resizeRail(panel.offsetWidth,true);}
+ };
+ grip.ondblclick=()=>resizeRail(224,true);
+ grip.onkeydown=e=>{
+   const step=e.shiftKey?32:8;
+   const target={ArrowLeft:panel.offsetWidth-step,ArrowRight:panel.offsetWidth+step,Home:168,End:maxRailWidth(),Enter:224}[e.key];
+   if(typeof target==='number'){e.preventDefault();resizeRail(Math.max(168,Math.min(maxRailWidth(),target)),true);}
+ };
+ const tools=document.createElement('section');
+ tools.className='outline-tools';
+ tools.innerHTML='<input type="search" placeholder="搜索章节" aria-label="搜索章节"><button type="button"></button><small hidden>没有匹配的章节</small>';
+ nav.before(tools);
+ const filterHeading=tools.firstChild,foldAll=tools.children[1];
+ let match=null;
+ function selectMatch(button){
+   match?.classList.remove('outline-match');
+   match=button||null;
+   match?.classList.add('outline-match');
+   if(match)filterHeading.setAttribute('aria-activedescendant',match.id);
+   else filterHeading.removeAttribute('aria-activedescendant');
+ }
+ filterHeading.setAttribute('aria-controls','outlineChapters');
+ nav.id='outlineChapters';
+ filterHeading.oninput=()=>{nav.scrollTop=0;fold();};
+ filterHeading.onkeydown=e=>{
+   if(e.isComposing||e.keyCode===229)return;
+   if(!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+   e.preventDefault();
+   const results=[...nav.querySelectorAll('button:not([hidden])')];
+   if(!results.length)return;
+   if(!filterHeading.value.trim()&&e.key!=='Enter'){
+     results[e.key==='ArrowUp'?results.length-1:0].focus();return;
+   }
+   if(e.key==='Enter'){(match||results[0]).click();return;}
+   const i=results.indexOf(match);
+   const next=e.key==='ArrowDown'?i+1:i<0?results.length-1:i-1;
+   selectMatch(results[(next+results.length)%results.length]);
+   match.scrollIntoView({block:'nearest'});
+ };
+ foldAll.onclick=()=>{
+   const keys=[...nav.querySelectorAll('[aria-expanded]')].map(b=>b.dataset.key);
+   if(keys.some(k=>collapsed.has(k)))collapsed.clear();else keys.forEach(k=>collapsed.add(k));
+   rememberFolds();fold();
+ };
  const showTab=(showLibrary,showFiles=false)=>{
+   if(!showLibrary){rememberScroll();displayedKey=null;}
+   if(!showLibrary&&!showFiles)resume();
+   widthKey='fomo-writing-width-'+(showLibrary?'library':showFiles?'files':'outline');
+   let preferred;
+   try{preferred=Number(localStorage.getItem(widthKey));}catch{}
+   resizeRail(preferred);
+   tools.hidden=showLibrary||showFiles||headings.length<10;
    fileTab.setAttribute('aria-pressed',String(showFiles));
    if(files)files.side.hidden=!showFiles;
    document.body.classList.toggle('writing-library-open',showLibrary||showFiles);
@@ -315,19 +479,36 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);
  outlineTab.setAttribute('aria-pressed','true');libraryTab.setAttribute('aria-pressed','false');
  let current=-1, jump=null;
- const collapsed=new Set();
+ const foldPreference='fomo-writing-outline-folds';
+ const foldEntries=items=>Array.isArray(items)?items.filter(row=>Array.isArray(row)&&typeof row[0]==='string'&&Array.isArray(row[1])).slice(-20):[];
+ const loadFolds=key=>new Set((foldEntries(readPreference(foldPreference)).find(row=>row[0]===key)?.[1]||[]).filter(v=>typeof v==='string'&&v.length<512).slice(-200));
+ let collapsed=new Set(),outlineKey;
+ function rememberFolds(){
+   if(!outlineKey)return;
+   const key=outlineKey,values=[...collapsed].slice(-200);
+   updatePreference(foldPreference,stored=>[...foldEntries(stored).filter(row=>row[0]!==key).slice(-19),[key,values]]);
+ }
  let browsingUntil=0;
  panel.addEventListener('wheel',()=>{browsingUntil=Date.now()+2500;},{passive:true});
  panel.addEventListener('pointerdown',()=>{browsingUntil=Date.now()+2500;});
  function fold(){
+   tools.hidden=nav.hidden||headings.length<10;
+   const term=tools.hidden?'':filterHeading.value.trim().toLocaleLowerCase();
+   const someFolded=[...nav.querySelectorAll('[aria-expanded]')].some(b=>collapsed.has(b.dataset.key));
+   foldAll.textContent=someFolded?'展开':'折叠';
+   foldAll.title=foldAll.textContent+'全部章节';
+   foldAll.disabled=!!term||!nav.querySelector('[aria-expanded]');
    let parentLevel=Infinity;
    for(const button of nav.children){
      const level=Number(button.dataset.level);
      if(level<=parentLevel)parentLevel=Infinity;
-     button.hidden=level>parentLevel;
+     button.hidden=term?!button.title.toLocaleLowerCase().includes(term):level>parentLevel;
      if(collapsed.has(button.dataset.key)&&!button.hidden)parentLevel=level;
      if(button.hasAttribute('aria-expanded'))button.setAttribute('aria-expanded',String(!collapsed.has(button.dataset.key)));
    }
+   const first=nav.querySelector('button:not([hidden])');
+   tools.lastChild.hidden=!term||!!first;
+   selectMatch(term?first:null);
  }
 
  const root=()=>scroller.querySelector('#noteContent:not([hidden])')||element.querySelector('.ProseMirror')||element;
@@ -373,33 +554,66 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    document.addEventListener(event,()=>{followRestoredCaret=false;},{capture:true,passive:true});
  }
 
+ let resumeFollow=false;
+ const resume=()=>{browsingUntil=0;resumeFollow=true;};
+ for(const event of ['wheel','pointerdown','keydown','touchstart']){
+   scroller.addEventListener(event,resume,{passive:true});
+ }
+ nav.addEventListener('keydown',()=>{browsingUntil=Date.now()+2500;});
  const mark=()=>{
    if(panel.hidden||nav.hidden)return;
    if(jump&&Math.abs(jump.top-scroller.scrollTop)>2)jump=null;
    const active=jump?headings.findIndex(item=>item.pos===jump.pos):editor.visibleHeading(headings);
-   if(current===active&&nav.querySelector('[aria-current]'))return;
-   current=active;
-   for(const [index,button] of [...nav.children].entries()){
-     if(index===active)button.setAttribute('aria-current','location');
-     else button.removeAttribute('aria-current');
-   }
-   if(!panel.contains(document.activeElement)&&Date.now()>browsingUntil){
-     const button=nav.children[active],bounds=panel.getBoundingClientRect();
-     if(button){const rect=button.getBoundingClientRect();if(rect.bottom>bounds.bottom)panel.scrollTop+=rect.bottom-bounds.bottom;else if(rect.top<bounds.top)panel.scrollTop+=rect.top-bounds.top;}
-   }
+   const button=nav.children[active];
+   if(current!==active||!button?.hasAttribute('aria-current')){
+     nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+     current=active;button?.setAttribute('aria-current','location');
+   }else if(!resumeFollow)return;
+   resumeFollow=false;
+   if(!button||button.hidden||Date.now()<browsingUntil||filterHeading.value)return;
+   const bounds=nav.getBoundingClientRect(),rect=button.getBoundingClientRect();
+   const offset=(rect.top+rect.bottom-bounds.top-bounds.bottom)/2;
+   if(Math.abs(offset)>bounds.height*.27)nav.scrollTop+=offset;
  };
  const refresh=()=>{
    if(panel.hidden)return;
+   const activeKey=files?.outlineKey?'file:'+files.outlineKey:(documentKey()?'note:'+documentKey():null);
+   if(activeKey!==outlineKey){
+     nav.scrollTop=0;outlineKey=activeKey;signature='';filterHeading.value='';
+     collapsed=loadFolds(activeKey);
+   }
    headings=editor.headings();
    const next=JSON.stringify(headings);
    if(next!==signature){
      signature=next;current=-1;jump=null;
      const selected=[...nav.children].indexOf(document.activeElement);
-     const occurrences=new Map();
+     const occurrences=new Map(),slugs=new Set();
      nav.replaceChildren();
      headings.forEach((heading,index)=>{
        const button=document.createElement('button');
-       button.type='button';button.textContent=heading.text||'未命名标题';button.title=button.textContent;
+       button.id='outline-chapter-'+index;
+       button.type='button';button.title=heading.text||'未命名标题';
+       const title=document.createElement('span');title.className='writing-outline-title';title.textContent=button.title;button.append(title);
+       if(index===0&&heading.level===1&&document.querySelector('#composeTitle,#noteWindowTitle')?.textContent.trim()===button.title)button.classList.add('is-document-title');
+       const slug=button.title.toLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}_\s-]/gu,'').replace(/\s/g,'-')||'section';
+       let fragment=slug,n=0;
+       while(slugs.has(fragment))fragment=slug+'-'+(++n);
+       slugs.add(fragment);
+       button.oncontextmenu=event=>{
+         event.preventDefault();
+         const copy=document.createElement('button');
+         copy.popover='auto';copy.className='outline-copy';copy.textContent='复制章节链接（Markdown）';
+         document.body.append(copy);copy.showPopover();
+         const rect=button.getBoundingClientRect();
+         copy.style.left=Math.max(4,Math.min(event.clientX||rect.left,innerWidth-copy.offsetWidth-6))+'px';
+         copy.style.top=Math.max(4,Math.min(event.clientY||rect.bottom,innerHeight-copy.offsetHeight-6))+'px';
+         copy.focus();
+         copy.ontoggle=()=>{if(!copy.matches(':popover-open'))copy.remove();};
+         copy.onclick=async()=>{
+           try{await navigator.clipboard.writeText('['+button.title.replace(/[\\[\]]/g,'\\$&')+'](#'+fragment+')');copy.hidePopover();}
+           catch{copy.textContent='复制失败，点击重试';}
+         };
+       };
        button.dataset.level=String(heading.level);
        button.style.paddingInlineStart=(10+(heading.level-1)*12)+'px';
        button.dataset.position=String(heading.pos);
@@ -414,11 +628,24 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
        button.onclick=event=>{
          if(event.target.closest('.writing-outline-disclosure')){
            if(collapsed.has(button.dataset.key))collapsed.delete(button.dataset.key);else collapsed.add(button.dataset.key);
-           fold();return;
+           rememberFolds();fold();return;
          }
          if(editor.goToHeading(heading.pos)){
-           jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();
+           if(filterHeading.value){
+             filterHeading.value='';
+             // Reveal the chosen heading even if a parent was folded before search.
+             let level=heading.level;
+             for(let i=index-1;i>=0&&level>1;i--){
+               if(headings[i].level<level){
+                 collapsed.delete(nav.children[i].dataset.key);level=headings[i].level;
+               }
+             }
+             fold();
+           }
+           resume();jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();
            if(innerWidth<760)close();
+           const content=root();
+           if(content.id==='noteContent'){content.tabIndex=-1;content.focus({preventScroll:true});}
          }
        };
        nav.append(button);
@@ -429,6 +656,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    welcome.hidden=nav.hidden||headings.length>0;mark();
  };
  const close=()=>{
+   rememberScroll();displayedKey=null;
    const previous=position();
    document.body.classList.remove('writing-outline-open');
    panel.hidden=true;toggle.setAttribute('aria-expanded','false');
@@ -443,12 +671,17 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  if(button&&['ArrowLeft','ArrowRight'].includes(e.key)&&button.hasAttribute('aria-expanded')){
    e.preventDefault();
    if(e.key==='ArrowLeft')collapsed.add(button.dataset.key);else collapsed.delete(button.dataset.key);
-   fold();return;
+   rememberFolds();fold();return;
  }if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
  document.addEventListener('keydown',event=>{
    if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||panel.hidden)return;
    if(innerWidth>=760&&!panel.contains(event.target))return;
    if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
+   if(!tools.hidden&&filterHeading.value&&(event.target===filterHeading||nav.contains(event.target))){
+     event.preventDefault();event.stopImmediatePropagation();
+     filterHeading.value='';fold();resume();mark();filterHeading.focus({preventScroll:true});return;
+   }
+   if(event.target.matches?.('input[type=search]')&&event.target.value)return;
    event.preventDefault();event.stopImmediatePropagation();close();
  },true);
  document.addEventListener('pointerdown',event=>{

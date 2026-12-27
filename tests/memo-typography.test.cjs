@@ -33,7 +33,8 @@ test("light-mode reading and sidebar text keep their compact metrics", () => {
 test("memo paragraphs keep the reference height, spacing and card inset", () => {
   assert.match(cardsCss, /\.fomo-shell :is\(\.memo-content,\.relation-body,#editor\.structured-editor\) p \{min-height:1em\}/);
   assert.match(cardsCss, /\.memo-content p \{margin:0 0 \.5em;min-height:1em;line-height:inherit;text-wrap:pretty\}/);
-  assert.match(cardsCss, /\.memo:not\(\.inline-edit-card\) \{padding:15px;border:0;border-radius:12px/);
+  assert.match(cardsCss, /\.memo:not\(\.inline-edit-card\) \{padding:15px;border:0;border-radius:var\(--fomo-radius-panel,12px\)/);
+  assert.match(fidelityCss, /--fomo-radius-panel:12px/);
   assert.doesNotMatch(cardsCss, /p:has\(>br:only-child\)/);
   assert.doesNotMatch(cardsCss, /:is\(p,ul,ol\):last-child \{margin-bottom:0\}/);
 });

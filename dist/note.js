@@ -68,9 +68,19 @@
   }
   function captureWritingPosition(scroller, root) {
     const top = scroller.getBoundingClientRect().top;
-    const blocks = [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0);
-    const index = blocks.findIndex((node) => node.getBoundingClientRect().bottom > top + 1);
-    const block = blocks[index], rect = block?.getBoundingClientRect();
+    const blocks = root?.children || [];
+    let index = -1, block, rect;
+    for (const node of blocks) {
+      const bounds = node.getBoundingClientRect();
+      if (!bounds.height) continue;
+      index++;
+      if (bounds.bottom > top + 1) {
+        block = node;
+        rect = bounds;
+        break;
+      }
+    }
+    if (!block) index = -1;
     return { block, index, offset: rect ? (top - rect.top) / rect.height : 0, scrollTop: scroller.scrollTop };
   }
   function restoreWritingPosition(scroller, root, position) {
@@ -340,7 +350,7 @@
       const value = owner[key];
       return typeof value === "function" ? value.bind(owner) : value;
     } });
-    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
@@ -868,7 +878,7 @@
       readingToggle.disabled = saving || reading || !!currentMemo?.deleted;
       readingToggle.title = editing ? "\u5B8C\u6210\u7F16\u8F91\u5E76\u9605\u8BFB" : "\u7F16\u8F91\u6587\u7A3F";
       readingToggle.setAttribute("aria-label", readingToggle.title);
-      readingToggle.innerHTML = editing ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>';
+      readingToggle.innerHTML = MemoEditor.writingHeaderIcon(editing ? "read" : "edit");
     }
     function updateWritingMode() {
       syncReadEdit();
@@ -876,7 +886,7 @@
       placeSaveActions();
       const button = $("#noteWritingMode");
       document.body.classList.toggle("long-writing", longMode);
-      button.innerHTML = window.memoIcons[longMode ? "compactWriting" : "expandWriting"];
+      button.innerHTML = longMode ? MemoEditor.writingHeaderIcon("compactWriting") : window.memoIcons.expandWriting;
       button.title = longMode ? "\u5207\u6362\u7F16\u8F91\u5E03\u5C40\u4E3A\u77ED\u7B14\u8BB0\uFF0C\u5206\u7C7B\u4E0D\u53D8" : "\u5207\u6362\u7F16\u8F91\u5E03\u5C40\u4E3A\u957F\u6587\uFF0C\u5206\u7C7B\u4E0D\u53D8";
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));

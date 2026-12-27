@@ -6,12 +6,13 @@ const root = path.resolve(__dirname, '..');
 const names = {notes:'grid',link:'link-45deg',sparkles:'stars',calendar:'calendar3',shuffle:'shuffle',star:'star',search:'search',settings:'gear',plus:'plus-lg',trash:'trash3',help:'question-circle',refresh:'arrow-repeat',sliders:'filter',list:'list-ul',ordered:'list-ol',quote:'quote',image:'image',send:'send-fill',down:'chevron-down',close:'x-lg',edit:'pencil-square',copy:'copy',menu:'list',check:'check-lg',home:'house-door',voice:'soundwave',chat:'chat-dots-fill',insight:'bullseye',walk:'footprints',pin:'pin-angle',hash:'hash',type:'type',mention:'at',download:'download',clock:'clock-history'};
 // Bootstrap has no footprints glyph; use its walking-person icon.
 names.walk='person-walking';
-names.notes='grid-fill';
+names.notes='grid';
+names.fileText='file-earmark-text';
 names.insight='record-circle';
 names.chat='chat-left-dots-fill';
 Object.assign(names,{share:'box-arrow-up',window:'window-sidebar',float:'pin-angle',history:'clock-history',more:'three-dots',external:'arrow-up-right-circle-fill',backlink:'arrow-down-right-circle-fill',linkedMemo:'arrow-up-left-circle-fill',backlinkedMemo:'arrow-down-right-circle-fill',back:'chevron-left',next:'chevron-right'});
 Object.assign(names,{expandWriting:'arrows-angle-expand',compactWriting:'arrows-angle-contract',minimize:'dash-lg',maximize:'square',restoreWindow:'subtract',fullscreen:'arrows-fullscreen',exitFullscreen:'fullscreen-exit'});
-names.menuEdit='pencil';names.keyboard='keyboard';
+names.menuEdit='pencil';names.keyboard='keyboard';names.storage='hdd';names.transfer='arrow-left-right';
 Object.assign(names,{paragraph:'text-paragraph',heading1:'type-h1',heading2:'type-h2',heading3:'type-h3',italic:'type-italic',strike:'type-strikethrough'});
 const icons = Object.fromEntries(Object.entries(names).map(([key,name]) => [key, fs.readFileSync(path.join(root,'node_modules/bootstrap-icons/icons',name+'.svg'),'utf8').replace('<svg ','<svg aria-hidden="true" ')]));
 // Unmodified Lucide 1.8.0 icon nodes, ISC license in vendor/lucide/LICENSE.

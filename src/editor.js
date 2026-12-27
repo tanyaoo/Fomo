@@ -2,7 +2,7 @@ import {buildWritingMenu,installMenuNavigation} from './writing-context-menu.js'
 import {installReadingSettings} from './writing-reading-settings.js';
 import {confirmDiscard,createSaveFailure} from './writing-feedback.js';
 import {setWritingSaveStatus} from './writing-save-status.js';
-import {installWritingWindowControls} from './writing-window-controls.js';
+import {installWritingWindowControls,writingHeaderIcon} from './writing-window-controls.js';
 import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
 import {installFiles} from './writing-local.js';
@@ -778,7 +778,7 @@ function formatIcon(name){
   const path=contextPaths[name]||formatPaths[name];
   return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
 }
-function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,getImages,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor}={}){
+function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,getImages,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor,documentKey=()=>null}={}){
   if(!menu){
     menu=document.createElement('div');menu.id='noteContextMenu';menu.hidden=true;document.body.append(menu);
   }
@@ -851,7 +851,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     document.body.append(dialog);dialog.showModal();dialog.querySelector('input').focus();dialog.querySelector('input').select();
   };toolPanel.append(rename);
   createSearchBar(element,searchEditor,{menu,enabled:navigationEnabled,canReplace:enabled,toolPanel});
-  createOutline(element,outlineEditor,{enabled:navigationEnabled,beforeOpenWriting,canInsert:enabled,editorView:editor,installFiles});
+  createOutline(element,outlineEditor,{enabled:navigationEnabled,beforeOpenWriting,canInsert:enabled,editorView:editor,installFiles,documentKey});
   createCodeTools(element,editor,{menu,enabled});
   const tableTools=document.createElement('div');
   tableTools.className='writing-table-tools';tableTools.hidden=true;
@@ -896,7 +896,9 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   const {codeActions,paragraphs}=buildWritingMenu(menu,formatIcon);
   const navigation=installMenuNavigation(menu,editor),hide=navigation.hide;
   const show=(x,y,keyboard=false)=>{
+    tools.open=false;
     if(!enabled())return;
+    document.querySelectorAll('.selection-toolbar:not([hidden])').forEach(bar=>bar.hidden=true);
     onOpen();
     for(const button of menu.querySelectorAll('[data-format]:not([data-format=clear])')){
       const name=button.dataset.format;
@@ -962,7 +964,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   });
   menu.addEventListener('click',e=>{const action=e.target.closest('[data-edit-action]')?.dataset.editAction;if(!action||!enabled())return;hide();editor.focus();if(action==='undo'||action==='redo'){editor.command(action);onFormat();return;}Promise.resolve(onClipboard(action)).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:action+'失败：'+error.message})));});
   element.addEventListener('mousedown',e=>{if(e.button===2&&enabled()&&editor.selectionRect())e.preventDefault();},true);
-  element.addEventListener('contextmenu',e=>{if(!enabled()){hide();return;}e.preventDefault();e.stopImmediatePropagation();show(e.clientX,e.clientY);},true);
+  element.addEventListener('contextmenu',e=>{if(editor.isComposing()){e.preventDefault();return;}if(!enabled()){hide();return;}e.preventDefault();e.stopImmediatePropagation();show(e.clientX,e.clientY);},true);
   element.addEventListener('keydown',event=>{
     if(!enabled()||event.isComposing||event.keyCode===229||editor.isComposing()||event.defaultPrevented)return;
     if(event.key==='ContextMenu'||event.key==='F10'&&event.shiftKey){
@@ -990,4 +992,4 @@ function createFontZoom(){
 }
 
 window.MemoMarkdown=WritingMarkdown;
-window.MemoEditor={documentText:html=>textOf(parseDocument(html)),installReadingSettings,confirmDiscard,createSaveFailure,setWritingSaveStatus,installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+window.MemoEditor={documentText:html=>textOf(parseDocument(html)),installReadingSettings,confirmDiscard,createSaveFailure,setWritingSaveStatus,installWritingWindowControls,writingHeaderIcon,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

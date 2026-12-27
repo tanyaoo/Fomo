@@ -60,10 +60,57 @@ if(typeof electron==='string'){
    assert.equal(await ev(win,'document.querySelectorAll(".writing-outline nav button:not([hidden])").length'),1);
    await ev(win,'document.querySelector(".writing-outline nav button").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}))');
    assert.equal(await ev(win,'document.querySelectorAll(".writing-outline nav button:not([hidden])").length'),4);
-   const chapters=Array.from({length:12},(_,i)=>'<h2>章节 '+i+'</h2>'+('<p>用于验证定位的正文段落。</p>'.repeat(12))).join('');
+   const chapters=Array.from({length:36},(_,i)=>'<h2>章节 '+i+'</h2>'+('<p>用于验证定位的正文段落。</p>'.repeat(12))).join('');
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(chapters)})`);
-   await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===12'));
-   await ev(win,'document.querySelectorAll(".writing-outline nav button")[5].click()');
+   await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===36'));
+   // A wheel over the document does not transfer focus away from the sidebar.
+   await ev(win,`(()=>{
+     const mount=document.querySelector('${selector}'),scroll=mount.closest('.note-window-content')||mount;
+     const nav=document.querySelector('.writing-outline nav');
+     nav.querySelector('button').focus();nav.scrollTop=0;
+     nav.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));
+     scroll.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));
+   })()`);
+   for(const index of [9,18,31,15,2]){
+    await ev(win,`(()=>{
+      const mount=document.querySelector('${selector}'),scroll=mount.closest('.note-window-content')||mount;
+      scroll.scrollTop+=mount.querySelectorAll('h2')[${index}].getBoundingClientRect().top-scroll.getBoundingClientRect().top-24;
+    })()`);
+    await wait(()=>ev(win,`(()=>{
+      const nav=document.querySelector('.writing-outline nav'),a=nav.querySelector('[aria-current]');
+      if(a?.title!=='章节 ${index}')return false;
+      const box=nav.getBoundingClientRect(),r=a.getBoundingClientRect();
+      return r.top>=box.top&&r.bottom<=box.bottom;
+    })()`));
+   }
+   await ev(win,'document.querySelector(".writing-sidebar-resize").focus()');
+   await press(win,'Home');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),168);
+   await press(win,'Right');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),176);
+   await press(win,'Enter');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),224);
+   assert.equal(await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.value='章节 5';input.dispatchEvent(new Event('input'));return document.querySelectorAll('.writing-outline nav button:not([hidden])').length})()`),1);
+   await ev(win,`document.querySelector('.outline-tools input').value='';document.querySelector('.outline-tools input').dispatchEvent(new Event('input'))`);
+   const filterChapters=value=>ev(win,`(()=>{const q=document.querySelector('.outline-tools input');q.focus();q.value=${JSON.stringify(value)};q.dispatchEvent(new Event('input'));})()`);
+   await filterChapters('章节 1');
+   assert.ok(await ev(win,`['ArrowDown','Enter','Escape'].every(key=>{
+     const input=document.querySelector('.outline-tools input');
+     return input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,isComposing:true}))
+       &&input===document.activeElement&&input.value==='章节 1'&&document.querySelector('.outline-match')?.title==='章节 1';
+   })`),'IME candidate keys stay with the outline filter');
+   await press(win,'Down');
+   assert.equal(await ev(win,'document.querySelector(".outline-match").title'),'章节 10');
+   await press(win,'Up');
+   assert.equal(await ev(win,'document.querySelector(".outline-match").title'),'章节 1');
+   await press(win,'Escape');
+   assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&!document.querySelector(".outline-tools input").value'),'first Escape only clears the filter');
+   await press(win,'Escape');
+   assert.ok(await ev(win,'document.querySelector(".writing-outline").hidden'));
+   await ev(win,'document.querySelector(".writing-outline-toggle").click()');
+   await filterChapters('章节 5');
+   await press(win,'Enter');
+   assert.ok(await ev(win,'document.activeElement.matches(".ProseMirror")'),'chapter selection returns focus to writing');
    await wait(()=>ev(win,'document.querySelector(".writing-outline [aria-current=location]")?.textContent==="章节 5"'));
    await press(win,'F',['control']);
    assert.ok(await ev(win,'!document.querySelector(".writing-search-bar").hidden&&!document.querySelector(".writing-outline").hidden'),'find keeps the outline open');
