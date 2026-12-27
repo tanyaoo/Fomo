@@ -24,10 +24,10 @@
   quick.querySelector('[data-quick=lastYear]').hidden=true;
   quick.insertAdjacentHTML('beforeend','<button data-quick="voice"><span data-icon="sidebarVoice"></span>有语音<span class="quick-count" data-count="voice"></span></button>');
   quick.querySelectorAll('[data-quick]').forEach(el=>{if(!el.querySelector('[data-count]'))el.insertAdjacentHTML('beforeend',`<span class="quick-count" data-count="${el.dataset.quick}"></span>`);});
-  $('[data-view=review]>span').dataset.icon='sidebarReview';
-  $('[data-view=review]').insertAdjacentHTML('afterend','<button id="aiInsight" class="nav-item"><span data-icon="insight"></span>AI 洞察</button>');
+  $('[data-view=review]>span').dataset.icon='clock';
+  $('[data-view=review]').insertAdjacentHTML('afterend','<button id="aiInsight" class="nav-item"><span data-icon="sparkles"></span>AI 洞察</button>');
   document.body.insertAdjacentHTML('beforeend','<button id="aiFindFab" class="ai-find-fab" type="button" aria-label="打开 AI 对话" title="AI 对话">'+icon('sparkles')+'</button>');
-  $('[data-view=random]').innerHTML='<span data-icon="sidebarWalk"></span>随机漫步';
+  $('[data-view=random]').innerHTML='<span data-icon="shuffle"></span>随机漫步';
   quick.querySelector('[data-quick=voice]').hidden=false;
   $('#aiInsight').hidden=false;
   $('#tagScroll').insertAdjacentHTML('beforebegin','<section id="pinnedTagSection" hidden><div class="tag-heading">置顶标签</div><nav id="pinnedTags" aria-label="置顶标签"></nav></section>');

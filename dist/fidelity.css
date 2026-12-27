@@ -1010,3 +1010,15 @@ body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-card:13px
 
 .fomo-shell .settings-tabs button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-basis:var(--fomo-icon-tool)}
 .fomo-shell #settings svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
+
+/* Shared semantic visual palettes. Workspace and writing keep their deliberate
+   surface variants, but all writing consumers use the same role definitions. */
+body.fomo-shell{
+ --fomo-page:var(--bg);--fomo-surface:var(--surface);--fomo-ink:var(--text);--fomo-muted:var(--muted);--fomo-accent:var(--green);--fomo-rule:var(--line);--fomo-selected:var(--green-pale);
+ --fomo-writing-page:#fcfbf7;--fomo-writing-ink:#292e2b;--fomo-writing-muted:#606961;--fomo-writing-rule:#e2e4dc;--fomo-writing-tint:#f1f2ec;--fomo-writing-rail:#f5f5ef;--fomo-writing-accent:#306646;--fomo-writing-selected:#e0ede2;--fomo-writing-popover:#fffefa;--fomo-writing-shadow:0 10px 32px #22302517,0 2px 5px #2230250a;
+}
+body.fomo-shell.dark{
+ --fomo-writing-page:#1c1e1d;--fomo-writing-ink:#e2e5e1;--fomo-writing-muted:#b1b9b2;--fomo-writing-rule:#3a403c;--fomo-writing-tint:#2b302d;--fomo-writing-rail:#232724;--fomo-writing-accent:#a2d4b4;--fomo-writing-selected:#2d4436;--fomo-writing-popover:#282c29;--fomo-writing-shadow:0 12px 36px #0004,0 1px 5px #0002;
+}
+body.fomo-shell :is(.topbar,.account-row,.tag-heading,.sidebar-bottom,.filter-popover) button:not(.profile):not(.tag-select) svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
+body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var(--fomo-radius-control)}

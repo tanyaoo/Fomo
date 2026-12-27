@@ -121,18 +121,30 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   function recent(){
     if(!library)return;
     const root=$('#recentFiles'),q=$('#fileQuery').value.trim().toLowerCase();
-    root.replaceChildren();
+    root.hidden=false;root.previousElementSibling.hidden=false;root.replaceChildren();
     if(library.untitled&&!q)root.append(item({path:null,name:'未命名.md',draft:true}));
     const rows=library.recent.filter(r=>r.name.toLowerCase().includes(q)||(r.parent||'').toLowerCase().includes(q));
     function more(start){
       for(const row of rows.slice(start,start+12))root.append(item(row));
       if(rows.length>start+12){
         const b=document.createElement('button');b.textContent='显示更多';
-        b.onclick=()=>{b.remove();more(start+12);};root.append(b);
+        b.onclick=()=>{b.remove();more(start+12);if(q)dedupeSearchRecent();};root.append(b);
       }
     }
     more(0);
     if(!root.children.length)message(root,q?'无匹配文件':'还没有打开过文件');
+  }
+  function dedupeSearchRecent(){
+    if(!query.value.trim())return;
+    const recent=$('#recentFiles'),key=p=>String(p||'').replaceAll('\\','/').toLocaleLowerCase();
+    const visible=new Map([...$('#tree').querySelectorAll('.item[data-path]:not([aria-expanded])')].filter(b=>b.getClientRects().length).map(b=>[key(b.dataset.path),b]));
+    let duplicates=0;
+    for(const b of recent.querySelectorAll('.item[data-path]')){
+      const target=visible.get(key(b.dataset.path)),focused=b===document.activeElement;b.hidden=!!target;
+      if(target){duplicates++;if(focused)target.focus({preventScroll:true});}
+    }
+    const hide=duplicates>0&&!recent.querySelector('button:not([hidden])');
+    recent.hidden=hide;recent.previousElementSibling.hidden=hide;
   }
   function folder(node,row,root,query,token){
     const bar=document.createElement('div'),branch=document.createElement('div'),actions=document.createElement('div');
@@ -157,7 +169,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     async function show(open){
       const n=++generation;
       branch.hidden=!open;branch.replaceChildren();label.setAttribute('aria-expanded',String(open));
-      if(!open)return;
+      if(!open){if(query)dedupeSearchRecent();return;}
       message(branch,'读取中…');
       try{
         const result=await api('list',{id:row.id,query,seq:token});
@@ -171,6 +183,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
             if(child.dir)folder(branch,child,false,'',token);
             else branch.append(item(child,query?child.relative:child.name));
           }
+          if(query)dedupeSearchRecent();
           if(result.rows.length>start+100){
             const b=document.createElement('button');b.textContent='显示更多';
             b.onclick=()=>{b.remove();page(start+100);};branch.append(b);
@@ -185,7 +198,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   function tree(){
     if(!library)return;
     const root=$('#tree'),q=$('#fileQuery').value.trim();
-    root.replaceChildren();seq++;
+    root.replaceChildren();seq++;if(q)dedupeSearchRecent();
     if(!library.roots.length)message(root,'添加文件夹以浏览 .md 文件');
     for(const row of library.roots)folder(root,row,true,q,seq);
   }

@@ -184,7 +184,8 @@ if(typeof electron==='string'){
   await action('.writing-outline-toggle');
   assert.equal(await ev(w,'document.querySelector("#composeEditor").getBoundingClientRect().top'),editorTop);
   await shot(w,'narrow');
-  await action(row('换名.md','#recentFiles'));
+  assert.equal(await ev(w,`[...document.querySelectorAll('#recentFiles .item')].filter(b=>b.dataset.path.endsWith('换名.md')&&b.getClientRects().length).length`),0,'mounted search result is not repeated in recent files');
+  await action(row('换名.md','#tree'));
   await loaded('换名.md');
   await check('document.querySelector("#writingOutline").hidden&&document.querySelector("#composeEditor").contains(document.activeElement)');
   await shot(w,'dark');

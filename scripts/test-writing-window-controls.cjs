@@ -85,6 +85,12 @@ if(!process.versions.electron){
    const beforeFull=win.getBounds();
    await ev(win,"document.querySelector('[data-writing-action=fullscreen]').click()");
    await wait(()=>win.isFullScreen(),bridge+' fullscreen');
+   await wait(()=>ev(win,"document.body.classList.contains('writing-fullscreen')"),'fullscreen visual state');
+   await ev(win,`document.querySelector('${selector}').focus()`);
+   win.webContents.sendInputEvent({type:'mouseMove',x:350,y:200});
+   await wait(()=>ev(win,"Number(getComputedStyle(document.querySelector('.writing-window-control')).opacity)===0"),'fullscreen hides secondary window controls');
+   await ev(win,"document.querySelector('.writing-window-tools summary').focus()");
+   await wait(()=>ev(win,"Number(getComputedStyle(document.querySelector('.writing-window-control')).opacity)===1"),'keyboard focus restores fullscreen controls');
    await ev(win,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
    await wait(()=>!win.isFullScreen(),bridge+' escape fullscreen');
    await pause(250);assert.deepEqual(win.getBounds(),beforeFull);
