@@ -6,7 +6,8 @@ const root = path.resolve(__dirname, '..');
 const names = {notes:'grid',link:'link-45deg',sparkles:'stars',calendar:'calendar3',shuffle:'shuffle',star:'star',search:'search',settings:'gear',plus:'plus-lg',trash:'trash3',help:'question-circle',refresh:'arrow-repeat',sliders:'filter',list:'list-ul',ordered:'list-ol',quote:'quote',image:'image',send:'send-fill',down:'chevron-down',close:'x-lg',edit:'pencil-square',copy:'copy',menu:'list',check:'check-lg',home:'house-door',voice:'soundwave',chat:'chat-dots-fill',insight:'bullseye',walk:'footprints',pin:'pin-angle',hash:'hash',type:'type',mention:'at',download:'download',clock:'clock-history'};
 // Bootstrap has no footprints glyph; use its walking-person icon.
 names.walk='person-walking';
-names.notes='grid-fill';
+names.notes='grid';
+names.fileText='file-earmark-text';
 names.insight='record-circle';
 names.chat='chat-left-dots-fill';
 Object.assign(names,{share:'box-arrow-up',window:'window-sidebar',float:'pin-angle',history:'clock-history',more:'three-dots',external:'arrow-up-right-circle-fill',backlink:'arrow-down-right-circle-fill',linkedMemo:'arrow-up-left-circle-fill',backlinkedMemo:'arrow-down-right-circle-fill',back:'chevron-left',next:'chevron-right'});

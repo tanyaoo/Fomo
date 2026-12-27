@@ -78,7 +78,27 @@ function setupWriting(){
  document.body.classList.add('writing-enabled');
  $('#editorExpandBtn').innerHTML=writingGlyph('expandWriting');
  const nav=$('.nav-all-row');
- nav.insertAdjacentHTML('beforebegin',writingButton('short','短笔记','edit','nav-item writing-choice')+writingButton('docs','文稿','doc','nav-item writing-choice'));
+ const shortcuts=$('#quickFilters')||nav;
+ shortcuts.insertAdjacentHTML('afterend',writingButton('short','短笔记','menuEdit','nav-item writing-choice')+
+   '<div class="docs-entry">'+writingButton('docs','文稿','fileText','nav-item writing-choice')+
+   '<button type="button" class="new-writing" aria-label="新建文稿" title="新建文稿">'+writingGlyph('plus')+'</button></div>');
+ const entry=$('.docs-entry'),menu=document.createElement('div');
+ menu.className='docs-entry-menu';menu.popover='auto';
+ menu.innerHTML='<button>新建文稿</button><button>打开本地文件面板</button>';
+ document.body.append(menu);
+ entry.querySelector('.new-writing').onclick=menu.firstElementChild.onclick=async()=>{
+   try{if(!await desktop.newDocument())toast('暂时无法新建文稿');}catch(error){toast(error.message);}
+ };
+ menu.lastElementChild.onclick=()=>desktop.localWriting().catch(error=>toast(error.message));
+ entry.oncontextmenu=event=>{
+   event.preventDefault();
+   menu.showPopover();
+   const rect=entry.getBoundingClientRect();
+   menu.style.left=Math.max(4,Math.min(event.clientX||rect.left,innerWidth-menu.offsetWidth-6))+'px';
+   menu.style.top=Math.max(4,Math.min(event.clientY||rect.bottom,innerHeight-menu.offsetHeight-6))+'px';
+   menu.firstElementChild.focus();
+ };
+ menu.addEventListener('click',()=>menu.hidePopover());
  for(let n of document.querySelectorAll('.writing-choice')){let b=document.createElement('span');b.append(n.firstChild);n.prepend(b)}
  nav.querySelector('[data-view=all]').childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim())n.textContent='全部内容'});
  $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" hidden></nav>');
@@ -431,7 +451,7 @@ function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)retur
   frame=0;const track=list.clientHeight,scrollHeight=list.scrollHeight,max=scrollHeight-track,overflow=getComputedStyle(list).overflowY,hidden=max<=1||track<=0||!['auto','scroll'].includes(overflow);
   if(hidden){thumb.hidden=true;return;}
   const scrollTop=list.scrollTop,rect=list.getBoundingClientRect(),parent=main.getBoundingClientRect(),height=Math.min(track,Math.max(24,track*track/scrollHeight)),travel=Math.max(0,track-height),ratio=Math.max(0,Math.min(1,scrollTop/max));
-  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left-7)+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
+  thumb.hidden=false;thumb.style.height=height+'px';thumb.style.left=(rect.right-parent.left+(list.matches('.memo-list')&&!['review','random'].includes(view)?5:-7))+'px';thumb.style.top=(rect.top-parent.top+ratio*travel)+'px';thumb.setAttribute('aria-valuenow',String(Math.round(ratio*100)));
  }
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
  list.addEventListener('scroll',()=>{update();reveal();},{passive:true});list.addEventListener('wheel',reveal,{passive:true});list.addEventListener('mouseenter',reveal);list.addEventListener('load',schedule,true);

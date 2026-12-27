@@ -439,7 +439,7 @@ body.long-writing .writing-library :is(input,.writing-library-filters,.writing-l
 
 body.fomo-shell.note-window.long-writing #editNoteHere{display:none}
 
-body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button svg{width:15px;height:15px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button svg{width:14px;height:14px;margin:0;fill:none;stroke:currentColor;stroke-width:1.7;transform:none}
 body.fomo-shell.long-writing #writingReadEdit svg{fill:none;stroke:currentColor;stroke-width:1.7}
 .writing-save-failure{border:1px solid var(--writing-rule);border-radius:8px;padding:10px;margin:8px 0;color:var(--writing-ink);background:var(--writing-tint);font-size:13px}
 .writing-save-failure[hidden]{display:none}
@@ -608,7 +608,14 @@ body.fomo-shell.long-writing:is(.note-window,.compose-window){
  background-color:var(--writing-page)!important;
 }
 body.fomo-shell.long-writing #noteDate{font-size:12px;letter-spacing:.02em}
-body.fomo-shell.long-writing header :is(.writing-outline-toggle,.writing-window-tools summary,#writingReadEdit,#writingMode,#noteWritingMode) svg{width:16px;height:16px}
+body.fomo-shell.long-writing header :is(.writing-outline-toggle,.writing-window-tools summary,#writingReadEdit,#writingMode,#noteWritingMode) svg{width:14px;height:14px}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button{
+ background:transparent;color:var(--writing-accent);width:28px;min-width:28px
+}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:disabled{color:var(--writing-muted);opacity:.45;background:transparent}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:enabled:hover{background:var(--writing-selected)}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-control,#closeCompose,#closeNote) svg{width:12px;height:12px}
+body.fomo-shell.long-writing header :is(#closeCompose,#closeNote):hover{background:#c6443c;color:white}
 body.fomo-shell.long-writing header .writing-outline-toggle[aria-expanded=true]{background:var(--writing-selected);color:var(--writing-accent)}
 body.fomo-shell.long-writing :is(.writing-sidebar-tabs,.writing-library-filters) button{border-radius:7px;min-height:29px}
 body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);color:var(--writing-ink);box-shadow:0 1px 3px #162e201c; font-weight:600}
