@@ -157,9 +157,6 @@ body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{c
  body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,
  body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{margin-right:16px}
 }
-@media(max-width:759px){
- body.fomo-shell.long-writing .writing-outline{top:52px;left:12px;width:min(320px,calc(100% - 24px));height:calc(100dvh - 64px);max-height:none;padding:12px;background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:var(--writing-shadow);z-index:12}
-}
 body.fomo-shell.long-writing .writing-outline-toggle[aria-expanded=true]{color:var(--green);background:var(--writing-tint)}
 body.fomo-shell.long-writing .writing-structure{margin:1.4em 0;padding:12px 0;border:0;border-radius:0}
 body.fomo-shell.long-writing .writing-structure-math{padding:16px clamp(12px,4vw,32px);max-width:100%;box-sizing:border-box;overflow-x:auto}
@@ -758,11 +755,23 @@ body.fomo-shell.long-writing header{position:relative;z-index:15}
 body.fomo-shell header :is(button,summary,.writing-header-actions,.writing-window-tools,.writing-window-tools > div){-webkit-app-region:no-drag!important;pointer-events:auto}
 body.fomo-shell header svg.writing-chrome-icon{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.32}
 body.fomo-shell header :is(.writing-window-control,.writing-close-button) svg.writing-chrome-icon{width:12px;height:12px}
+/* Keep one overlay geometry whether it is triggered by a narrow window or by zoom. */
+body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked){
+ --writing-overlay-width:min(var(--rail-pref,264px),max(264px,40vw),calc(100vw - 24px));
+}
+body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-outline{
+ top:52px;left:12px;width:var(--writing-overlay-width);height:calc(100dvh - 64px);max-height:none;
+ padding:10px 8px;container-type:inline-size;
+ background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:var(--writing-shadow);z-index:12;
+}
+body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked).writing-search-open .writing-outline{
+ top:calc(54px + var(--writing-search-height,0px));
+ max-height:calc(100dvh - 70px - var(--writing-search-height,0px));
+}
 body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) :is(#trayComposer,.note-window-content){width:min(var(--writing-column-width,680px),100%);max-width:var(--writing-column-width,680px);margin-inline:auto}
 @media(min-width:760px){
  body.fomo-shell.long-writing.writing-outline-docked :is(#trayComposer,.note-window-content){width:var(--writing-column-width,680px);margin-left:calc(var(--rail-offset) + (100% - var(--rail-offset) - var(--writing-column-width,680px))/2);margin-right:auto}
- body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-outline{background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:var(--writing-shadow);z-index:12}
- body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-sidebar-resize{z-index:13}
+ body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-sidebar-resize{left:calc(8px + var(--writing-overlay-width));z-index:13}
 }
 body.long-writing :is(#writingReadEdit,#finishNoteEditing,#noteSaveActions,.send-wrap,#saveFile,[data-header-action=cancelNote],[data-header-action=cancelCompose]){display:none!important}
 
