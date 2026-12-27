@@ -1,6 +1,6 @@
 {
   "name": "fomo",
-  "version": "1.0.79",
+  "version": "1.0.80",
   "private": true,
   "description": "本地优先的个人卡片笔记桌面应用。",
   "author": "Tyao",
@@ -95,6 +95,7 @@
     "test:compose-windows": "node scripts/test-compose-windows.cjs",
     "test:compose": "node scripts/test-compose-attachments.cjs",
     "test:compose-editor": "node scripts/test-compose-editor.cjs",
+    "test:typora-autosave": "node scripts/test-typora-autosave.cjs",
     "test:release": "node scripts/test-release.cjs",
     "check:generated": "node scripts/check-generated.cjs",
     "verify:installed": "node scripts/verify-installed-build.cjs"

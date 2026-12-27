@@ -129,9 +129,9 @@ body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) :is(th
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) th{background:var(--writing-tint);font-weight:600}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) li input[type=checkbox]{accent-color:var(--writing-accent);vertical-align:-.08em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) hr{border:0;border-top:1px solid var(--writing-rule);margin:2em 0}
-body.compose-window.long-writing #trayComposer{width:min(708px,100%);max-width:708px;background:transparent}
-body.compose-window.long-writing #composeEditor{padding:32px 24px 140px}
-body.fomo-shell.note-window.long-writing .note-window-content{width:min(708px,100%);max-width:708px;margin-inline:auto;padding:32px 24px 140px}
+body.compose-window.long-writing #trayComposer{width:min(680px,100%);max-width:680px;background:transparent}
+body.compose-window.long-writing #composeEditor{padding:40px 24px 100px}
+body.fomo-shell.note-window.long-writing .note-window-content{width:min(680px,100%);max-width:680px;margin-inline:auto;padding:40px 24px 100px}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){background:var(--writing-page);height:48px;min-height:48px;gap:12px}
 body.fomo-shell.long-writing :is(#composeTitle,#noteWindowTitle,#fileTitle){min-width:0;font-size:13px;font-weight:500;color:var(--writing-ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div{align-items:center;gap:3px}
@@ -450,9 +450,9 @@ body.fomo-shell.long-writing #writingReadEdit svg{fill:none;stroke:currentColor;
 .writing-window-tools .writing-menu-group:last-child{border-bottom:0}
 .writing-window-tools .writing-menu-group button{display:block;width:100%;height:auto;min-height:30px;padding:6px 9px;text-align:start;border:0;background:transparent;color:inherit;font:inherit}
 .writing-window-tools [data-header-action=cancelNote],.writing-window-tools [data-header-action=cancelCompose]{color:var(--danger,#b54d46)}
-body.fomo-shell.compose-window.long-writing #trayComposer,body.fomo-shell.note-window.long-writing .note-window-content{width:min(var(--writing-column-width,708px),100%);max-width:var(--writing-column-width,708px)}
+body.fomo-shell.compose-window.long-writing #trayComposer,body.fomo-shell.note-window.long-writing .note-window-content{width:min(var(--writing-column-width,680px),100%);max-width:var(--writing-column-width,680px)}
 @media(min-width:760px){
- body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{width:min(var(--writing-column-width,708px),calc(100% - var(--rail-space)));margin-left:calc(var(--rail-offset) + max(0px,(100% - var(--rail-space) - var(--writing-column-width,708px))/2))}
+ body.fomo-shell.compose-window.long-writing.writing-outline-open #trayComposer,body.fomo-shell.note-window.long-writing.writing-outline-open .note-window-content{width:min(var(--writing-column-width,680px),calc(100% - var(--rail-space)));margin-left:calc(var(--rail-offset) + max(0px,(100% - var(--rail-space) - var(--writing-column-width,680px))/2))}
 }
 .writing-reading-settings [data-fields]{display:grid;gap:14px;justify-content:normal}
 .writing-reading-settings label{display:grid;grid-template-columns:1fr auto;align-items:center}
@@ -641,7 +641,7 @@ body.fomo-shell.long-writing .material-placement button:first-of-type{background
 
 .writing-sidebar-resize{display:none}
 @media(min-width:760px){
- body.long-writing{--rail-width:clamp(168px,var(--rail-pref,224px),min(40vw,400px));--rail-offset:calc(var(--rail-width) + 14px);--rail-space:calc(var(--rail-offset) + 16px)}
+ body.long-writing{--rail-width:clamp(168px,var(--rail-pref,264px),min(40vw,400px));--rail-offset:calc(var(--rail-width) + 14px);--rail-space:calc(var(--rail-offset) + 16px)}
  body.long-writing.writing-outline-open .writing-sidebar-resize{display:grid;place-items:center;position:fixed;left:calc(6px + var(--rail-width));top:calc(56px + var(--writing-search-height,0px));bottom:14px;width:8px;cursor:col-resize;touch-action:none;z-index:11;outline:none}
  .writing-sidebar-resize:is(:hover,:active,:focus-visible)::after{content:'';width:2px;height:100%;background:var(--writing-accent);border-radius:2px}
 }
@@ -747,3 +747,24 @@ body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-
 body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#writingReadEdit,.writing-mode-button,.writing-window-control):is(:hover,:focus-visible){color:var(--writing-ink);background:var(--writing-tint)}
 @media(min-width:481px){body.fomo-shell.long-writing header .writing-header-actions>.writing-window-control:nth-last-child(3){margin-inline-start:6px}}
 @media(max-width:300px){body.fomo-shell.long-writing header .writing-header-actions>.writing-window-control{display:none!important}}
+
+/* A Typora-width canvas is never compressed by the navigation rail. */
+body.fomo-shell.long-writing:is(.compose-window,.note-window) :is(#trayComposer,.note-window-content){box-sizing:border-box}
+body.fomo-shell.long-writing header{position:relative;z-index:15}
+body.fomo-shell header :is(button,summary,.writing-header-actions,.writing-window-tools,.writing-window-tools > div){-webkit-app-region:no-drag!important;pointer-events:auto}
+body.fomo-shell header svg.writing-chrome-icon{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.32}
+body.fomo-shell header :is(.writing-window-control,.writing-close-button) svg.writing-chrome-icon{width:12px;height:12px}
+body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) :is(#trayComposer,.note-window-content){width:min(var(--writing-column-width,680px),100%);max-width:var(--writing-column-width,680px);margin-inline:auto}
+@media(min-width:760px){
+ body.fomo-shell.long-writing.writing-outline-docked :is(#trayComposer,.note-window-content){width:var(--writing-column-width,680px);margin-left:calc(var(--rail-offset) + (100% - var(--rail-offset) - var(--writing-column-width,680px))/2);margin-right:auto}
+ body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-outline{background:var(--writing-page);border:1px solid var(--writing-rule);box-shadow:var(--writing-shadow);z-index:12}
+ body.fomo-shell.long-writing.writing-outline-open:not(.writing-outline-docked) .writing-sidebar-resize{z-index:13}
+}
+body.long-writing :is(#writingReadEdit,#finishNoteEditing,#noteSaveActions,.send-wrap,#saveFile,[data-header-action=cancelNote],[data-header-action=cancelCompose]){display:none!important}
+
+/* SVGs are decoration, not independent native hit-test regions. */
+body.fomo-shell header .writing-chrome-icon{pointer-events:none}
+body.fomo-shell.long-writing header .writing-window-tools:not([open])>div{display:none!important}
+body.fomo-shell.long-writing header .writing-window-tools summary{min-width:28px;min-height:28px}
+
+body.fomo-shell.long-writing.writing-search-open:not(.writing-outline-docked):has(.writing-search-bar:focus-within) .writing-outline{visibility:hidden}

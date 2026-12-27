@@ -50,9 +50,10 @@ if(typeof electron==='string'){
    return view.scrollTop>350&&caret.top>=box.top&&caret.bottom<=box.bottom;
   })()`);
   assert.ok(resumed,'draft caret stays visible after the initial window resize');
+  const committedAt=(await library()).rows.find(r=>r.id===id).updated;
   await ev(note,'document.querySelector(".note-window-content").scrollTop=350');
   await pause(200);await reopenDraft();
-  assert.equal((await library()).rows.find(r=>r.id===id).updated,edited[0].updated);
+  assert.equal((await library()).rows.find(r=>r.id===id).updated,committedAt);
   assert.ok(Math.abs(await ev(note,'document.querySelector(".note-window-content").scrollTop')-350)<=2,'reading above the caret survives a second reopen');
   console.log('PASS: long drafts show actual write status and retry; recent articles resume; both windows use native clipboard actions and writing undo/redo');console.log('Evidence: '+directory);
   note.close();await wait(()=>note.isDestroyed());

@@ -91,8 +91,7 @@ if(typeof electron==='string'){
   await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
   await loaded('山野.markdown');
   await append('草稿保留');
-  await check('document.querySelector("#fileSaveStatus").textContent==="草稿已备份"');
-  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
+  await check('document.querySelector("#fileSaveStatus").textContent==="草稿已备份"||document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
   const previousSelection=await ev(w,pm+'.getSelection()');
   const broken=path.join(folder,'解析失败.md');
   open=broken;fs.writeFileSync(broken,'故意触发解析失败');
@@ -102,7 +101,7 @@ if(typeof electron==='string'){
   assert.ok(await ev(w,pm+'.canUndo()'));
   assert.match(await ev(w,pm+'.getText()'),/草稿保留/);
   assert.equal(fs.readFileSync(broken,'utf8'),'故意触发解析失败');
-  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
+  assert.match(fs.readFileSync(other,'utf8'),/草稿保留/);
   await action('#returnToWriting');
   assert.equal(await ev(w,pm+'.getText()'),'原有长文草稿');
   assert.ok(await ev(w,pm+'.canUndo()'));
@@ -130,7 +129,7 @@ if(typeof electron==='string'){
   save=other;
   await action('#saveAsFile');
   await check('document.querySelector("#fileSaveStatus").textContent==="保存失败"');
-  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
+  assert.match(fs.readFileSync(other,'utf8'),/草稿保留/);
   save=path.join(folder,'丰富排版副本.md');
   await action('#fileSaveStatus');
   await loaded('丰富排版副本.md');
@@ -147,7 +146,7 @@ if(typeof electron==='string'){
   await action(row('山野.markdown','#recentFiles'));
   assert.ok((await ev(w,pm+'.getText()')).includes('草稿保留'));
   w.close();await wait(()=>w.isDestroyed(),'close checkpoint');
-  assert.equal(fs.readFileSync(other,'utf8'),'# 山野\n');
+  assert.match(fs.readFileSync(other,'utf8'),/草稿保留/);
   const state=await store.readState();
   await store.save(state,{...state,theme:'dark'});
   menu.items.find(item=>item.label==='本地 Markdown').click();
@@ -206,7 +205,7 @@ if(typeof electron==='string'){
   w.close();await wait(()=>w.isDestroyed(),'close after unmount');
   const sessions=path.join(data,'compose-drafts');
   const sessionDrafts=()=>fs.readdirSync(sessions).map(id=>JSON.parse(fs.readFileSync(path.join(sessions,id,'compose-draft.json'),'utf8')));
-  assert.deepEqual(sessionDrafts().map(d=>d.content),['原有长文草稿'],'local-only window should not leave an empty Fomo draft');
+  assert.ok((await store.readState()).memos.some(m=>m.content==='原有长文草稿'&&m.form==='document'),'long writing was saved once before local editing');
   assert.deepEqual(await store.readComposeDraft(),draft);
   await writing(main,'open:'+doc);
   const note=w=await win('note');await check('document.body.classList.contains("long-writing")');
@@ -235,7 +234,7 @@ if(typeof electron==='string'){
   assert.doesNotMatch(await ev(w,pm+'.getText()'),/保留撤销/);
   await ev(w,pm+'.command("redo")');
   assert.match(await ev(w,pm+'.getText()'),/保留撤销/);
-  assert.equal(fs.readFileSync(path.join(folder,'测试长文.md'),'utf8'),long);
+  assert.match(fs.readFileSync(path.join(folder,'测试长文.md'),'utf8'),/保留撤销/);
   await action(row('山野.markdown','#recentFiles'));
   assert.deepEqual(await ev(w,pm+'.getSelection()'),otherSelection);
   await ev(w,pm+'.command("undo")');
@@ -254,9 +253,10 @@ if(typeof electron==='string'){
   save=path.join(folder,'另一篇.md');await action('#create');await loaded('另一篇.md');
   await action('#recentFiles .item');assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
   await closeFile();
-  assert.ok(await ev(note,'!document.querySelector("#noteContent").hidden'));
+  assert.ok(await ev(note,'!document.querySelector("#noteEditor").hidden'));
   await action('.writing-sidebar-tabs button:last-child');
-  assert.deepEqual((await store.readState()).memos,before);assert.deepEqual(await store.readComposeDraft(),draft);
+  assert.deepEqual((await store.readState()).memos.filter(m=>before.some(b=>b.id===m.id)),before);assert.deepEqual(await store.readComposeDraft(),draft);
+  note.setContentSize(1180,800);await pause(200);
   const sourceId=ids[0];
   const material='[data-filter=materials]';
   const findSource=async target=>{
@@ -265,16 +265,20 @@ if(typeof electron==='string'){
     await until(target,'document.querySelectorAll(".writing-material").length===1&&document.querySelector(".writing-material").innerText.includes("晨间")');
   };
   await findSource(note);
-  assert.equal(await ev(note,'document.querySelector(".insert-material").title'),'编辑后引用');
+  assert.equal(await ev(note,'document.querySelector(".insert-material").title'),'在光标处插入引用');
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.focusTextBlock(1,2)');
   await ev(note,'document.querySelector(".writing-material [data-writing-key]").focus();document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}))');
   assert.ok(await ev(note,'document.activeElement.matches(".insert-material")'));
   await ev(note,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
   const editor='document.querySelector("#noteEditor").memoEditor';
-  await until(note,'document.body.classList.contains("note-editing")&&!document.querySelector(".material-placement").hidden');
-  assert.equal(await ev(note,editor+'.getReferenceIds().length'),0);
+  await until(note,'document.body.classList.contains("note-editing")');
+  await until(note,editor+'.getReferenceIds().length===1');
+  await ev(note,editor+'.command("undo")');
+  await until(note,editor+'.getReferenceIds().length===0');
+  await until(note,'!document.querySelector(".insert-material").disabled');
   assert.equal(await ev(note,'document.querySelector(".writing-library input").value'),'晨间');
   await ev(note,editor+'.focusTextBlock(1,2)');
-  await click(note,'.material-placement button');
+  await click(note,'.insert-material');
   await until(note,editor+'.getReferenceIds().length===1');
   await ev(note,editor+'.command("undo")');
   await until(note,editor+'.getReferenceIds().length===0');
@@ -304,7 +308,7 @@ if(typeof electron==='string'){
   await until(note,'!document.querySelector("#saveNote").disabled||!document.body.classList.contains("note-editing")');
   note.close();await wait(()=>note.isDestroyed(),'close saved note');
   await writing(main,'open:'+doc);const reopened=await win('note');
-  await until(reopened,'document.querySelector("#noteContent .memo-reference-link")?.title.includes("晨间随想")');
+  await until(reopened,'document.querySelector("#noteEditor .editor-reference-preview")?.dataset.excerpt.includes("晨间随想")');
   await search('');
   await writing(main,'new');const compose=await win('compose');
   await until(compose,'document.body.classList.contains("long-writing")');

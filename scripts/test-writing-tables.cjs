@@ -83,7 +83,7 @@ if(typeof electron==='string'){
    assert.match(await ev(win,`MemoMarkdown.toMarkdown(document.querySelector('${selector}').memoEditor.getHTML())`),/- \[ \] 待办事项/);
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
-  await ev(note,'document.querySelector("#finishNoteEditing").click()');await wait(()=>ev(note,'!document.body.classList.contains("note-editing")'));
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');await wait(()=>ev(note,'document.querySelector("#noteSaveStatus").dataset.state==="committed"'));
   const saved=await ev(note,'window.memoNote.read()');assert.match(saved.memo.html,/data-task-list="true"/);assert.match(saved.memo.html,/data-checked="false"/);
   await pause(600);const draft=await ev(compose,'window.memoCompose.readDraft()');assert.match(draft.html,/data-task-list="true"/);
   console.log('PASS: sized table picker, second-table caret, cancel preservation, format state, live formula preview, code suggestions and inline footnotes');
