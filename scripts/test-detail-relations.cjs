@@ -36,7 +36,23 @@ if(typeof electron==='string'){
   await click('#detailBack');await check('document.querySelector(".note-detail").dataset.detailId==="annotation"&&document.activeElement.closest("#detailProvenance")!==null','return restores annotation and source-link focus');
   await ev('MemoInteractions.openDetail("ref-position","quote")');await click('#dialog .memo-content [data-memo-id=other]');await check('document.querySelector(".note-detail").dataset.detailId==="other" && document.querySelector(".note-detail").dataset.relationView==="quoted"','inline reference opens the target backlink group by default');await click('#detailBack');
   await click('#closeDialog');await check('document.querySelector("#editor").value==="保留的草稿"','closing relation navigation preserves the draft');
-  win.setMinimumSize(360,480);win.setContentSize(390,800);await pause(200);await ev('MemoInteractions.openDetail("annotation","quote")');await check('document.querySelector("#dialog").getBoundingClientRect().right<=innerWidth && document.documentElement.scrollWidth<=innerWidth','narrow details and relation cards stay inside viewport');await click('#closeDialog');win.setContentSize(1087,900);await pause(100);
+  // The native resize and Chromium layout are asynchronous, especially on CI and fractional scaling.
+  // Require a settled narrow viewport and consecutive bounded frames; a single lucky sample is not a pass.
+  win.setMinimumSize(360,480);
+  for(const [width,zoom] of [[390,1],[480,1.25],[576,1.5]]){
+   win.setContentSize(width,800);win.webContents.setZoomFactor(zoom);const expected=win.getContentSize()[0]/zoom;
+   await until(`Math.abs(innerWidth-${expected})<=2&&matchMedia('(max-width:768px)').matches`);
+   await ev('MemoInteractions.openDetail("annotation","quote")');
+   const measurement=`(()=>{const dialog=document.querySelector('#dialog'),r=dialog.getBoundingClientRect(),cards=[...dialog.querySelectorAll('.relation-card')].filter(e=>e.getBoundingClientRect().width>0).map(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right}});return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,left:r.left,right:r.right,open:dialog.open,cards}})()`;
+   let consecutive=0,last;for(let i=0;i<100&&consecutive<6;i++){
+    last=await ev(measurement);const fits=last.open&&Math.abs(last.width-expected)<=2&&last.scrollWidth<=last.width&&last.left>=-0.5&&last.right<=last.width+0.5&&last.cards.length>0&&last.cards.every(c=>c.left>=last.left-0.5&&c.right<=last.right+0.5);
+    consecutive=fits?consecutive+1:0;await pause(35);
+   }
+   if(consecutive<6){console.log('Narrow layout diagnostics',await ev(`(()=>({root:[document.documentElement.clientWidth,document.documentElement.scrollWidth,document.body.clientWidth,document.body.scrollWidth,getComputedStyle(document.documentElement).overflow,getComputedStyle(document.body).overflow],elements:[...document.querySelectorAll('body *')].map(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {node:e.id||e.className?.baseVal||e.className||e.tagName,left:r.left,right:r.right,width:r.width,scroll:e.scrollWidth,client:e.clientWidth,overflow:s.overflow,position:s.position,display:s.display}}).filter(e=>e.width>0&&(e.right>innerWidth||e.scroll>e.client+1)).slice(0,40)}))()`));await captureEvidence(win,path.join(directory,`narrow-detail-${width}-${zoom}.png`));}
+   assert.ok(consecutive>=6,`narrow detail bounds at ${width}px/${zoom}: ${JSON.stringify(last)}`);passed++;console.log(`PASS: narrow details and relation cards stay inside viewport at ${width}px/${zoom}`);
+   await click('#closeDialog');
+  }
+  win.webContents.setZoomFactor(1);win.setContentSize(1087,900);await until('innerWidth>1000');
   await ev('memoDesktop.openNote("source")');let native;for(let i=0;i<160;i++){native=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));if(native)break;await pause(35);}assert.ok(native);for(let i=0;i<160;i++){if(await native.webContents.executeJavaScript('document.querySelectorAll("#noteAnnotations button").length===3'))break;await pause(35);}
   const groups=await native.webContents.executeJavaScript('({headings:[...document.querySelectorAll("#noteAnnotations h3")].map(el=>el.textContent),rows:[...document.querySelectorAll("#noteAnnotations button")].map(el=>({text:el.textContent,disabled:el.disabled}))})');assert.deepEqual(groups.headings,['引用的笔记 1','引用此笔记 2']);assert.equal(groups.rows.filter(row=>row.text.includes('批注内容')).length,1);assert.ok(groups.rows.some(row=>row.disabled));passed++;console.log('PASS: native note window uses matching groups without duplicate annotations');
   await click('#settings');await ev('for(const id of ["showSourcesInput","collapseReferencesInput"]){const input=document.querySelector("#"+id);input.checked=true;input.dispatchEvent(new Event("change",{bubbles:true}));}');await until('document.body.classList.contains("note-sources-visible")');await click('#closeDialog');
