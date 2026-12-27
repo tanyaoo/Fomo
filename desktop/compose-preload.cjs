@@ -1,7 +1,8 @@
 ﻿'use strict';
-const {contextBridge,ipcRenderer}=require('electron');
+const {contextBridge,ipcRenderer,webUtils}=require('electron');
 contextBridge.exposeInMainWorld('localFiles',{
   request:(op,data)=>ipcRenderer.invoke('local:action',op,data),
+  openDropped:file=>{const path=webUtils.getPathForFile(file);return path?ipcRenderer.invoke('local:drop',path):Promise.resolve({error:'请选择拖入的本地 Markdown 文件'});},
   onResult:fn=>ipcRenderer.on('local:open-result',(_,id)=>fn(id))
 });
 contextBridge.exposeInMainWorld('memoCompose',{

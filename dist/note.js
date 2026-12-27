@@ -350,7 +350,7 @@
       const value = owner[key];
       return typeof value === "function" ? value.bind(owner) : value;
     } });
-    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();

@@ -15,17 +15,20 @@ export function installWritingWindowControls(bridge,expansion){
   new MutationObserver(syncSaveIcon).observe(document.body,{attributes:true,attributeFilter:['class']});syncSaveIcon();
 
   const minimize=document.createElement('button'),maximize=document.createElement('button');
-  const full=document.createElement('button');
+  const full=document.createElement('button'),compactMinimize=document.createElement('button'),compactMaximize=document.createElement('button');
   full.dataset.writingAction='fullscreen';
+  for(const button of [compactMinimize,compactMaximize]){button.type='button';button.className='writing-compact-window-action';}
+  compactMinimize.textContent='最小化窗口';compactMinimize.onclick=()=>{document.querySelector('.writing-window-tools').open=false;run('minimize');};
+  compactMaximize.onclick=()=>{document.querySelector('.writing-window-tools').open=false;run('maximize');};
   let state={};
   function label(button,title,icon){
     button.type='button';button.title=title;button.setAttribute('aria-label',title);
     button.innerHTML=window.memoIcons[icon];
   }
   function update(next){
-    state=next;
+    state=next;document.body.classList.toggle('writing-fullscreen',!!state.fullscreen);
     const restore=state.maximized||state.fullscreen;
-    label(maximize,restore?'还原窗口':'最大化窗口',restore?'restoreWindow':'maximize');
+    label(maximize,restore?'还原窗口':'最大化窗口',restore?'restoreWindow':'maximize');compactMaximize.textContent=restore?'还原窗口':'最大化窗口';
     full.textContent=state.fullscreen?'退出全屏':'全屏';
     const key=document.createElement('kbd');key.textContent='F11';full.append(key);
   }
@@ -82,7 +85,7 @@ export function installWritingWindowControls(bridge,expansion){
     files.classList.add('fomo-document-actions');
     documentGroup.classList.add('fomo-document-actions');
     discardGroup.classList.add('fomo-document-actions');
-    windowGroup.append(full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
+    windowGroup.append(compactMinimize,compactMaximize,full);secondary.append(files,documentGroup,windowGroup,discardGroup);panel.prepend(secondary);
     const fileMenu=tools.querySelector('.file-actions');
     if(fileMenu){secondary.prepend(fileMenu);secondary.append(tools.querySelector('.file-stats'));}
     const stats=document.createElement('span');stats.className='writing-menu-stat';panel.append(stats);

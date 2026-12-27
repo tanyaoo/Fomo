@@ -995,3 +995,18 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 }
 .fomo-shell.dark .memo-footer-actions>button[data-action=restore]{color:#9ad5ae}
 .fomo-shell .memo-footer-actions>button[data-action=restore]:hover{background:var(--hover)}
+
+/* Shared visual grammar: keep theme colors and existing action hit areas. */
+body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
+.fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0}
+.fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
+.fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu,.format-popover,.selection-toolbar) button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
+.fomo-shell :is(.dialog-header,.settings-row,.trash-toolbar,.trash-actions) button:has(>svg):not(:disabled){border-radius:var(--fomo-radius-control)}
+.fomo-shell :is(.dialog-header,.settings-row,.trash-toolbar,.trash-actions) button:has(>svg):not(:disabled):is(:hover,:focus-visible){background:var(--hover);color:var(--text)}
+.fomo-shell :is(.dialog-header,.settings-row,.trash-toolbar,.trash-actions) button:disabled svg{opacity:.5}
+.fomo-shell dialog:not(#lightbox){border-radius:var(--fomo-radius-dialog)}
+.fomo-shell :is(.memo-menu,.shell-menu,.tag-menu,.filter-popover){border-radius:var(--fomo-radius-panel)}
+.fomo-shell :is(.memo-menu,.shell-menu,.tag-menu,.filter-popover) button:not(:disabled):active{background:var(--hover)}
+
+.fomo-shell .settings-tabs button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-basis:var(--fomo-icon-tool)}
+.fomo-shell #settings svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}

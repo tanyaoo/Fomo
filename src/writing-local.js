@@ -382,7 +382,12 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     try{
       if(doc)rememberFile(await checkpoint(true));
       else await beforeOpenWriting();
-      const result=await api(op,data);
+      let result;
+      if(op==='drop'){
+        const opened=await window.localFiles.openDropped(data.file);
+        if(opened.error)throw Error(opened.error);
+        result=opened.value;
+      }else result=await api(op,data);
       if(op==='close'||result)$('.writing-search-bar:not([hidden]) [data-close]')?.click();
       if(op==='close'){
         if(innerWidth<760&&!panel.hidden)close();
@@ -421,6 +426,27 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     });
   }
   $('#quickOpen').onclick=()=>switchTo('open');
+  function clearDrop(){side.classList.remove('is-file-drop');}
+  side.addEventListener('dragover',event=>{
+    if(!enabled()||busy||!event.dataTransfer?.types.includes('Files'))return;
+    event.preventDefault();event.dataTransfer.dropEffect='copy';side.classList.add('is-file-drop');
+  });
+  side.addEventListener('dragleave',event=>{if(!side.contains(event.relatedTarget))clearDrop();});
+  document.addEventListener('dragend',clearDrop,true);
+  document.addEventListener('drop',event=>{
+    clearDrop();
+    if(!enabled()||!event.dataTransfer?.files.length)return;
+    const all=[...event.dataTransfer.files],files=all.filter(file=>/\.(?:md|markdown)$/i.test(file.name));
+    if(!files.length){if(side.contains(event.target)){event.preventDefault();notice('请拖入 Markdown 文件');}return;}
+    event.preventDefault();event.stopImmediatePropagation();
+    if(files.length!==1||all.length!==1){notice('一次可以打开一个 Markdown 文件');return;}
+    if(busy||editor.isComposing()){notice('请等待当前编辑操作完成后再打开文件');return;}
+    if(!window.localFiles.openDropped){notice('开发版后台需要重新启动以打开拖入文件');return;}
+    void switchTo('drop',{file:files[0]});
+  },true);
+  document.addEventListener('dragover',event=>{
+    if(enabled()&&event.dataTransfer?.types.includes('Files'))event.preventDefault();
+  },true);
   $('#create').onclick=()=>switchTo('new',{create:true});
   fileStatus.onclick=()=>{
     if(fileStatus.dataset.state==='saveError')save(retrySaveAs);
