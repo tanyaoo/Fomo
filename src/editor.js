@@ -895,6 +895,8 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages});
   const {codeActions,paragraphs}=buildWritingMenu(menu,formatIcon);
   const navigation=installMenuNavigation(menu,editor),hide=navigation.hide;
+  const menuScrollers=[element,element.closest('.note-window-content')].filter(Boolean);
+  let menuScrollPosition=[],menuViewport=[];
   const show=(x,y,keyboard=false)=>{
     tools.open=false;
     if(!enabled())return;
@@ -912,6 +914,8 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     menu.querySelector('[data-edit-action=undo]').disabled=!editor.canUndo();
     menu.querySelector('[data-edit-action=redo]').disabled=!editor.canRedo();
     navigation.show(x,y,keyboard);
+    menuViewport=[innerWidth,innerHeight];
+    menuScrollPosition=menuScrollers.map(scroller=>[scroller.scrollLeft,scroller.scrollTop]);
   };
   menu.addEventListener('contextmenu',e=>e.preventDefault());menu.addEventListener('pointerdown',e=>e.preventDefault());
   menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear'){editor.command('paragraph');for(const key of ['bold','italic','underline','strike','highlight','inlineCode'])if(editor.isActive(key))editor.command(key);}else editor.command(name);hide();onFormat();editor.focus();};
@@ -980,8 +984,14 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     const name=event.shiftKey?(key==='i'?'image':key==='k'?'codeblock':null):key==='t'?'table':null;
     if(name){event.preventDefault();insertAction(name);}
   });
-  element.closest('.note-window-content')?.addEventListener('scroll',hide);
-  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hide();},true);element.addEventListener('scroll',hide);window.addEventListener('resize',hide);
+  for(const scroller of menuScrollers)scroller.addEventListener('scroll',()=>{
+    // A scroll event scheduled before opening the menu can arrive on the next frame.
+    if(!menu.hidden&&menuScrollers.some((target,index)=>target.scrollLeft!==menuScrollPosition[index]?.[0]||target.scrollTop!==menuScrollPosition[index]?.[1]))hide();
+  },{passive:true});
+  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hide();},true);
+  window.addEventListener('resize',()=>{
+    if(!menu.hidden&&(innerWidth!==menuViewport[0]||innerHeight!==menuViewport[1]))hide();
+  });
   return {menu,show,hide};
 }
 

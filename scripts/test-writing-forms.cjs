@@ -136,6 +136,14 @@ if(typeof electron==='string'){
   await until(main,'document.body.matches(".dark.documentList")&&document.querySelectorAll(".docline").length===4');
   assert.ok(await ev(main,'document.documentElement.scrollWidth<=innerWidth&&document.querySelector(".createDoc").getBoundingClientRect().right<=innerWidth'));
   await shot(main,'dark-narrow');
+  await writing(main,'rowMenu:'+doc);
+  await until(main,'document.querySelector("#writingActions").matches(":popover-open")');
+  await ev(main,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
+  await until(main,`!document.querySelector("#writingActions").matches(":popover-open")&&document.activeElement.dataset.writing==="rowMenu:${doc}"`);
+  await writing(main,'rowMenu:'+doc);
+  main.setMinimumSize(400,500);main.setContentSize(560,660);
+  await until(main,'innerWidth<=560&&!document.querySelector("#writingActions").matches(":popover-open")');
+  main.setContentSize(760,680);
   await writing(main,'rowMenu:'+doc);await writing(main,'renameDoc:'+doc);
   await ev(main,'document.querySelector("#writingRename").value="写作节奏";document.querySelector("#confirmWritingRename").click()');
   await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');

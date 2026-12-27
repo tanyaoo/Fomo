@@ -804,7 +804,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
 /* Preference value menus share the reference's compact, checked option presentation. */
 .fomo-shell .settings-select {display:inline-flex;flex:0 1 auto;min-width:0;max-width:60%}
 .fomo-shell #dialog #dialogBody select.settings-native-select {position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden;pointer-events:none}
-.fomo-shell #dialog .settings-select-trigger {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:32px;max-width:100%;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:14px;line-height:24px}
+.fomo-shell #dialog .settings-select-trigger {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:32px;max-width:100%;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:14px;line-height:24px}
 .fomo-shell .settings-select-trigger>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fomo-shell #dialog .settings-select-trigger:hover {background:var(--hover);color:var(--text)}
 .fomo-shell .settings-select-trigger svg {width:14px;height:14px;flex-shrink:0}

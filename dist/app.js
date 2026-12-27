@@ -103,7 +103,9 @@ function setupWriting(){
  reviewActions.addEventListener('click',event=>{
   if(event.target.closest('button[data-view],#aiInsight,button[data-day]'))reviewActions.open=false;
  });
- $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" hidden></nav>');
+ $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" aria-label="文稿筛选与操作" hidden></nav>');
+ window.addEventListener('resize',()=>dismissWritingMenu(true));
+ $('#memos').addEventListener('scroll',()=>dismissWritingMenu(true),{passive:true});
 
  document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-writing]');
@@ -114,7 +116,7 @@ function setupWriting(){
    if(['all','short','docs'].includes(action)){setView('all','',{writingScope:action});return;}
    if(action==='libraryMenu'){showWritingMenu(button);return;}
    if(action==='rowMenu'){showWritingMenu(button,id);return;}
-   button.closest('#writingActions')?.hidePopover();
+   if(button.closest('#writingActions'))dismissWritingMenu(true);
    if(action==='scope'){if(!['all','short','docs'].includes(id))return;writingScope=id;try{localStorage.setItem('fomo.writingScope',writingScope);}catch{}libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='resumeLocal'){await desktop.resumeLocal(id);return;}
@@ -150,13 +152,24 @@ async function openWriting(m){
   else await desktop.expandWriting(m.id);
  }catch(error){toast(error.message);}
 }
+function dismissWritingMenu(restoreFocus=false){
+ const menu=$('#writingActions');
+ if(!menu?.matches(':popover-open'))return;
+ const anchor=menu.anchor,focused=menu.contains(document.activeElement);
+ menu.hidePopover();
+ anchor?.setAttribute('aria-expanded','false');
+ if(restoreFocus&&focused&&anchor?.isConnected)anchor.focus({preventScroll:true});
+}
 function showWritingMenu(anchor,id){
  let popover=$('#writingActions');
  if(!popover){
   popover=document.createElement('div');
   popover.id='writingActions';popover.className='docs-entry-menu writing-actions';popover.popover='auto';
+  popover.setAttribute('role','menu');popover.setAttribute('aria-label','文稿操作');
   document.body.append(popover);
   popover.addEventListener('keydown',event=>{
+   if(event.isComposing||event.keyCode===229)return;
+   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismissWritingMenu(true);return;}
    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
    const buttons=[...popover.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);
    const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
@@ -168,7 +181,7 @@ function showWritingMenu(anchor,id){
   });
  }
  if(popover.matches(':popover-open')){
-  const same=popover.anchor===anchor;popover.hidePopover();
+  const same=popover.anchor===anchor;dismissWritingMenu();
   if(same){anchor.focus();return;}
  }
  const actions=id?[
@@ -176,6 +189,7 @@ function showWritingMenu(anchor,id){
   ['demote:'+id,'移回短笔记','compactWriting'],['trashDoc:'+id,'移到回收站','trash']
  ]:[['files','打开本地 Markdown','fileText'],['organize','整理历史文稿','notes']];
  popover.innerHTML=actions.map(([key,label,glyph])=>writingButton(escape(key),label,glyph,key.startsWith('trashDoc:')?'danger':'')).join('');
+ for(const button of popover.querySelectorAll('button'))button.setAttribute('role','menuitem');
  popover.anchor=anchor;
  anchor.setAttribute('aria-expanded','true');
  popover.showPopover();
@@ -276,6 +290,7 @@ function localMatches(container,revision){
 }
 function renderWriting(list){
  if(!writingEnabled)return;
+ dismissWritingMenu();
  const revision=++libraryRevision,bar=$('#scopebar'),inTag=view==='tag'||dateFilter&&view==='all',lib=isWritingList()&&!inTag,root=view==='all'&&!dateFilter;
  document.body.classList.toggle('documentList',isWritingList());
  if(view==='all'&&!searchFilters.media){$('#viewTitle').textContent=scopeText[writingScope];$('#breadcrumbDivider').hidden=$('#breadcrumbHome').hidden=true;}
@@ -981,7 +996,7 @@ function render(skipSidebar=false){inlinePreviousCard=null;if(view==='random'&&!
  renderWriting(list);
  if($('#loadMore'))$('#loadMore').onclick=()=>{pageSize+=50;render(true);};
  if(view==='review'){$('#reviewSettings').onclick=reviewDialog;$('#reviewEnd').onclick=endDiscovery;}
- if(view==='random'){const ready=randomActive().length>=RANDOM_MIN_NOTES;$('#randomAgain').disabled=!ready;$('#randomCenter').disabled=!randomGraph;$('#randomEnd').onclick=endDiscovery;$('#randomAgain').onclick=()=>{if(busy)return;pickRandom();render();$('#randomAgain')?.focus({preventScroll:true});};$('#randomCenter').onclick=()=>{const focus=randomNodeByUid(randomGraph?.focusedUid),tree=$('#randomTree');if(!focus||!tree)return;clearTimeout(windowResizeTimer);windowResizeTimer=0;randomZoom=1;layoutRandomGraph({center:true,animate:true});$('#randomCenter')?.focus({preventScroll:true});};}if(view==='review'){const reviewedCount=list.filter(m=>isReviewed(m.id)).length;$('#reviewProgress').textContent=list.length?`已回顾 ${reviewedCount} / ${list.length}`:'当前范围内暂无可回顾笔记';}syncReviewStage();syncComposer();syncOverview();window.MemoShell?.render();window.MemoInteractions?.render();measureCards();$('#memos').scrollTop=listScroll;if(focused){editor.focus({preventScroll:true});richEditor.restoreSelection(selection);}
+ if(view==='random'){const ready=randomActive().length>=RANDOM_MIN_NOTES;$('#randomAgain').disabled=!ready;$('#randomCenter').disabled=!randomGraph;$('#randomEnd').onclick=endDiscovery;$('#randomAgain').onclick=()=>{if(busy)return;pickRandom();render();$('#randomAgain')?.focus({preventScroll:true});};$('#randomCenter').onclick=()=>{const focus=randomNodeByUid(randomGraph?.focusedUid),tree=$('#randomTree');if(!focus||!tree)return;clearTimeout(windowResizeTimer);windowResizeTimer=0;randomZoom=1;layoutRandomGraph({center:true,animate:true});$('#randomCenter')?.focus({preventScroll:true});};}if(view==='review'){const reviewedCount=list.filter(m=>isReviewed(m.id)).length;$('#reviewProgress').textContent=list.length?`已回顾 ${reviewedCount} / ${list.length}`:'';}syncReviewStage();syncComposer();syncOverview();window.MemoShell?.render();window.MemoInteractions?.render();measureCards();$('#memos').scrollTop=listScroll;if(focused){editor.focus({preventScroll:true});richEditor.restoreSelection(selection);}
 }
 const statsNumber=value=>Number(value||0).toLocaleString('zh-CN');
 const statsKey=date=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');

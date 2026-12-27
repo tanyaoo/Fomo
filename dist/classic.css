@@ -251,3 +251,10 @@ body.writing-enabled .docline .docfav.chosen svg{color:var(--green-dark);fill:cu
 .writing-actions button.danger{color:var(--danger,#ad4339)}
 @media(max-width:460px){body.writing-enabled #scopebar{gap:2px}body.writing-enabled #scopebar button{padding-inline:6px}body.writing-enabled #scopebar .docmore{padding:0}}
 body.writing-enabled #sidebar :is(.focus-review,.focus-activity):not([open]) > :not(summary){display:none}
+
+/* Indicate expandable review groups without adding a second control. */
+body.writing-enabled #sidebar :is(.focus-review,.focus-activity) > summary::after{
+ content:"";width:5px;height:5px;margin-inline: auto 5px;flex:none;
+ border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(-45deg);
+}
+body.writing-enabled #sidebar :is(.focus-review,.focus-activity)[open] > summary::after{transform:rotate(45deg)}
