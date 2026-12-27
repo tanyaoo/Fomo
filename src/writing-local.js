@@ -61,7 +61,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false;
   let previous,model,busy=false,timer,revision=0,requested;
-  let retrySaveAs=false;
+  let retrySaveAs=false,autoTimer,autoPending=null,autoBlocked=false;
+  function scheduleAutosave(){
+    clearTimeout(autoTimer);
+    if(!doc?.path||!dirty||warning||model?.raw||doc.requiresCopy||autoBlocked)return;
+    autoTimer=setTimeout(()=>{
+      if(busy||editor.isComposing()){scheduleAutosave();return;}
+      autoPending=save(false,true).finally(()=>{autoPending=null;if(dirty&&!autoBlocked)scheduleAutosave();});
+    },1200);
+  }
   const fileSessions=new Map();
   const folderPreference='fomo-writing-expanded-folders';
   const folderSet=keys=>new Set(Array.isArray(keys)?keys.slice(-128).filter(id=>typeof id==='string'):[]);
@@ -88,10 +96,10 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     lastNotice=message;
     element.dispatchEvent(new CustomEvent('writing-message',{detail:message,bubbles:true}));
   }
-  async function run(fn){
+  async function run(fn,{quiet=false}={}){
     if(busy||editor.isComposing()||!enabled())return;
     problem.textContent='';
-    busy=true;side.setAttribute('aria-busy','true');tools.open=false;
+    busy=true;side.setAttribute('aria-busy','true');if(!quiet)tools.open=false;
     if(lastNotice&&messageHost?.textContent===lastNotice)messageHost.textContent='';
     lastNotice='';
     try{await fn();return true;}
@@ -246,7 +254,8 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   function status(state){
     const current=warning&&!['error','saveError','savingDisk'].includes(state)?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
-    const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':'';
+    const copyNeeded=dirty&&(!doc?.path||model?.raw||doc?.requiresCopy);
+    const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':copyNeeded?'点击另存为':'';
     setWritingSaveStatus(fileStatus,current,{action});
   }
   function update(state){
@@ -298,7 +307,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     dirty=true;revision++;
     status('pending');
     $('#moveFile').disabled=true;
-    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>notice(e.message)),350);
+    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>notice(e.message)),350);scheduleAutosave();
   }
   const input=document.createElement('input');
   input.type='file';input.multiple=true;input.accept='image/png,image/jpeg,image/webp,image/gif';
@@ -347,7 +356,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!previous)previous={state:{...state,editable},top,title:document.title,hidden:element.hidden,contentHidden:$('#noteContent')?.hidden};
     back.title='关闭本地文件，返回'+(title.textContent||'文稿');
     doc=next;parent=folderId??resumed?.parent??null;revision++;
-    dirty=!!doc.restored;warning=!!doc.conflict;
+    clearTimeout(autoTimer);autoBlocked=false;dirty=!!doc.restored;warning=!!doc.conflict;
     document.body.classList.add('local-active');
     element.hidden=false;
     if($('#noteContent'))$('#noteContent').hidden=true;
@@ -419,13 +428,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
       if(!side.hidden||doc)await refresh();
     }finally{if(doc)editor.setEditable(true);else if(!wasLocal)editor.setEditable(editable);}
   }
-  function switchTo(op,data,folderId){
+  async function switchTo(op,data,folderId){
+    if(autoPending)await autoPending;
+    if(op!=='reload'&&doc?.path&&dirty&&!warning&&!model?.raw&&!doc.requiresCopy&&!autoBlocked)await save(false,true);
     return run(()=>transition(op,data,folderId));
   }
-  function save(as=false){
-    if(!doc)return;
+  function save(as=false,auto=false){
+    clearTimeout(autoTimer);if(!doc)return Promise.resolve();if(!auto)autoBlocked=false;
     return run(async()=>{
-      const version=revision,text=await checkpoint(true);
+      const version=revision,text=await checkpoint(true);if(auto&&(version!==revision||!dirty||warning||model.raw||doc.requiresCopy||!doc.path))return;
       if(!as&&doc.path&&model.raw&&(doc.requiresCopy||text!==model.source)){
         if(!confirm('包含可能无法完整转换的 HTML 或特殊结构。为保护原件，是否另存为新文件？'))return;
         as=true;
@@ -433,15 +444,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
       status('savingDisk');
       let result;
       try{result=await api('save',{as,text,parent});}
-      catch(error){retrySaveAs=as||!doc.path;status('saveError');throw error;}
+      catch(error){autoBlocked=true;retrySaveAs=as||!doc.path;status('saveError');throw error;}
       if(!result){status(dirty?'saved':'');return;}
-      if(result.conflict){await compare();return;}
+      if(result.conflict){autoBlocked=true;await compare();return;}
       Object.assign(doc,result);parent=null;warning=false;
       if(as){doc.requiresCopy=false;model.raw=false;}
       dirty=revision!==version;
       if(dirty)await checkpoint();
       update(dirty?'saved':'');await refresh();
-    });
+    },{quiet:auto});
   }
   $('#quickOpen').onclick=()=>switchTo('open');
   function clearDrop(){side.classList.remove('is-file-drop');}
@@ -469,7 +480,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   fileStatus.onclick=()=>{
     if(fileStatus.dataset.state==='saveError')save(retrySaveAs);
     else if(fileStatus.dataset.state==='error')run(()=>checkpoint());
-    else if(warning)run(compare);
+    else if(warning)run(compare);else if(dirty&&(!doc?.path||model?.raw||doc?.requiresCopy))save(true);
   };
   $('#reloadFile').onclick=()=>switchTo('reload');
   saveButton.onclick=()=>save();
@@ -537,9 +548,9 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     get active(){return !!doc;},
     get outlineKey(){return doc?doc.path||'untitled':null;},
     async leave(){
-      if(busy){notice('正在处理文件，请稍后再试');return false;}
+      if(autoPending)await autoPending;if(busy){notice('正在处理文件，请稍后再试');return false;}
       if(!doc)return true;
-      return run(()=>transition('close'));
+      return switchTo('close');
     }
   };
   element.writingFiles=controller;

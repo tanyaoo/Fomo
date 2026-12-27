@@ -33,9 +33,9 @@ if(typeof electron==='string'){
    await ev(win,`document.querySelector('${selector}').memoEditor.focusTextBlock(0,4);document.querySelector('${selector}').memoEditor.insertText('已改')`);await wait(()=>ev(win,'document.querySelector(".writing-outline nav button").textContent.includes("已改")'));
    await ev(win,'document.querySelector(".writing-outline nav button:last-child").click()');assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.getSelection().anchor>10`));assert.ok(await ev(win,'!document.querySelector(".writing-outline").hidden&&document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")==="true"'),'outline stays open after navigating to a heading');
    await ev(win,`document.querySelector('${selector}').memoEditor.command('undo')`);assert.equal(await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`),outlineHtml);
-   for(const width of [selector==='#noteEditor'?360:420,759,760,1360])for(const dark of [false,true]){win.setContentSize(width,800);await wait(()=>ev(win,`innerWidth===${width}`));await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,editorLeft:body.left,viewport:innerWidth,panelBottom:panel.bottom,editorTop:(document.querySelector('.note-window-content')||document.querySelector('#trayComposer')).getBoundingClientRect().top};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width>=760){assert.ok(geometry.width<=708.1);assert.ok(geometry.right<=geometry.editorLeft,JSON.stringify(geometry));}else assert.ok(geometry.panelBottom>geometry.editorTop&&geometry.right>geometry.editorLeft,JSON.stringify(geometry));await ev(win,'document.querySelector(".writing-outline nav button:first-child").click()');assert.equal(await ev(win,'document.querySelector(".writing-outline").hidden'),width<760,'outline adapts at '+width+'px in '+(dark?'dark':'light')+' mode');
-    assert.equal(await ev(win,'document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")'),String(width>=760));
-    if(width<760){
+   for(const width of [selector==='#noteEditor'?360:420,759,760,1360])for(const dark of [false,true]){win.setContentSize(width,800);await wait(()=>ev(win,`innerWidth===${width}`));await pause(100);await ev(win,`document.body.classList.toggle('dark',${dark});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);assert.ok(await ev(win,'document.documentElement.scrollWidth<=innerWidth'));const geometry=await ev(win,`(()=>{const panel=document.querySelector('.writing-outline').getBoundingClientRect(),body=document.querySelector('${selector}').getBoundingClientRect();return {left:panel.left,right:panel.right,width:body.width,editorLeft:body.left,viewport:innerWidth,panelBottom:panel.bottom,editorTop:(document.querySelector('.note-window-content')||document.querySelector('#trayComposer')).getBoundingClientRect().top};})()`);assert.ok(geometry.left>=0&&geometry.right<=geometry.viewport);if(width>=1360){assert.ok(geometry.width<=680.1);assert.ok(geometry.right<=geometry.editorLeft,JSON.stringify(geometry));}else assert.ok(geometry.panelBottom>geometry.editorTop&&geometry.right>geometry.editorLeft,JSON.stringify(geometry));await ev(win,'document.querySelector(".writing-outline nav button:first-child").click()');assert.equal(await ev(win,'document.querySelector(".writing-outline").hidden'),width<1360,'outline adapts at '+width+'px in '+(dark?'dark':'light')+' mode');
+    assert.equal(await ev(win,'document.querySelector(".writing-outline-toggle").getAttribute("aria-expanded")'),String(width>=1360));
+    if(width<1360){
      assert.equal(await ev(win,'document.activeElement.id'),selector.slice(1),'jump returns focus to the editor');
      await ev(win,'document.querySelector(".writing-outline-toggle").click()');
      await press(win,'Escape');
@@ -89,7 +89,7 @@ if(typeof electron==='string'){
    await press(win,'Right');
    assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),176);
    await press(win,'Enter');
-   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),224);
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),264);
    assert.equal(await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.value='章节 5';input.dispatchEvent(new Event('input'));return document.querySelectorAll('.writing-outline nav button:not([hidden])').length})()`),1);
    await ev(win,`document.querySelector('.outline-tools input').value='';document.querySelector('.outline-tools input').dispatchEvent(new Event('input'))`);
    const filterChapters=value=>ev(win,`(()=>{const q=document.querySelector('.outline-tools input');q.focus();q.value=${JSON.stringify(value)};q.dispatchEvent(new Event('input'));})()`);
@@ -132,16 +132,14 @@ if(typeof electron==='string'){
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
   for(const [win,selector]of [[note,'#noteEditor'],[compose,'#composeEditor']]){
-   await ev(win,'document.querySelector("#writingReadEdit").click()');
-   await wait(()=>ev(win,selector==='#noteEditor'?'!document.body.classList.contains("note-editing")':'document.body.classList.contains("writing-reading")'));
-   await wait(()=>ev(win,'!document.querySelector("#writingReadEdit").disabled'));
+   assert.ok(await ev(win,`document.querySelector('${selector}').getAttribute('contenteditable')==='true'&&!document.querySelector('#writingReadEdit').getClientRects().length`));
    await press(win,'F',['control']);
    await ev(win,'document.querySelector(".writing-search-bar [name=query]").value="用于验证";document.querySelector(".writing-search-bar [name=query]").dispatchEvent(new Event("input"))');
    await pause(150);
    assert.ok(await ev(win,'!document.querySelector(".writing-search-bar").hidden'));
-   if(selector==='#noteEditor')assert.ok(await ev(win,'CSS.highlights.get("writing-reading-hits").size>0'));
+   assert.ok(await ev(win,`document.querySelector('${selector}').memoEditor.searchState().count>0`));
    await press(win,'H',['control']);
-   assert.ok(await ev(win,'document.querySelector(".writing-search-bar [data-replace]").hidden'),'reading never exposes replace');
+   assert.ok(await ev(win,'!document.querySelector(".writing-search-bar [data-replace]").hidden'),'auto-edit supports replace');
    for(const width of [460,1080])for(const dark of [false,true]){
     win.setContentSize(width,800);await pause(100);
     await ev(win,'document.body.classList.toggle("dark",'+dark+');if(document.querySelector(".writing-outline").hidden)document.querySelector(".writing-outline-toggle").click()');
@@ -151,20 +149,18 @@ if(typeof electron==='string'){
     assert.equal(geometry.overflow,false);
     assert.ok(geometry.barBottom<=geometry.bodyTop+1,JSON.stringify(geometry));
     assert.ok(geometry.barBottom<=geometry.outlineTop+1,JSON.stringify(geometry));
-    assert.equal(await ev(win,'document.querySelector(".writing-search-bar [name=query]").focus();getComputedStyle(document.querySelector(".writing-outline")).visibility'),width<760?'hidden':'visible');
+    assert.equal(await ev(win,'document.querySelector(".writing-search-bar [name=query]").focus();getComputedStyle(document.querySelector(".writing-outline")).visibility'),width<1008?'hidden':'visible');
     assert.equal(await ev(win,'getComputedStyle(document.body).backgroundColor===getComputedStyle(document.querySelector("header")).backgroundColor'),true);
     fs.writeFileSync(path.join(directory,selector.slice(1)+'-reading-'+width+'-'+dark+'.png'),(await win.webContents.capturePage()).toPNG());
    }
    await press(win,'Escape');
-   await ev(win,'document.querySelector("#writingReadEdit").click()');
-   await wait(()=>ev(win,`document.querySelector('${selector}').getAttribute("contenteditable")==="true"`));
+   assert.ok(await ev(win,`document.querySelector('${selector}').getAttribute('contenteditable')==='true'`));
   }
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusEnd();document.querySelector("#noteEditor").memoEditor.insertText("撤销历史检查")');
-  await ev(note,'document.querySelector("#writingReadEdit").click()');
-  await wait(()=>ev(note,'!document.body.classList.contains("note-editing")&&!document.querySelector("#writingReadEdit").disabled'));
-  await ev(note,'document.querySelector("#writingReadEdit").click()');
-  assert.ok(await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")&&!document.querySelector("#noteEditor").textContent.includes("撤销历史检查")'),'reading round trip preserves undo history');
-  console.log('PASS: visible read/edit controls, read-only find, hidden replace, folding and docked find in both themes and window sizes');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
+  await wait(()=>ev(note,'document.querySelector("#noteSaveStatus").dataset.state==="committed"'));
+  assert.ok(await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")&&!document.querySelector("#noteEditor").textContent.includes("撤销历史检查")'),'autosave preserves undo history');
+  console.log('PASS: direct edit, hidden read/save controls and find/replace in both themes and window sizes');
   console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at minimum width, 759/760 and 1360px in both themes');console.log('Evidence: '+directory);
   electron.dialog.showMessageBox=async(_win,{buttons})=>({response:buttons.indexOf('保留草稿并关闭')});
   note.close();await wait(()=>note.isDestroyed());

@@ -17,6 +17,12 @@ function setWindowPinned(win,pinned){
   if(win.isAlwaysOnTop()!==pinned)throw Error('系统未能更改窗口置顶状态，请稍后重试');
   return pinned;
 }
+// Match the author's actual Typora window (1031 × 1300), bounded to the current monitor.
+function longWritingBounds(win,screen){
+  const area=screen.getDisplayMatching(win.getBounds()).workArea;
+  const width=Math.min(1031,area.width),height=Math.min(1300,area.height);
+  return {x:area.x+Math.round((area.width-width)/2),y:area.y+Math.round((area.height-height)/2),width,height};
+}
 function windowAction(win,action){
   switch(action){
     case 'minimize': win.minimize(); break;
@@ -33,5 +39,5 @@ function windowAction(win,action){
   return windowState(win);
 }
 
-module.exports={windowAction,installWindowControls,setWindowPinned};
+module.exports={windowAction,installWindowControls,setWindowPinned,longWritingBounds};
 

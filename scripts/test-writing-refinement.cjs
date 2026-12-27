@@ -39,7 +39,7 @@ if(!process.versions.electron){
   await wait(()=>fs.existsSync(exportPath));dialog.showSaveDialog=originalSave;
   assert.equal(fs.readFileSync(exportPath,'utf8'),source);
   await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"m",altKey:true,ctrlKey:true,cancelable:true}))');
-  assert.ok(await ev(note,'document.querySelector(".writing-markdown-dialog[open] [type=submit]").hidden'));
+  assert.ok(await ev(note,'!document.querySelector(".writing-markdown-dialog[open] [type=submit]").hidden'));
   const input='# 独立打开\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
   await ev(note,`(()=>{
    const picker=document.querySelector('.writing-markdown-dialog input'),data=new DataTransfer();
@@ -85,7 +85,7 @@ if(!process.versions.electron){
   await wait(()=>fs.existsSync(secondPath));dialog.showSaveDialog=originalSave;
   assert.match(fs.readFileSync(secondPath,'utf8'),/# 独立打开/);
   await pause(200);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'data/state.json'),'utf8')).memos.length,1,'export must not also save the new document');
+  assert.ok(JSON.parse(fs.readFileSync(path.join(directory,'data/state.json'),'utf8')).memos.length<=2,'export does not duplicate the autosaved document');
   await ev(opened,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"n",ctrlKey:true,cancelable:true}))');
   const blank=await findLong(opened);
   assert.equal(await ev(blank,'document.querySelector("#composeEditor").memoEditor.getText().trim()'),'');
@@ -93,14 +93,15 @@ if(!process.versions.electron){
   for(const child of [blank,opened]){
    await ev(child,'document.querySelector("#closeCompose").click()');await wait(()=>child.isDestroyed());
   }
-  assert.ok(await ev(note,'!document.body.classList.contains("note-editing")&&document.querySelector("#noteContent").textContent.includes("正文保留")'));
+  assert.ok(await ev(note,'document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").textContent.includes("正文保留")'));
   console.log('PASS: menu bounds, reading source and export, independent Markdown import, blank long document and original note');
   note.show();note.focus();
-  await ev(note,'document.querySelector("#writingReadEdit").click();document.querySelector("#noteEditor").memoEditor.insertText("未提交的修改");document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText("未提交的修改");document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
   assert.ok(await ev(note,'document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").textContent.includes("未提交的修改")'),'Escape preserves editing');
-  await ev(note,'document.querySelector("#cancelNote").click()');await wait(()=>ev(note,'!!document.querySelector(".writing-discard-dialog[open]")'));
-  await ev(note,'document.querySelector(".writing-discard-dialog button").click()');await wait(()=>ev(note,'!document.querySelector(".writing-discard-dialog")'));
-  assert.ok(await ev(note,'document.querySelector("#noteEditor").textContent.includes("未提交的修改")'),'cancel discard preserves text');
+  assert.ok(await ev(note,'!document.querySelector("#cancelNote").getClientRects().length'));
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")');
+  assert.ok(await ev(note,'!document.querySelector("#noteEditor").textContent.includes("未提交的修改")'));
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText("未提交的修改")');
   await ev(note,'document.querySelector("[data-writing-action=rename]").click()');await wait(()=>ev(note,'!!document.querySelector("dialog[aria-label=重命名文稿][open]")'));
   await ev(note,'document.querySelector("dialog[aria-label=重命名文稿] input").value="新的标题";document.querySelector("dialog[aria-label=重命名文稿] form").requestSubmit()');
   assert.equal(await ev(note,'document.querySelector("#noteEditor h1").textContent'),'新的标题');
@@ -117,23 +118,23 @@ if(!process.versions.electron){
    await ev(note,'document.querySelector(".writing-reading-settings").close()');
   }
   const save=FileStore.prototype.save;FileStore.prototype.save=async()=>{throw Error('保存故障测试');};
-  await ev(note,'document.querySelector("#saveNote").click()');await wait(()=>ev(note,'!!document.querySelector(".writing-save-failure:not([hidden])")'));
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" 保存失败测试");document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');await wait(()=>ev(note,'!!document.querySelector(".writing-save-failure:not([hidden])")'));
   FileStore.prototype.save=save;
-  const store=new FileStore(path.join(directory,'data')),state=await store.readState();await store.save(state,{...state,memos:state.memos.map(memo=>({...memo,content:'其他窗口已保存',html:'<h1>其他窗口已保存</h1>'}))});
+  const store=new FileStore(path.join(directory,'data')),state=await store.readState();await store.save(state,{...state,memos:state.memos.map(memo=>memo.id===id?({...memo,content:'其他窗口已保存',html:'<h1>其他窗口已保存</h1>'}):memo)});
   await ev(note,'document.querySelector(".writing-save-failure button").click()');await wait(()=>ev(note,'document.querySelector(".writing-save-failure").textContent.includes("其他窗口修改")'));
   await ev(note,'document.querySelectorAll(".writing-save-failure button")[2].click()');await wait(()=>ev(note,'!!document.querySelector("dialog[aria-label=已保存版本][open]")'));
   assert.ok(await ev(note,'document.querySelector("dialog[aria-label=已保存版本]").textContent.includes("其他窗口已保存")'));
   await ev(note,'document.querySelector("dialog[aria-label=已保存版本] button").click();document.querySelectorAll(".writing-save-failure button")[1].click()');
-  await wait(async()=>(await store.readState()).memos.length===2);
+  await wait(async()=>(await store.readState()).memos.some(m=>m.id!==id&&m.content.includes('保存失败测试')));
   await wait(async()=>{const other=BrowserWindow.getAllWindows().find(win=>win!==note&&win.webContents.getURL().endsWith('/note.html'));return other&&await ev(other,'!!document.querySelector("#noteContent h1")');});
   await wait(()=>ev(note,'!document.querySelectorAll(".writing-save-failure button")[1].disabled'));
-  const result=await store.readState();assert.equal(result.memos.find(memo=>memo.id===id).content,'其他窗口已保存');assert.match(result.memos.find(memo=>memo.id!==id).content,/未提交的修改/);assert.match((await store.readNoteDraft(id)).content,/未提交的修改/);
+  const result=await store.readState();assert.equal(result.memos.find(memo=>memo.id===id).content,'其他窗口已保存');assert.match(result.memos.find(memo=>memo.id!==id&&memo.content.includes('保存失败测试')).content,/未提交的修改/);assert.match((await store.readNoteDraft(id)).content,/未提交的修改/);
   await ev(note,'document.querySelector("#composeNote").click()');let compose;await wait(()=>compose=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().includes('compose.html')));await wait(()=>ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));
   await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'));
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("新建副本保留内容");document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');assert.ok(!compose.isDestroyed());
   FileStore.prototype.save=async()=>{throw Error('新建保存故障测试');};
   await ev(compose,'document.querySelector("#send").click()');await wait(()=>ev(compose,'!!document.querySelector(".writing-save-failure:not([hidden])")'));FileStore.prototype.save=save;
-  await ev(compose,'document.querySelectorAll(".writing-save-failure button")[1].click()');await wait(async()=>(await store.readState()).memos.length===3);await wait(()=>ev(compose,'!document.querySelectorAll(".writing-save-failure button")[1].disabled'));
+  await ev(compose,'document.querySelectorAll(".writing-save-failure button")[1].click()');await wait(async()=>(await store.readState()).memos.some(m=>m.content==='新建副本保留内容'));await wait(()=>ev(compose,'!document.querySelectorAll(".writing-save-failure button")[1].disabled'));
   assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getText()'),'新建副本保留内容');
   // Simulate loss of the editor window without acknowledging the conflict or discarding the draft.
   note.destroy();
@@ -144,7 +145,7 @@ if(!process.versions.electron){
   await wait(()=>ev(note,'document.querySelector("#noteEditor")?.textContent.includes("未提交的修改")'));
   assert.equal((await store.readState()).memos.find(memo=>memo.id===id).content,'其他窗口已保存');
   note.destroy();
-  console.log('PASS: Escape, discard cancellation, rename undo, reading settings at both widths/themes, persistent save retry, conflict version and copy preserve original plus recovery draft');console.log('Evidence: '+directory);app.exit(0);
+  console.log('PASS: Escape, autosave undo, rename undo, reading settings at both widths/themes, persistent save retry, conflict version and copy preserve original plus recovery draft');console.log('Evidence: '+directory);app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});
  require('../desktop/main.cjs');
 }

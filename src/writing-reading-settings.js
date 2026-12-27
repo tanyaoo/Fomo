@@ -5,13 +5,14 @@ export function installReadingSettings(fontZoom){
   let settings={};
   try{const value=JSON.parse(localStorage.getItem('fomo-reading-settings')||'{}');if(value&&typeof value==='object')settings=value;}catch{}
   const valid=(value,min,max,fallback)=>Number.isFinite(value)&&value>=min&&value<=max?value:fallback;
-  settings={font:valid(settings.font,13,32,null),width:valid(settings.width,540,960,708),line:valid(settings.line,1.4,2.2,1.8)};
+  settings={font:valid(settings.font,13,32,null),width:valid(settings.width===708?680:settings.width,540,960,680),line:valid(settings.line,1.4,2.2,1.8)};
   const apply=()=>{
     const scroller=document.querySelector('.note-window-content,#composeEditor');
     const root=scroller?.querySelector('#noteContent:not([hidden]),.ProseMirror')||scroller;
     const position=scroller?captureWritingPosition(scroller,root):null;
     document.body.style.setProperty('--writing-column-width',settings.width+'px');
     document.body.style.setProperty('--writing-line-height',settings.line);
+    document.dispatchEvent(new Event('writing-column-width-changed'));
     if(settings.font!==null)fontZoom.setSize(settings.font);
     if(position)restoreWritingPosition(scroller,root,position);
   };
@@ -31,7 +32,7 @@ export function installReadingSettings(fontZoom){
       const input=document.createElement('input'),output=document.createElement('output');input.name=name;input.type='range';input.min=min;input.max=max;input.step=step;
       input.oninput=()=>{settings[name]=Number(input.value);output.textContent=input.value;apply();persist();};row.append(input,output);dialog.querySelector('[data-fields]').append(row);
     }
-    dialog.querySelector('[data-reset]').onclick=()=>{settings={font:null,width:708,line:1.8};fontZoom.reset();apply();persist();refresh();};
+    dialog.querySelector('[data-reset]').onclick=()=>{settings={font:null,width:680,line:1.8};fontZoom.reset();apply();persist();refresh();};
     dialog.addEventListener('keydown',event=>event.stopPropagation());dialog.onclose=()=>{dialog.remove();button.closest('details')?.querySelector('summary')?.focus();};
     document.body.append(dialog);refresh();dialog.showModal();
   };

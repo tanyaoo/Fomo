@@ -69,16 +69,8 @@ if(typeof electron==='string'){
   let note=await win('note');await until(note,edit);await shot(note,'expand');
   assert.equal((await memo(short)).form,'note');
   await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" 继续写")');
-  await wait(async()=>(await store.readNoteDraft(short))?.promote);
-  const originalDialog=dialog.showMessageBox;
-  dialog.showMessageBox=async(_owner,opts)=>({response:opts.buttons.indexOf('保留草稿并关闭')});
-  await click(note,'#closeNote');await wait(()=>note.isDestroyed());dialog.showMessageBox=originalDialog;
-  assert.equal((await memo(short)).content,'晨间随想 #写作');
-  await writing(main,'docs');await writing(main,'tab:drafts');
-  await until(main,'document.querySelectorAll(".docline").length===2');await writing(main,'open:'+short);
-  note=await win('note');await until(note,edit+'&&document.querySelector("#saveNote").title==="保存为文稿"');
-  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}))');
   await wait(async()=>(await memo(short)).form==='document');
+  await until(note,'!document.querySelector("#classificationNotice").hidden');
   const saved=await memo(short);assert.ok(saved.starred&&saved.pinned&&saved.references.includes(doc));assert.match(saved.content,/继续写/);
   assert.equal(saved.created,initial.memos[0].created);assert.equal((await state()).memos.length,4);
   await until(note,'!document.querySelector("#classificationNotice").hidden');
@@ -91,8 +83,8 @@ if(typeof electron==='string'){
   await click(note,'#saveNote');
   await wait(async()=>(await memo(short)).form==='document');
   await wait(async()=>!(await store.readNoteDraft(short)));await pause(200);await click(note,'#closeNote');await wait(()=>note.isDestroyed());
-  await writing(main,'tab:all');await until(main,'document.querySelectorAll(".docline").length===2');
-  await writing(main,'open:'+short);note=await win('note');await until(note,'document.body.matches(".long-writing:not(.note-editing)")');
+  await writing(main,'docs');await writing(main,'tab:all');await until(main,'document.querySelectorAll(".docline").length===2');
+  await writing(main,'open:'+short);note=await win('note');await until(note,'document.body.matches(".long-writing.note-editing")');
   await click(note,'#noteWritingMode');await until(note,'!document.body.classList.contains("long-writing")');
   await click(note,'#closeNote');await wait(()=>note.isDestroyed());assert.equal((await memo(short)).form,'document');
   await writing(main,'demote:'+short);await wait(async()=>(await memo(short)).form==='note');
@@ -109,16 +101,16 @@ if(typeof electron==='string'){
   assert.ok(await store.clearNoteDraftIfMatches(inline,protectedDraft));
   await shot(main,'inline');await click(main,'#editorExpandBtn');
   note=await win('note');await until(note,edit);assert.match(await ev(note,'document.querySelector("#noteEditor").innerText'),/原位编辑未保存/);
-  await click(note,'#saveNote');await wait(async()=>(await memo(inline)).form==='document');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');await wait(async()=>(await memo(inline)).form==='document');
   await until(main,'!document.querySelector("#composer.inline-composer")');
   await ev(main,'document.querySelector("#editor").memoEditor.setText("新文稿标题");document.querySelector("#editor").memoEditor.focusEnd()');
   await click(main,'#editorExpandBtn');const compose=await win('compose');await until(compose,'document.body.classList.contains("long-writing")');
   await until(main,'document.querySelector("#editor").value===""');
-  await click(compose,'#send');await wait(async()=>(await state()).memos.length===5);
+  await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');await wait(async()=>(await state()).memos.length===5);
   assert.equal((await state()).memos.find(m=>m.content==='新文稿标题').form,'document');
   await until(compose,'!document.querySelector("#send").disabled');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("继续输入")');
-  await click(compose,'#send');await wait(async()=>(await state()).memos.some(m=>m.content.includes('继续输入')));
+  await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');await wait(async()=>(await state()).memos.some(m=>m.content.includes('继续输入')));
   assert.equal((await state()).memos.length,5);
   assert.equal((await store.readComposeDraft()).content,'原有托盘草稿');
   await writing(main,'docs');await until(main,'document.querySelectorAll(".docline").length===3');await shot(main,'library');
@@ -132,7 +124,8 @@ if(typeof electron==='string'){
   await wait(async()=>(await state()).memos.some(m=>m.content==='十字以内'&&m.form==='document'));
   assert.equal((await store.readComposeDraft()).content,'原有托盘草稿');
   await until(main,'document.querySelectorAll(".docline").length===4');
-  const beforeTheme=await state();await store.save(beforeTheme,{...beforeTheme,theme:'dark'});
+  for(const w of [compose,blank]){if(!w.isDestroyed()){await click(w,'#closeCompose');await wait(()=>w.isDestroyed());}}
+  await ev(main,`(async()=>{const base=await memoDesktop.readState();await memoDesktop.save(base,{...base,theme:'dark'});})()`);
   await pause(1100);main.setSize(760,680);await pause(500);
   const reload=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('main reload timed out')),8000);main.webContents.once('did-finish-load',()=>{clearTimeout(timer);resolve();});});
   main.webContents.reload();await reload;await pause(600);

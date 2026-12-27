@@ -61,7 +61,7 @@ if(typeof electron==='string'){
     FileStore.prototype.readState=readState;
     await ev(note,'document.querySelector(".writing-library-action:last-child").click()');
     await wait(()=>ev(note,'document.querySelector(".writing-library [role=status]").textContent===""'));
-    await ev(note,'document.querySelector(".writing-library input").value="";document.querySelector(".writing-library-filters button:last-child").click();document.querySelector("#writingReadEdit").click()');
+    await ev(note,'document.querySelector(".writing-library input").value="";document.querySelector(".writing-library-filters button:last-child").click()');
     await wait(()=>ev(note,'document.body.classList.contains("note-editing")&&document.querySelectorAll(".writing-library-rows button").length===2'));
     const writeDraft=FileStore.prototype.writeNoteDraft;
     FileStore.prototype.writeNoteDraft=async function(){throw Error('草稿写入失败测试');};

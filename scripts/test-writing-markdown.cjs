@@ -29,15 +29,15 @@ if(typeof electron==='string'){
    await wait(()=>ev(win,'!document.querySelector(".writing-markdown-dialog").open'));const withTable=await ev(win,`document.querySelector('${selector}').memoEditor.getHTML()`);assert.match(withTable,/<table>/);assert.match(withTable,/>A<\/p>/);assert.ok(withTable.includes('导入标题'));
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
-  await ev(note,'document.querySelector("#finishNoteEditing").click()');
-  await wait(()=>ev(note,'!!document.querySelector("#noteContent .writing-structure-math math")'));
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
+  await wait(()=>ev(note,'!!document.querySelector("#noteEditor .writing-structure-math math")'));
   note.close();await wait(()=>note.isDestroyed());
   await ev(main,`memoDesktop.openNote('${id}')`);
   await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});
-  await wait(()=>ev(note,'!!document.querySelector("#noteContent .writing-structure-toc nav button")'));
-  assert.equal(await ev(note,`document.querySelector('#noteContent .writing-footnote-reading span').textContent`),'脚注内容');
-  assert.equal(await ev(note,`document.querySelector('#noteContent [data-writing-ref=source]').href`),'https://example.com/');
-  assert.equal(await ev(note,`document.querySelector('#noteContent .writing-structure-yaml details>div').textContent`),'title: 测试文稿');
+  await wait(()=>ev(note,'!!document.querySelector("#noteEditor .writing-structure-toc nav button")'));
+  assert.equal(await ev(note,`new DOMParser().parseFromString(document.querySelector('#noteEditor').memoEditor.getHTML(),'text/html').querySelector('[data-writing-footnote]').dataset.body`),'脚注内容');
+  assert.equal(await ev(note,`document.querySelector('#noteEditor [data-writing-ref=source]').href`),'https://example.com/');
+  assert.equal(await ev(note,`new DOMParser().parseFromString(document.querySelector('#noteEditor').memoEditor.getHTML(),'text/html').querySelector('[data-writing-block=yaml]').textContent`),'title: 测试文稿');
   await ev(note,`document.querySelector('#noteContent').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
   assert.equal(await ev(note,`/data-writing-block="math"/.test(document.querySelector('#noteEditor').memoEditor.getHTML())`),true);
   await ev(compose,'document.querySelector("#send").click()');
@@ -52,7 +52,7 @@ if(typeof electron==='string'){
   await ev(main,`memoDesktop.openNote(${JSON.stringify(created.id)})`);
   let createdNote;
   await wait(()=>{createdNote=BrowserWindow.getAllWindows().find(w=>w!==note&&w.webContents.getURL().endsWith('/note.html'));return createdNote;});
-  await wait(()=>ev(createdNote,'!!document.querySelector("#noteContent .writing-structure-math math")'));
+  await wait(()=>ev(createdNote,'!!document.querySelector("#noteEditor .writing-structure-math math")'));
   assert.equal(await ev(createdNote,`document.querySelector('#noteContent .writing-structure-toc button').textContent`),'导入标题');
   console.log('PASS: both writing windows import and export five structures through the document tools and preserve them across save and reopen');console.log('Evidence: '+directory);app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});require('../desktop/main.cjs');

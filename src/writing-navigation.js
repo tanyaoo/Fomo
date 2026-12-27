@@ -237,7 +237,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      }
      clearPlacement();syncMaterials();
      if(filter==='materials')status.textContent='已插入引用，可用 Ctrl+Z 撤销';
-     if(innerWidth<760&&!panel.hidden)close();
+     if(!docked()&&!panel.hidden)close();
      editorView.focus();
    }catch(error){if(valid())feedback.textContent=error.message.replace(/^Error invoking remote method '[^']+': Error: /,'');}
    finally{opening=false;button.disabled=false;}
@@ -257,11 +257,11 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    insert.onclick=()=>{
      if(opening||current)return;
      if(!viewing()&&!pending)return insertSource(row,insert);
-     if(viewing())document.querySelector('#writingReadEdit')?.click();
+     if(viewing())document.querySelector('#editNoteHere')?.click();
      if(!canInsert()){status.textContent='暂时无法编辑，请稍后重试';return;}
      pending=row;placement.hidden=false;syncMaterials();
      hint.textContent='选择引用位置 · '+row.title;hint.title=row.title;
-     if(innerWidth<760)close();
+     if(!docked())close();
      editorView.focus();
    };
    group.append(button,insert);
@@ -303,7 +303,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
            if(!event.shiftKey)clearPlacement();
            if(!await bridge.openWriting(row.kind,row.id,event.shiftKey))throw Error('当前无法打开文稿');
            status.textContent='';
-           if(!event.shiftKey&&innerWidth<760)close();
+           if(!event.shiftKey&&!docked())close();
            else if(!event.shiftKey)void loadLibrary();
          }catch(error){status.textContent=error.message;}
          finally{opening=false;button.disabled=false;if(editable&&!element.hidden)element.memoEditor?.setEditable(true);}
@@ -397,10 +397,22 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  document.body.append(grip);
  let widthKey,drag;
  const maxRailWidth=()=>Math.min(400,Math.floor(innerWidth*.4));
+ const docked=()=>{
+   const style=getComputedStyle(document.body),pref=parseFloat(style.getPropertyValue('--rail-pref'))||264;
+   const column=parseFloat(style.getPropertyValue('--writing-column-width'))||680;
+   const rail=Math.max(168,Math.min(maxRailWidth(),pref));
+   return !panel.hidden&&innerWidth>=Math.max(760,rail+column+64);
+ };
+ function syncRailLayout(){
+   const next=docked();
+   if(document.body.classList.contains('writing-outline-docked')!==next)document.body.classList.toggle('writing-outline-docked',next);
+ }
+ window.addEventListener('resize',syncRailLayout);
+ document.addEventListener('writing-column-width-changed',syncRailLayout);
  function resizeRail(value,persist=false){
-   const px=Math.max(168,Math.min(400,Math.round(value)||224));
+   const px=Math.max(168,Math.min(400,Math.round(value)||264));
    const before=drag?.anchor||position();
-   document.body.style.setProperty('--rail-pref',px+'px');
+   document.body.style.setProperty('--rail-pref',px+'px');syncRailLayout();
    restore(before);anchor=before;
    if(persist)try{localStorage.setItem(widthKey,String(px));}catch{}
  }
@@ -419,10 +431,10 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  grip.onlostpointercapture=e=>{
    if(drag?.id===e.pointerId){drag=null;resizeRail(panel.offsetWidth,true);}
  };
- grip.ondblclick=()=>resizeRail(224,true);
+ grip.ondblclick=()=>resizeRail(264,true);
  grip.onkeydown=e=>{
    const step=e.shiftKey?32:8;
-   const target={ArrowLeft:panel.offsetWidth-step,ArrowRight:panel.offsetWidth+step,Home:168,End:maxRailWidth(),Enter:224}[e.key];
+   const target={ArrowLeft:panel.offsetWidth-step,ArrowRight:panel.offsetWidth+step,Home:168,End:maxRailWidth(),Enter:264}[e.key];
    if(typeof target==='number'){e.preventDefault();resizeRail(Math.max(168,Math.min(maxRailWidth(),target)),true);}
  };
  const tools=document.createElement('section');
@@ -643,7 +655,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
              fold();
            }
            resume();jump={pos:heading.pos,top:scroller.scrollTop};anchor=position();mark();
-           if(innerWidth<760)close();
+           if(!docked())close();
            const content=root();
            if(content.id==='noteContent'){content.tabIndex=-1;content.focus({preventScroll:true});}
          }
@@ -659,12 +671,12 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    rememberScroll();displayedKey=null;
    const previous=position();
    document.body.classList.remove('writing-outline-open');
-   panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+   panel.hidden=true;syncRailLayout();toggle.setAttribute('aria-expanded','false');
    if(!element.hidden&&element.isContentEditable)editorView.focus();
    else toggle.focus({preventScroll:true});
    restore(previous);anchor=position();
  };
- const syncMode=()=>{syncMaterials();toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');};
+ const syncMode=()=>{syncMaterials();toggle.hidden=!document.body.classList.contains('long-writing');if(toggle.hidden){panel.hidden=true;if(document.body.classList.contains('writing-outline-open'))document.body.classList.remove('writing-outline-open');}if(panel.hidden)toggle.setAttribute('aria-expanded','false');syncRailLayout();};
  toggle.onclick=()=>{if(!enabled())return;if(!panel.hidden){close();return;}const previous=position();panel.hidden=false;document.body.classList.add('writing-outline-open');toggle.setAttribute('aria-expanded','true');restore(previous);anchor=position();showTab(!library.hidden,files?.side.hidden===false);(files?.side.hidden===false?fileTab:library.hidden?(nav.querySelector('[aria-current]')||nav.querySelector('button')||header.querySelector('button')):query).focus({preventScroll:true});};header.querySelector(':scope > button').onclick=close;
  nav.onkeydown=e=>{const buttons=[...nav.children].filter(button=>!button.hidden),index=buttons.indexOf(document.activeElement);let next;
  const button=buttons[index];
@@ -675,7 +687,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  }if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
  document.addEventListener('keydown',event=>{
    if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||panel.hidden)return;
-   if(innerWidth>=760&&!panel.contains(event.target))return;
+   if(docked()&&!panel.contains(event.target))return;
    if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
    if(!tools.hidden&&filterHeading.value&&(event.target===filterHeading||nav.contains(event.target))){
      event.preventDefault();event.stopImmediatePropagation();
@@ -685,7 +697,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    event.preventDefault();event.stopImmediatePropagation();close();
  },true);
  document.addEventListener('pointerdown',event=>{
-   if(innerWidth>=760||panel.hidden||document.querySelector('dialog[open]'))return;
+   if(docked()||panel.hidden||document.querySelector('dialog[open]'))return;
    if(!panel.contains(event.target)&&!toggle.contains(event.target))close();
  });
  element.addEventListener('writing-document-change',()=>{clearTimeout(timer);if(!panel.hidden)timer=setTimeout(refresh,120);});
