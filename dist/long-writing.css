@@ -603,6 +603,7 @@ body.long-writing.dark .writing-files{--file-draft-color:#95caa4}
 .file-dialogs #folderName{margin-top:10px}
 
 /* Long-form windows share one canvas, including local files and read-only views. */
+body.fomo-shell.long-writing.compose-window #trayComposer footer,
 body.fomo-shell.long-writing:is(.note-window,.compose-window){
  background-color:var(--writing-page)!important;
 }
@@ -628,7 +629,4 @@ body.fomo-shell.long-writing .material-placement button:first-of-type{background
 /* While using find, keep the overlay's tab and scroll position without obscuring matches. */
 @media(max-width:759px){
  body.fomo-shell.long-writing.writing-search-open:has(.writing-search-bar:focus-within) .writing-outline{visibility:hidden}
-}
-@media(max-width:540px){
- body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) h1{font-size:1.72em}
 }
