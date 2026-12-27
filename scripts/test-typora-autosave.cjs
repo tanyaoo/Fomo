@@ -11,6 +11,8 @@ if(!process.versions.electron){
  app.setAppPath(root);fs.mkdirSync(path.join(dir,'data'));
  const id='20261227080000-0000000000000001',now=new Date().toISOString(),statePath=path.join(dir,'data/state.json');
  fs.writeFileSync(statePath,JSON.stringify(Core.upgrade({memos:[{id,form:'document',content:'Existing original',html:'<h1>Existing original</h1><p>Keep this.</p>',images:[],created:now,updated:now}]})));
+ // Reproduce the real tray regression: a previous blank long-form heading survives in the draft.
+ fs.writeFileSync(path.join(dir,'data','compose-draft.json'),JSON.stringify({content:'',html:'<h1></h1>',images:[],longMode:true,scrollTop:0,selection:{anchor:1,head:1}}));
  const state=()=>JSON.parse(fs.readFileSync(statePath,'utf8'));
  const pause=ms=>new Promise(r=>setTimeout(r,ms)),ev=(w,c)=>w.webContents.executeJavaScript(c,true);
  async function wait(f,msg){for(let i=0;i<240;i++){if(await f())return;await pause(40);}throw Error(msg);}
@@ -59,6 +61,17 @@ if(!process.versions.electron){
   await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.getAttribute("contenteditable")==="true"'),'compose ready');
   await wait(()=>ev(compose,'document.querySelector("#composeEditor").contains(document.activeElement)||document.activeElement.id==="composeEditor"'),'tray caret focused');
   assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getSelection().anchor'),1);
+  const firstLine=await ev(compose,`(()=>{const e=document.querySelector('#composeEditor'),hint=document.querySelector('#composePlaceholder'),r=document.createRange();r.selectNodeContents(hint);const h=r.getBoundingClientRect(),c=e.memoEditor.caretRect();return {block:e.firstElementChild.tagName,hidden:hint.hidden,caret:c,hint:{top:h.top,bottom:h.bottom,left:h.left}}})()`);
+  assert.equal(firstLine.block,'P','an abandoned blank heading must not leak into a new short memo');
+  assert.equal(firstLine.hidden,false);assert.ok(Math.abs(firstLine.caret.top-firstLine.hint.top)<=1&&Math.abs(firstLine.caret.bottom-firstLine.hint.bottom)<=1&&Math.abs(firstLine.caret.left-firstLine.hint.left)<=1,JSON.stringify(firstLine));
+  fs.writeFileSync(path.join(dir,'tray-short-caret.png'),(await compose.webContents.capturePage()).toPNG());
+  await compose.webContents.insertText('First line');
+  assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()'),'<p>First line</p>');
+  assert.ok(await ev(compose,'document.querySelector("#composePlaceholder").hidden'));
+  const firstGlyph=await ev(compose,`(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('#composeEditor p'));return r.getBoundingClientRect().top})()`);
+  assert.ok(Math.abs(firstGlyph-firstLine.caret.top)<=1,'typing stays on the initial visible caret line');
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("")');
+  console.log('PASS: tray short-note restored blank heading becomes a paragraph; caret, placeholder and typed text share the same first line');
   await click(compose,'#writingMode');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'tray native layout toggle');
   assert.ok(await checkHidden(compose));await pause(1500);assert.equal(state().memos.length,1,'blank does not create record');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("First auto document")');
