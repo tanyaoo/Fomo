@@ -25,10 +25,21 @@ if(typeof electron==='string'){
   await click(note,'.writing-outline-toggle');await wait(()=>ev(note,'document.querySelectorAll(".writing-outline nav button").length>10'),'outline');
   const heading=()=>ev(note,`(()=>{const b=[...document.querySelectorAll('.writing-outline nav button')].find(b=>b.title===${JSON.stringify(longTitle)}),s=b.querySelector('.writing-outline-title'),c=getComputedStyle(s);return {height:s.getBoundingClientRect().height,line:parseFloat(c.lineHeight),clamp:c.webkitLineClamp}})()`);
   const geom=await heading();assert.equal(geom.clamp,'2');assert.ok(geom.height<=geom.line*2+2);assert.ok(geom.height>geom.line+1,'long title wraps: '+JSON.stringify(geom));
+  // Another renderer updates a different document after this outline was initialized.
+  await ev(main,`memoDesktop.openNote('${notes[1].id}')`);
+  let peer;
+  await wait(()=>peer=BrowserWindow.getAllWindows().find(w=>w!==note&&w.webContents.getURL().endsWith('/note.html')),'second note');
+  await wait(()=>ev(peer,'!!document.querySelector(".writing-outline-toggle")'),'second outline');
+  await ev(peer,`localStorage.setItem('fomo-writing-outline-folds',JSON.stringify([['note:other',['h1']]]))`);
   await ev(note,`[...document.querySelectorAll('.writing-outline nav button')].find(b=>b.title===${JSON.stringify(longTitle)}).querySelector('.writing-outline-disclosure').click()`);
-  assert.ok(await ev(note,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')).some(([key,values])=>key==='note:${id}'&&values.some(v=>v.includes(${JSON.stringify(longTitle)})))`),'fold saved per document');
+  await wait(()=>ev(note,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')||'[]').some(([key,values])=>key==='note:${id}'&&values.some(v=>v.includes(${JSON.stringify(longTitle)})))`),'fold saved per document');
+  assert.ok(await ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-outline-folds')).some(([key,values])=>key==='note:other'&&values.includes('h1'))`),'fold changes preserve other windows');
+  await ev(peer,`localStorage.setItem('fomo-writing-library-scroll', JSON.stringify({'favorites|other':135}))`);
   await click(note,'.writing-sidebar-tabs button:last-child');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length>=60'),'library');
   await wait(()=>ev(note,'(()=>{const r=document.querySelector(".writing-library-rows");return r.clientHeight>0&&r.scrollHeight>r.clientHeight&&r.getAttribute("aria-busy")==="false"})()'),'library layout');await ev(note,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))'); await ev(note,'document.querySelector(".writing-library-rows").scrollTop=260');await pause(180);const libraryTop=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(libraryTop>0,'scrollable library');
+  await wait(()=>ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-library-scroll'))['recent|']>0`),'library scroll persisted');
+  assert.equal(await ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-library-scroll'))['favorites|other']`),135,'other filter scroll preserved');
+  peer.close();note.focus();
   await click(note,'.writing-sidebar-tabs button:first-child');await click(note,'.writing-sidebar-tabs button:last-child');await pause(350);const restored=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(Math.abs(restored-libraryTop)<=3,'library scroll restored '+libraryTop+' -> '+restored);
   await ev(note,'const q=document.querySelector(".writing-library input");q.value="独特关键词";q.dispatchEvent(new Event("input"));');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows mark").length>0'),'safe search highlights');assert.equal(await ev(note,'document.querySelector(".writing-library-rows mark").textContent'),'独特关键词');
   await click(note,'.writing-sidebar-tabs button:first-child');

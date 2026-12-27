@@ -1,3 +1,4 @@
+import {readPreference,updatePreference} from './writing-preferences.js';
 import {fromMarkdown,toMarkdown} from './writing-markdown.cjs';
 import {setWritingSaveStatus} from './writing-save-status.js';
 import {writingSaveIcon} from './writing-window-controls.js';
@@ -62,15 +63,19 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   let previous,model,busy=false,timer,revision=0,requested;
   let retrySaveAs=false;
   const fileSessions=new Map();
-  const expanded=new Set();
   const folderPreference='fomo-writing-expanded-folders';
-  try{
-    const keys=JSON.parse(localStorage.getItem(folderPreference));
-    if(Array.isArray(keys))for(const id of keys.slice(-128))if(typeof id==='string')expanded.add(id);
-  }catch{}
+  const folderSet=keys=>new Set(Array.isArray(keys)?keys.slice(-128).filter(id=>typeof id==='string'):[]);
+  let expanded=folderSet(readPreference(folderPreference));
+  window.addEventListener('storage',event=>{
+    if(event.key===folderPreference)expanded=folderSet(readPreference(folderPreference));
+  });
   function rememberFolder(id,open=true){
     if(open)expanded.add(id);else expanded.delete(id);
-    try{localStorage.setItem(folderPreference,JSON.stringify([...expanded].slice(-128)));}catch{}
+    updatePreference(folderPreference,stored=>{
+      const ids=folderSet(stored);
+      if(open)ids.add(id);else ids.delete(id);
+      return [...ids].slice(-128);
+    });
   }
   const messageHost=$('#status,#noteWindowStatus');
   let lastNotice='';

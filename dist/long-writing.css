@@ -650,6 +650,7 @@ body.fomo-shell.long-writing .material-placement button:first-of-type{background
 .outline-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 2px 8px}
 .outline-tools input{width:0;flex:1;min-width:0;padding:6px 7px;border:0;border-radius:6px;color:var(--writing-ink);background:var(--writing-tint);font:inherit}
 .outline-tools small{width:100%;padding:6px}
+body.fomo-shell.long-writing .writing-outline nav button.outline-match{background:var(--writing-selected);outline:1px solid var(--writing-accent);outline-offset:-1px}
 .outline-tools button{font-size:12px;padding:5px;color:inherit}
 .outline-copy{position:fixed;inset:auto;margin:0;padding:10px 14px;background:var(--writing-popover);box-shadow:var(--writing-shadow);border:1px solid var(--writing-rule);color:var(--writing-ink);border-radius:8px}
 .outline-copy:hover{background:var(--writing-selected)}
