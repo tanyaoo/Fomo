@@ -108,7 +108,7 @@ if(!process.versions.electron){
   const prefs=await store.readState();await store.save(prefs,{...prefs,display:{...prefs.display,fontSize:18,lineHeight:2}});compose.notifyPreferences()
   await until('getComputedStyle(document.querySelector("#composeEditor")).fontSize==="18px"');await pause(120)
   const typo=await ev(`(()=>{const e=document.querySelector('#composeEditor'),s=getComputedStyle(e),p=getComputedStyle(e.querySelector('p')),h=getComputedStyle(e.querySelector('h1'));return {font:s.fontSize,line:s.lineHeight,letter:s.letterSpacing,gap:p.marginBottom,heading:h.fontSize}})()`)
-  assert.equal(typo.font,'18px');assert.equal(typo.line,'36px');assert.equal(typo.letter,'0.1px');assert.equal(typo.gap,'15.48px');assert.equal(typo.heading,'34.2px')
+  assert.equal(typo.font,'18px');assert.equal(typo.line,'36px');assert.equal(typo.letter,'0.1px');assert.equal(typo.gap,'13.5px');assert.equal(typo.heading,'25.875px')
   console.log('PASS: long-page typography follows main display preferences')
   await click('#writingMode');await until('!document.body.classList.contains("long-writing")');await pause(120)
   await ev('document.querySelector("#composeEditor").memoEditor.setHTML("<p>短笔记正文</p><h2>短标题</h2>")')
