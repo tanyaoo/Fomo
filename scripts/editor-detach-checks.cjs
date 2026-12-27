@@ -13,7 +13,7 @@ module.exports = async ({ app, window, getStore, userDirectory }) => {
     throw Error('Editor detach timed out: ' + code);
   }
 
-  await until('document.querySelector("#viewTitle")?.textContent === "笔记"');
+  await until('document.querySelector("#viewTitle")?.textContent === "笔记" && !!document.querySelector("#editor")?.memoEditor && !document.querySelector("#bootStatus")');
   const enterFormatting = await evaluate(`(() => {
     const editor=document.querySelector('#editor');editor.memoEditor.setText('');editor.memoEditor.focus();
     editor.memoEditor.command('bold');editor.memoEditor.command('underline');editor.memoEditor.insertText('粗体段落');
