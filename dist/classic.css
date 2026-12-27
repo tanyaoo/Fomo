@@ -177,11 +177,12 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .doc-open .resume-meta{display:block;color:#397354;font-size:12px;margin-bottom:5px;font-weight:500;font-variant-numeric:tabular-nums}
 .dark .doc-open .resume-meta{color:#95caa4}
 .docline{display:flex;align-items:center;border-bottom:1px solid #90998d32;padding:0 4px}
-.doc-open{display:flex;align-items:center;padding:17px 6px;flex:1;min-width:0;text-align:left;gap:15px;color:inherit}
-.doc-open>svg{width:21px;height:21px;color:#628770;flex:none}.doc-open span{min-width:0;flex:1}
+.doc-open{display:flex;align-items:center;padding:14px 8px;flex:1;min-width:0;text-align:left;gap:12px;color:inherit}
+.doc-open>svg{width:17px;height:17px;color:#628770;flex:none}.doc-open span{min-width:0;flex:1}
 .doc-open strong,.doc-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .doc-open small,.doc-open time{font-size:13px;opacity:.66;font-weight:400}
-.doc-open small{margin-top:6px}.doc-open strong{font-size:16px;font-weight:600}
+.doc-open small{margin-top:4px}.doc-open strong{font-size:15px;font-weight:600;line-height:1.45}
+.doc-open time{min-width:8ch;text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .docfav{display:grid;place-items:center;width:34px;height:34px;color:#929692}
 .docfav svg{width:16px;height:16px}.docfav.chosen svg{color:#c28d33;fill:currentColor}
 .fomo-shell #memos .memo .memo-head-right .expand-note{width:25px;height:25px;display:grid;place-items:center;opacity:.7}
@@ -222,6 +223,12 @@ body.writing-enabled.dark #scopebar button:not(.createDoc,.on){color:#b7c0bc}
 body.writing-enabled #memos .memo:not(:hover,:focus-within) .expand-note:not(.is-document){opacity:0}
 
 /* Focused desktop workspace */
+/* Keep capture, search and the library on the same reading-width grid. */
+body.writing-enabled[data-view=all] .app-shell > .main,
+body.writing-enabled[data-view=tag] .app-shell > .main{
+ width:100%;max-width:880px;margin-inline:auto;
+}
+
 body.writing-enabled #sidebar .nav-all-row > button[data-view=all]{display:none}
 body.writing-enabled #sidebar .focus-activity summary{padding-inline-start:22px}
 body.writing-enabled #sidebar :is(.focus-notes,.docs-entry > button){width:100%}

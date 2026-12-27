@@ -130,8 +130,12 @@ body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) th{bac
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) li input[type=checkbox]{accent-color:var(--writing-accent);vertical-align:-.08em}
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) hr{border:0;border-top:1px solid var(--writing-rule);margin:2em 0}
 body.compose-window.long-writing #trayComposer{width:min(680px,100%);max-width:680px;background:transparent}
-body.compose-window.long-writing #composeEditor{padding:40px 24px 100px}
-body.fomo-shell.note-window.long-writing .note-window-content{width:min(680px,100%);max-width:680px;margin-inline:auto;padding:40px 24px 100px}
+body.fomo-shell.long-writing{
+ --writing-page-inset:clamp(14px,4vw,24px);
+ --writing-page-start:clamp(22px,5vw,40px);
+}
+body.compose-window.long-writing #composeEditor{padding:var(--writing-page-start) var(--writing-page-inset) 100px}
+body.fomo-shell.note-window.long-writing .note-window-content{width:min(680px,100%);max-width:680px;margin-inline:auto;padding:var(--writing-page-start) var(--writing-page-inset) 100px}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar){background:var(--writing-page);height:48px;min-height:48px;gap:12px}
 body.fomo-shell.long-writing :is(#composeTitle,#noteWindowTitle,#fileTitle){min-width:0;font-size:13px;font-weight:500;color:var(--writing-ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 body.fomo-shell.long-writing :is(header,.note-window-toolbar)>div{align-items:center;gap:3px}
