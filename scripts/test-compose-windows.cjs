@@ -59,9 +59,9 @@ if(!process.versions.electron){
       await ev(second,'document.querySelector("#newCompose").click()');await wait(()=>compose.sessions.size===3);
       const third=[...compose.sessions].find(s=>s!==compose&&s!==second);await ready(third);assert.equal(await text(third),'');await set(third,'第三篇独立草稿');
       await wait(async()=>{const values=await Promise.all([...compose.sessions].map(s=>s.getStore().readComposeDraft()));return values.map(d=>d?.content).sort().join('|')===['第一篇未发布草稿','第二篇独立草稿','第三篇独立草稿'].sort().join('|');});
-      assert.equal((await store.readState()).memos.length,0);
+      const savedBeforeCrash=(await store.readState()).memos;assert.equal(savedBeforeCrash.length,1);assert.equal(savedBeforeCrash[0].content,'第二篇独立草稿');assert.equal(savedBeforeCrash[0].form,'document');fs.writeFileSync(path.join(directory,'autosaved-id.txt'),savedBeforeCrash[0].id);
       console.log('PASS: plus opens independent blank windows beside their owner without changing existing content, selection or bounds');
-      console.log('PASS: three composers persist isolated drafts before simulated abnormal exit');
+      console.log('PASS: two short drafts and one autosaved long document remain isolated before simulated abnormal exit');
       app.exit(0);return;
     }
     assert.equal(compose.sessions.size,3);await Promise.all([...compose.sessions].map(ready));
@@ -70,7 +70,8 @@ if(!process.versions.electron){
     const second=sessions.find(s=>s.longMode);assert.ok(second,'long writing mode recovers with its draft');
     compose.close();await wait(()=>!compose.window);assert.ok(compose.hasOpenWindows(),'secondary windows still prevent shutdown/data-location changes');
     await compose.open();await ready(compose);
-    await Promise.all([...compose.sessions].map(s=>ev(s,'document.querySelector("#send").click()')));
+    assert.ok(await ev(second,'!document.querySelector("#send").getClientRects().length'));
+    await Promise.all([...compose.sessions].filter(s=>s!==second).map(s=>ev(s,'document.querySelector("#send").click()')));
     await wait(async()=>(await store.readState()).memos.length===3);
     await wait(()=>[...compose.sessions].filter(session=>session.window).length===1&&!!second.window);
     await ready(second);
@@ -78,7 +79,7 @@ if(!process.versions.electron){
     second.window.close();
     await wait(()=>!compose.hasOpenWindows());
     const saved=(await store.readState()).memos;assert.equal(new Set(saved.map(m=>m.id)).size,3);
-    assert.deepEqual(saved.map(m=>m.content).sort(),contents);
+    assert.deepEqual(saved.map(m=>m.content).sort(),contents);assert.equal(saved.find(m=>m.content==='第二篇独立草稿').id,fs.readFileSync(path.join(directory,'autosaved-id.txt'),'utf8'),'long draft recovery never duplicates the saved document');
     await compose.open();await ready(compose);assert.equal(compose.sessions.size,1);assert.equal(await text(compose),'');
     compose.closeAll();console.log('PASS: abnormal-exit recovery restores all drafts; concurrent publishing saves three distinct notes, retaining the long document until closed');
     console.log('Evidence: '+directory);app.exit(0);
