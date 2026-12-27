@@ -768,3 +768,14 @@ body.fomo-shell.long-writing header .writing-window-tools:not([open])>div{displa
 body.fomo-shell.long-writing header .writing-window-tools summary{min-width:28px;min-height:28px}
 
 body.fomo-shell.long-writing.writing-search-open:not(.writing-outline-docked):has(.writing-search-bar:focus-within) .writing-outline{visibility:hidden}
+
+body.fomo-shell.long-writing .writing-outline > .writing-document-sources{
+ display:flex;align-items:center;gap:4px;padding:0 1px 8px
+}
+body.fomo-shell.long-writing .writing-document-sources[hidden]{display:none}
+body.fomo-shell.long-writing .writing-document-sources button{
+ flex:1;min-width:0;min-height:29px;padding:4px 3px;font-size:11px;line-height:1.35;overflow-wrap:anywhere;
+}
+body.fomo-shell.long-writing .writing-document-sources button[aria-pressed=true]{
+ color:var(--writing-accent);background:var(--writing-selected)
+}

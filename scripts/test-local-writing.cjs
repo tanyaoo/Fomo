@@ -61,8 +61,8 @@ if(typeof electron==='string'){
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[open]});
   dialog.showSaveDialog=async()=>({canceled:false,filePath:save});
   dialog.showMessageBox=async()=>({response:1});
-  await writing(main,'docs');await until(main,'!!document.querySelector("[data-writing=files]")');
-  await writing(main,'files');
+  await writing(main,'docs');await until(main,'!!document.querySelector("[data-writing=libraryMenu]")');
+  await writing(main,'libraryMenu');await writing(main,'files');
   let w=await win('compose');
   const check=code=>until(w,'!!document.querySelector(".writing-files:not([aria-busy])")&&('+code+')');
   const action=async selector=>{await click(w,selector);await check("true");};
@@ -209,7 +209,7 @@ if(typeof electron==='string'){
   assert.deepEqual(await store.readComposeDraft(),draft);
   await writing(main,'open:'+doc);
   const note=w=await win('note');await check('document.body.classList.contains("long-writing")');
-  await action('.writing-outline-toggle');await action('.writing-local-files');
+  await action('.writing-outline-toggle');await action('.writing-sidebar-tabs button:last-child');await action('.writing-local-files');
   open=other;await action('#quickOpen');await loaded('山野.markdown');
   await shot(w,'opened');
   const long='---\ntitle: 测试\n---\n# 长文\n'+('一段较长的文字。'.repeat(10)+'\n\n').repeat(240)+'## 下一章\n结语。';
@@ -268,7 +268,7 @@ if(typeof electron==='string'){
   assert.equal(await ev(note,'document.querySelector(".insert-material").title'),'在光标处插入引用');
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusTextBlock(1,2)');
   await ev(note,'document.querySelector(".writing-material [data-writing-key]").focus();document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}))');
-  assert.ok(await ev(note,'document.activeElement.matches(".insert-material")'));
+  assert.ok(await ev(note,'document.activeElement.matches(".insert-material")'),JSON.stringify(await ev(note,`(()=>{const x=document.querySelector('.insert-material'),p=document.querySelector('.writing-outline'),a=document.activeElement;return {active:a?.outerHTML.slice(0,160),button:x.outerHTML,parent:!!x.offsetWidth,visible:getComputedStyle(p).visibility,hidden:p.hidden,body:document.body.className}})()`)));
   await ev(note,'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
   const editor='document.querySelector("#noteEditor").memoEditor';
   await until(note,'document.body.classList.contains("note-editing")');
