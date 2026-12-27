@@ -68,9 +68,19 @@
   }
   function captureWritingPosition(scroller, root) {
     const top = scroller.getBoundingClientRect().top;
-    const blocks = [...root?.children || []].filter((node) => node.getBoundingClientRect().height > 0);
-    const index = blocks.findIndex((node) => node.getBoundingClientRect().bottom > top + 1);
-    const block = blocks[index], rect = block?.getBoundingClientRect();
+    const blocks = root?.children || [];
+    let index = -1, block, rect;
+    for (const node of blocks) {
+      const bounds = node.getBoundingClientRect();
+      if (!bounds.height) continue;
+      index++;
+      if (bounds.bottom > top + 1) {
+        block = node;
+        rect = bounds;
+        break;
+      }
+    }
+    if (!block) index = -1;
     return { block, index, offset: rect ? (top - rect.top) / rect.height : 0, scrollTop: scroller.scrollTop };
   }
   function restoreWritingPosition(scroller, root, position) {

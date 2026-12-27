@@ -474,6 +474,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     get images(){return model?.images;},
     side,refresh:()=>refresh().catch(e=>notice(e.message)),
     get active(){return !!doc;},
+    get outlineKey(){return doc?doc.path||'untitled':null;},
     async leave(){
       if(busy){notice('正在处理文件，请稍后再试');return false;}
       if(!doc)return true;

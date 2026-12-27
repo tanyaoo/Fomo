@@ -63,6 +63,15 @@ if(typeof electron==='string'){
    const chapters=Array.from({length:12},(_,i)=>'<h2>章节 '+i+'</h2>'+('<p>用于验证定位的正文段落。</p>'.repeat(12))).join('');
    await ev(win,`document.querySelector('${selector}').memoEditor.setHTML(${JSON.stringify(chapters)})`);
    await wait(()=>ev(win,'document.querySelectorAll(".writing-outline nav button").length===12'));
+   await ev(win,'document.querySelector(".writing-sidebar-resize").focus()');
+   await press(win,'Home');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),168);
+   await press(win,'Right');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),176);
+   await press(win,'Enter');
+   assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),224);
+   assert.equal(await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.value='章节 5';input.dispatchEvent(new Event('input'));return document.querySelectorAll('.writing-outline nav button:not([hidden])').length})()`),1);
+   await ev(win,`document.querySelector('.outline-tools input').value='';document.querySelector('.outline-tools input').dispatchEvent(new Event('input'))`);
    await ev(win,'document.querySelectorAll(".writing-outline nav button")[5].click()');
    await wait(()=>ev(win,'document.querySelector(".writing-outline [aria-current=location]")?.textContent==="章节 5"'));
    await press(win,'F',['control']);
