@@ -317,11 +317,11 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     readingToggle.disabled=saving||reading||!!currentMemo?.deleted;
     readingToggle.title=editing?'完成编辑并阅读':'编辑文稿';
     readingToggle.setAttribute('aria-label',readingToggle.title);
-    readingToggle.innerHTML=editing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 16-1 5 5-1L20 8l-4-4Z"/></svg>';
+    readingToggle.innerHTML=MemoEditor.writingHeaderIcon(editing?'read':'edit');
   }
   function updateWritingMode(){
     syncReadEdit();
-    finishEditing.hidden=!editing||!longMode;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=window.memoIcons[longMode?'compactWriting':'expandWriting'];button.title=longMode?'切换编辑布局为短笔记，分类不变':'切换编辑布局为长文，分类不变';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';setNoteSaveStatus(editing?draftError?'error':dirty?'saving':'':'');}
+    finishEditing.hidden=!editing||!longMode;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=longMode?MemoEditor.writingHeaderIcon('compactWriting'):window.memoIcons.expandWriting;button.title=longMode?'切换编辑布局为短笔记，分类不变':'切换编辑布局为长文，分类不变';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';setNoteSaveStatus(editing?draftError?'error':dirty?'saving':'':'');}
   $('#noteSaveStatus').onclick=()=>{if(draftError){setNoteSaveStatus('saving');queueDraft();}else void saveEditing({keepEditing:true});};
   $('#noteWritingMode').onclick=async()=>{
     const button=$('#noteWritingMode');if(saving||reading)return;button.disabled=true;

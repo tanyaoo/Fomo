@@ -2,7 +2,7 @@ import {buildWritingMenu,installMenuNavigation} from './writing-context-menu.js'
 import {installReadingSettings} from './writing-reading-settings.js';
 import {confirmDiscard,createSaveFailure} from './writing-feedback.js';
 import {setWritingSaveStatus} from './writing-save-status.js';
-import {installWritingWindowControls} from './writing-window-controls.js';
+import {installWritingWindowControls,writingHeaderIcon} from './writing-window-controls.js';
 import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
 import {installFiles} from './writing-local.js';
@@ -992,4 +992,4 @@ function createFontZoom(){
 }
 
 window.MemoMarkdown=WritingMarkdown;
-window.MemoEditor={documentText:html=>textOf(parseDocument(html)),installReadingSettings,confirmDiscard,createSaveFailure,setWritingSaveStatus,installWritingWindowControls,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};
+window.MemoEditor={documentText:html=>textOf(parseDocument(html)),installReadingSettings,confirmDiscard,createSaveFailure,setWritingSaveStatus,installWritingWindowControls,writingHeaderIcon,renderReadingStructures,createFontZoom,formatIcon,createFormatMenu,create,plainHTML,copyHTML,copyPlainText,referenceLabel,prepareImages,imageDocument,displayText:(html,resolveReference)=>textOf(parseDocument(html,resolveReference),true)};

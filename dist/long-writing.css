@@ -719,3 +719,14 @@ body.long-writing .writing-caption-edit[data-empty=true]{opacity:0}
 body.long-writing :is(.image-paragraph:hover,.image-paragraph:focus-within)+.writing-caption-edit[data-empty=true],body.long-writing .writing-caption-edit[data-empty=true]:is(:hover,:focus-visible){opacity:1}
 
 .writing-files :is(.item,#recentFiles,.file-controls)[hidden]{display:none!important}
+
+/* Author feedback: optically small, uniform outline glyphs, not smaller click targets. */
+body.fomo-shell.long-writing{--writing-title-glyph:12px;--writing-native-glyph:11px}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#send,#saveNote,#saveFile,#writingReadEdit,#writingMode,#noteWritingMode) svg.writing-chrome-icon{width:var(--writing-title-glyph);height:var(--writing-title-glyph);flex:none;margin:0;fill:none;stroke:currentColor;stroke-width:1.32;stroke-linecap:round;stroke-linejoin:round;transform:none}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-control,#closeCompose,#closeNote) svg.writing-chrome-icon{width:var(--writing-native-glyph);height:var(--writing-native-glyph);flex:none;margin:0;fill:none;stroke:currentColor;stroke-width:1.32;stroke-linecap:round;stroke-linejoin:round}
+body.fomo-shell.long-writing header .writing-header-actions .writing-chrome-icon .writing-chrome-fill{fill:currentColor;stroke:none}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#writingReadEdit,.writing-mode-button,.writing-window-control,.writing-close-button){color:var(--writing-muted);border-radius:6px;display:grid;place-items:center}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#writingReadEdit,.writing-mode-button,.writing-window-control,.writing-close-button)[hidden]{display:none!important}
+body.fomo-shell.long-writing header .writing-header-actions :is(.writing-window-tools summary,#writingReadEdit,.writing-mode-button,.writing-window-control):is(:hover,:focus-visible){color:var(--writing-ink);background:var(--writing-tint)}
+@media(min-width:481px){body.fomo-shell.long-writing header .writing-header-actions>.writing-window-control:nth-last-child(3){margin-inline-start:6px}}
+@media(max-width:300px){body.fomo-shell.long-writing header .writing-header-actions>.writing-window-control{display:none!important}}
