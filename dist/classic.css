@@ -220,7 +220,6 @@ body.writing-enabled #editorExpandBtn svg{opacity:.85}
 body.writing-enabled #composer:has(#editorExpandWrap:not([hidden])) #editor{padding-right:28px}
 body.writing-enabled #scopebar button:not(.createDoc,.on){color:#57645e}
 body.writing-enabled.dark #scopebar button:not(.createDoc,.on){color:#b7c0bc}
-body.writing-enabled #memos .memo:not(:hover,:focus-within) .expand-note:not(.is-document){opacity:0}
 
 /* Focused desktop workspace */
 /* Keep capture, search and the library on the same reading-width grid. */

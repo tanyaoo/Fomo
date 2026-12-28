@@ -64,6 +64,7 @@ if(typeof electron==='string'){
   await writing(main,'tab:star');assert.equal(await ev(main,'document.querySelectorAll(".docline").length'),1);
   await writing(main,'tab:drafts');await until(main,'document.querySelector(".docline")?.innerText.includes("原有托盘草稿")');
   await writing(main,'short');
+  assert.equal(await ev(main,`!!document.querySelector('[data-id="${short}"] .expand-note')`),false,'short notes have no writing shortcut in the card header');
   await click(main,'[data-id="'+short+'"] [data-action=menu]');
   await click(main,'[data-id="'+short+'"] [data-action=expand-writing]');
   let note=await win('note');await until(note,edit);await shot(note,'expand');
