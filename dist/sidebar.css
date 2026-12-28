@@ -322,4 +322,5 @@ body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;w
 .fomo-shell .topbar .compact-tools{display:none}
 
 /* Match the reference compose-toolbar optical size without changing button hit targets. */
-.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:16px;height:16px;flex-shrink:0}
+.fomo-shell #sidebar .sidebar-bottom>button>span:first-child{width:19px;height:19px;flex:0 0 19px;display:grid;place-items:center}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:19px;height:19px;flex-shrink:0;display:block}

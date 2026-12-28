@@ -9,5 +9,5 @@ test('operational icons share the main composer geometry and inherited theme col
  }
  const context={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/icons.js'),'utf8'),context);
  for(const [key,value] of Object.entries(require('../scripts/toolbar-icons.json')))assert.equal(context.window.memoIcons[key],value,key);
- for(const name of ['sidebarTrash','sidebarReview','fileText','moon','sun','settings','external','pin','folder','folderPlus','sortOrder','multiSelect','filter','close','upload'])assert.equal(context.window.memoIcons[name],source[name],name);
+ for(const name of ['sidebarTrash','sidebarReview','sidebarMoon','sidebarSun','fileText','moon','sun','settings','external','pin','folder','folderPlus','sortOrder','multiSelect','filter','close','upload'])assert.equal(context.window.memoIcons[name],source[name],name);
 });
