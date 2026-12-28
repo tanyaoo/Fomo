@@ -2,7 +2,7 @@
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list{padding-right:0}
 body.fomo-shell #sidebar .nav-item svg{width:var(--fomo-icon-nav,15px);height:var(--fomo-icon-nav,15px)}
 body.fomo-shell .memo-head button:not(.tag-link) svg{width:var(--fomo-icon-card,13px);height:var(--fomo-icon-card,13px)}
-body.fomo-shell #sidebar .docs-entry{position:relative;margin-bottom:9px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+body.fomo-shell #sidebar .docs-entry{position:relative}
 body.fomo-shell #sidebar .docs-entry .nav-item{width:100%;padding-right:34px}
 .docs-entry .new-writing{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;color:var(--muted);background:transparent;opacity:0}
 .docs-entry:is(:hover,:focus-within) .new-writing{opacity:1}

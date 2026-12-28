@@ -287,7 +287,9 @@
 .fomo-shell #sidebar .numbers{padding:0}
 .fomo-shell #sidebar #heatmap{grid-template-columns:repeat(var(--heat-columns,10),16px);grid-template-rows:repeat(7,16px)}
 .fomo-shell #sidebar #heatmap button{width:16px;height:16px}
-.fomo-shell #sidebar #heatMonth{margin-top:8px;margin-bottom:20px}
+.fomo-shell #sidebar #heatMonth{margin-top:8px;margin-bottom:10px}
+.fomo-shell #sidebar .activity-panel{margin-bottom:0}
+.fomo-shell #sidebar .main-nav > [data-view=review]{margin-bottom:10px}
 .fomo-shell #sidebar .tag-heading{box-sizing:border-box;margin:20px 0 0;padding:0 0 4px 12px;min-height:28px;height:28px}
 .fomo-shell #sidebar .tag-heading>div{height:19px}
 .fomo-shell #sidebar #toggleAllTags{height:19px;min-height:19px;align-items:center}
@@ -306,21 +308,10 @@
 .fomo-shell #sidebar :is(.tag-scroll,#pinnedTagSection)::-webkit-scrollbar{display:none}
 .fomo-shell #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar){position:sticky;top:0;z-index:2;background:var(--bg)}
 @media(max-height:620px){.fomo-shell #sidebar .sidebar-scroll{overflow-y:auto}.fomo-shell #sidebar .tag-scroll{flex:0 0 auto;overflow:visible}}
-/* Keep the workspace on one background and mark the navigation edge. */
-body.fomo-shell .app-shell > #sidebar{
- --sidebar-divider:#252a2212;
- background:var(--bg);
-}
-body.fomo-shell.dark .app-shell > #sidebar{--sidebar-divider:#ffffff12}
-@media(min-width:781px){
- body.fomo-shell .app-shell > #sidebar{
-  box-shadow:inset -1px 0 var(--sidebar-divider);
- }
-}
+/* Use the workspace background for the navigation and its narrow-window drawer. */
+body.fomo-shell .app-shell > #sidebar{background:var(--bg)}
 @media(max-width:780px){
- body.fomo-shell .app-shell > #sidebar.open{
-  box-shadow:inset -1px 0 var(--sidebar-divider),4px 0 16px #0002;
- }
+ body.fomo-shell .app-shell > #sidebar.open{box-shadow:4px 0 16px #0002}
 }
 
 /* The overview panel is hidden: do not reserve a third, empty grid column. */
