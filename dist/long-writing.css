@@ -560,10 +560,9 @@ body.fomo-shell.note-window #saveNote.save-as-document::after{content:"保存为
 }
 
 /* Local files use the same writing surface, sidebar and window controls. */
-body:not(.local-active) :is(#returnToWriting,#saveFile,#fileTitle,#fileSaveStatus,.file-actions,.file-stats),
+body:not(.local-active) :is(#returnToWriting,#fileTitle,#fileSaveStatus,.file-actions,.file-stats),
 body.local-active :is(#composeTitle,#composePlaceholder,#noteWindowTitle,#writingReadEdit,.writing-mode-button,.writing-save-actions,#writingSaveStatus,#noteSaveStatus,#composeImages,#noteEditImages,#noteImages,#noteAnnotations,.note-reading-meta,#composeSelectionToolbar,.writing-save-failure),
 body.local-active .writing-window-tools :is(.fomo-document-actions,.writing-menu-stat:not(.file-stats)){display:none!important}
-body.local-active .writing-header-actions #saveFile{order:30}
 .writing-files:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;font-size:12px;line-height:1.5}
 .writing-files .file-problem:not(:empty){margin:6px 3px;color:#a13b32;overflow-wrap:anywhere}
 .dark .writing-files .file-problem:not(:empty){color:#ffa69c}

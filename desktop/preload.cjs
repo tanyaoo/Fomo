@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   expandWriting: (id,draft) => ipcRenderer.invoke('desktop:expand-writing',id,draft),
   writingDrafts: (query,limit) => ipcRenderer.invoke('desktop:writing-drafts',query,limit),
   resumeLocal:id=>ipcRenderer.invoke('desktop:resume-local',id),
+  discardWritingDraft:(kind,id,token)=>ipcRenderer.invoke('desktop:discard-writing-draft',kind,id,token),
   resumeWriting: id => ipcRenderer.invoke('desktop:resume-writing',id),
   openNote: (id,floating=false) => ipcRenderer.invoke('desktop:open-note',id,floating),
   onOpenMemo: callback => { memoListeners.add(callback); while(pendingMemoIds.length)callback(pendingMemoIds.shift()); return ()=>memoListeners.delete(callback); },

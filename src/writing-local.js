@@ -1,7 +1,6 @@
 import {readPreference,updatePreference} from './writing-preferences.js';
 import {fromMarkdown,toMarkdown} from './writing-markdown.cjs';
 import {setWritingSaveStatus} from './writing-save-status.js';
-import {writingSaveIcon} from './writing-window-controls.js';
 
 export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,enabled}){
   const $=selector=>document.querySelector(selector);
@@ -34,15 +33,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   switcher.onclick=pickRecent;
   const saveButton=document.createElement('button');
-  saveButton.id='saveFile';saveButton.className='writing-save-button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
-  saveButton.innerHTML=writingSaveIcon;
+  saveButton.id='saveFile';saveButton.type='button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
+  saveButton.innerHTML='保存到磁盘<kbd>Ctrl+S</kbd>';
   const tools=$('.writing-window-tools');
-  tools.after(saveButton);
   const fileStatus=document.createElement('button');
   fileStatus.id='fileSaveStatus';fileStatus.type='button';fileStatus.className='writing-save-status';fileStatus.hidden=true;
   tools.before(fileStatus);
   const menu=document.createElement('div');menu.className='writing-menu-group file-actions';
   menu.innerHTML='<button id="saveAsFile">另存为…<kbd>Ctrl+Shift+S</kbd></button><button id="moveFile">重命名或移动…</button><button id="reloadFile">重新读取</button>';
+  menu.prepend(saveButton);
   const stats=document.createElement('span');stats.className='writing-menu-stat file-stats';
   tools.append(menu,stats);
   const dialogs=document.createElement('div');

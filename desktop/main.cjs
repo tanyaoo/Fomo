@@ -372,6 +372,13 @@ async function start() {
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
   handle('desktop:resume-local',id=>local.resume(id));
+  handle('desktop:discard-writing-draft',async(kind,id,token)=>{
+    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束');
+    if(kind==='local')return local.discardRecovery(id,token);
+    if(kind==='compose'&&(composeWindow.creating||composeWindow.recovering||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
+    if(kind==='note'&&[...noteWindows.windows.values()].some(entry=>entry.id===id&&!entry.window.isDestroyed()))throw Error('草稿正在编辑，请先关闭对应窗口');
+    return accessStore(current=>require('./writing-library.cjs').discardWritingDraft(current,kind,id,token));
+  });
   handle('desktop:writing-drafts',async(query,limit)=>{
     const result=await require('./writing-library.cjs').listWriting(store,'drafts',query,limit);
     if(query&&!limit)return result;

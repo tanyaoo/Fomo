@@ -195,6 +195,15 @@ class FileStore {
       return value;
     });
   }
+  discardComposeDraftIfMatches(expected) {
+    return this.serialize(async()=>{
+      const file=path.join(this.directory,'compose-draft.json'),current=await this.readJSON(file);
+      if(current===undefined)return false;
+      if(!validComposeDraft(current)||JSON.stringify(current)!==JSON.stringify(expected))return false;
+      await this.io.unlink(file);
+      return true;
+    });
+  }
   clearComposeDraftIfMatches(expected) {
     return this.replaceComposeDraftIfMatches(expected,{content:'',html:'',images:[]});
   }

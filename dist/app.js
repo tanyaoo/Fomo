@@ -90,6 +90,14 @@ function setupWriting(){
    if(action==='scope'){if(!['all','short','docs'].includes(id))return;writingScope=id;try{localStorage.setItem('fomo.writingScope',writingScope);}catch{}libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='resumeLocal'){await desktop.resumeLocal(id);return;}
+   if(action==='discardDraft'){
+     if(busy||uploads||!desktop.discardWritingDraft)return;
+     if(!window.confirm('删除这份草稿？已保存的文稿和本地 Markdown 文件不会被删除。'))return;
+     button.disabled=true;
+     try{await desktop.discardWritingDraft(button.dataset.draftKind,id,button.dataset.draftToken);render();toast('草稿已删除');}
+     catch(error){render();toast(error.message);}
+     return;
+   }
    if(action==='localResult'){await desktop.openLocalResult(id);return;}
    if(action==='files'){await desktop.localWriting();return;}
    if(action==='new'){if(!await desktop.newDocument())toast('暂时无法新建文稿');return;}
@@ -236,7 +244,7 @@ function writingRow(m,draft,lead=false,base=null){
  const source=base||m,sourceId=escape(source.id);
  const favorite=source.starred?'取消收藏':'收藏';
  return '<div class="docline'+(lead?' resume-line':'')+'"><button class="doc-open" data-writing="'+action+id+'">'+writingGlyph('doc')+'<span class="doc-copy"><span class="doc-title-row"><strong>'+escape(title)+'</strong>'+(draft?'':'<time>'+escape(hint)+'</time>')+'</span>'+(draft?'<span class="resume-meta">'+(lead?'继续写作　':'')+label+' · '+escape(hint)+'</span>':'')+'<small>'+escape(summary.replace(/\s+/g,' '))+'</small></span></button>'+
- (draft&&!base?'':'<button class="docfav '+(source.starred?'chosen':'')+'" data-writing="fav:'+sourceId+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docmore" data-writing="rowMenu:'+sourceId+'" title="文稿操作" aria-label="文稿操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>')+'</div>';
+ (draft&&!base?'':'<button class="docfav '+(source.starred?'chosen':'')+'" data-writing="fav:'+sourceId+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docmore" data-writing="rowMenu:'+sourceId+'" title="文稿操作" aria-label="文稿操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>')+(draft&&m.discardToken&&desktop.discardWritingDraft?'<button class="docmore docdiscard" data-writing="discardDraft:'+id+'" data-draft-kind="'+escape(m.kind)+'" data-draft-token="'+escape(m.discardToken)+'" title="删除草稿" aria-label="删除草稿">'+writingGlyph('trash')+'</button>':'')+'</div>';
 }
 function localMatches(container,revision){
  const section=document.createElement('section');

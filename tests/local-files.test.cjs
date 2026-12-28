@@ -31,6 +31,19 @@ test('same names retain distinguishing parents and local drafts keep their edit 
   assert.match(draft.summary,/河边.*第二节.*溪水/);
   assert.equal(await next.read(next.lookup(draft.id)).then(doc=>doc.text),'原文');
 });
+test('discarding local recovery is version checked and never deletes an original Markdown file',async t=>{
+  const {file,files}=await fixture(t);await fs.writeFile(file,'原文');
+  await files.open(file);await files.checkpoint({text:'第一份草稿',position:{}});
+  const [old]=await files.recovery();await files.checkpoint({text:'第二份草稿',position:{}});
+  await assert.rejects(files.discardRecovery(old.id,old.discardToken),/草稿已变化/);
+  const [current]=await files.recovery();
+  await assert.rejects(files.discardRecovery(current.id,current.discardToken,{active:true}),/正在编辑/);
+  assert.equal(await files.discardRecovery(current.id,current.discardToken),true);
+  assert.equal(await fs.readFile(file,'utf8'),'原文');assert.equal((await files.recovery()).length,0);
+  await files.open(null);await files.checkpoint({text:'未命名草稿',position:{}});
+  const [unnamed]=await files.recovery();assert.equal(unnamed.id,'new');
+  assert.equal(await files.discardRecovery(unnamed.id,unnamed.discardToken),true);assert.equal((await files.recovery()).length,0);
+});
 test('nested HTML and unsupported inline extensions require a protected save',()=>{
   for(const source of ['> 按下 <kbd>Ctrl</kbd>','- 按下 <kbd>Ctrl</kbd>','[[双链]]','值为 $x^2$','## 标题 {#anchor}']){
     const local={key:'test',links:new Map(),blocks:[]};
