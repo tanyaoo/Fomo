@@ -252,6 +252,5 @@ body.writing-enabled #scopebar .docmore,.docline :is(.docmore,.docfav){
 body.writing-enabled .docline :is(.docmore,.docfav):hover{background:var(--hover);color:var(--text)}
 body.writing-enabled .docline .docfav.chosen svg{color:var(--green-dark);fill:currentColor}
 .writing-actions.docs-entry-menu{margin:0}
-.writing-actions button{display:flex;align-items:center;gap:8px;min-height:32px}
 .writing-actions button.danger{color:var(--danger,#ad4339)}
 @media(max-width:460px){body.writing-enabled #scopebar{gap:2px}body.writing-enabled #scopebar button{padding-inline:6px}body.writing-enabled #scopebar .docmore{padding:0}}

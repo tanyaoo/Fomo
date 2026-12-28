@@ -36,6 +36,14 @@ if(typeof electron==='string'){
   }
  };
  const writing=(w,a)=>click(w,'[data-writing="'+a+'"]');
+ const menuRowsAligned=`(()=>{
+  const menu=document.querySelector('#writingActions');
+  return menu?.matches(':popover-open')&&[...menu.querySelectorAll('button')].every(button=>{
+   const style=getComputedStyle(button),icon=button.querySelector('svg').getBoundingClientRect();
+   const text=document.createRange();text.selectNode(button.lastChild);const rect=text.getBoundingClientRect();
+   return style.display==='flex'&&rect.left>=icon.right+7&&Math.abs((icon.top+icon.bottom)-(rect.top+rect.bottom))<=4;
+  });
+ })()`;
  const edit='document.body.matches(".long-writing.note-editing")';
  console.log(directory);
  app.on('web-contents-created',(_,wc)=>wc.on('console-message',details=>{if(details.level==='error')console.error(details.message,details.lineNumber);}));
@@ -53,7 +61,7 @@ if(typeof electron==='string'){
   await until(main,'document.querySelectorAll(".docline").length===0');
   await ev(main,'document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await until(main,'document.querySelectorAll(".docline").length===1');
-  await writing(main,'libraryMenu');await writing(main,'organize');assert.equal(await ev(main,'document.querySelector("#searchMenu").hidden'),true);await until(main,'document.querySelectorAll(".writing-candidates input").length===1');
+  await writing(main,'libraryMenu');await until(main,menuRowsAligned);await shot(main,'library-menu-aligned');await writing(main,'organize');assert.equal(await ev(main,'document.querySelector("#searchMenu").hidden'),true);await until(main,'document.querySelectorAll(".writing-candidates input").length===1');
   await click(main,'#selectWriting');await click(main,'#confirmWriting');await until(main,'document.querySelectorAll(".docline").length===2');
   assert.deepEqual(await memo(legacy),{...initial.memos.find(m=>m.id===legacy),form:'document'});
   await click(main,'#undoAction');await until(main,'document.querySelectorAll(".docline").length===1');
@@ -145,7 +153,7 @@ if(typeof electron==='string'){
   main.setMinimumSize(400,500);main.setContentSize(560,660);
   await until(main,'innerWidth<=560&&!document.querySelector("#writingActions").matches(":popover-open")');
   main.setContentSize(760,680);
-  await writing(main,'rowMenu:'+doc);await writing(main,'renameDoc:'+doc);
+  await writing(main,'rowMenu:'+doc);await until(main,menuRowsAligned);await shot(main,'document-menu-aligned');await writing(main,'renameDoc:'+doc);
   await ev(main,'document.querySelector("#writingRename").value="写作节奏";document.querySelector("#confirmWritingRename").click()');
   await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');
   assert.match((await memo(doc)).html,/<p>第一段 #写作<\/p>/);
