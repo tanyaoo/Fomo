@@ -1198,3 +1198,9 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .me
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-images{gap:8px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-images :is(button,img){border-radius:8px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .expand-button{min-height:28px;align-items:center}
+
+/* The narrow folded page needs a slightly larger optical box than the four-square mark.
+   Keep the 16px navigation slot and label alignment unchanged. */
+body.fomo-shell #sidebar .docs-entry > button > span:first-child{display:flex;align-items:center;justify-content:center}
+body.fomo-shell #sidebar .docs-entry > button svg[data-ui-icon=sidebarDocument]{width:17px;height:17px;flex:0 0 17px}
+body.fomo-shell #sidebar .docs-entry > button svg[data-ui-icon=sidebarDocument]>g{stroke-width:1.35}

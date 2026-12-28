@@ -88,6 +88,8 @@ Object.assign(glyphs, {
   // User-selected F glyphs: original note stack and two-state contrast disc, preserved as approved.
   sidebarTrash: "<path d=\"M2.5 5h13M6.6 2.9h4.8M4.2 5l1 9.5q.1 1 1.2 1h5.2q1.1 0 1.2-1l1-9.5M7.3 8.7v3.2m3.4-3.2v3.2\"/>",
   sidebarNotes: glyphs.notes,
+  // Broader folded-page silhouette reserved for the sidebar navigation.
+  sidebarDocument: path('M3.4 2.7h7.1l4.1 4.1v7.8a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V2.7Zm7.1 0v4.1h4.1M6.2 9.5h5.6M6.2 12.3h5.6'),
   sidebarReview: "<path d=\"M5.5 3h8.3q1.1 0 1.1 1.1v8.5M3.1 5.5h8.7q1.1 0 1.1 1.1v7.9q0 1.1-1.1 1.1H3.1q-1.1 0-1.1-1.1V6.6q0-1.1 1.1-1.1ZM5 9h5M5 12h3.4\"/>",
   sidebarMoon: "<circle cx=\"9\" cy=\"9\" r=\"6.2\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M9 2.8a6.2 6.2 0 0 1 0 12.4Z\"/>",
   sidebarSun: "<circle cx=\"9\" cy=\"9\" r=\"6.2\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M9 2.8a6.2 6.2 0 0 0 0 12.4Z\"/>",

@@ -72,7 +72,7 @@ function setupWriting(){
  const all=nav.querySelector('[data-view=all]');
  all.hidden=true;
  shortcuts.insertAdjacentHTML('afterbegin',writingButton('all','全部内容','notes'));
- shortcuts.insertAdjacentHTML('afterend','<div class="docs-entry">'+writingButton('docs','文稿','fileText','nav-item writing-choice')+'</div>');
+ shortcuts.insertAdjacentHTML('afterend','<div class="docs-entry">'+writingButton('docs','文稿','sidebarDocument','nav-item writing-choice')+'</div>');
  for(let n of document.querySelectorAll('.writing-choice')){let b=document.createElement('span');b.append(n.firstChild);n.prepend(b)}
  $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" aria-label="文稿筛选与操作" hidden></nav>');
  window.addEventListener('resize',()=>dismissWritingMenu(true));

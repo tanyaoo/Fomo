@@ -24,6 +24,7 @@ const shot=async(w,n)=>{await pause(220);fs.writeFileSync(path.join(dir,n+'.png'
 const inventory=async(w,sel)=>ev(w,'(()=>[...document.querySelectorAll('+JSON.stringify(sel)+')].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=="hidden").map(x=>({name:x.dataset.uiIcon||x.getAttribute("class"),view:x.getAttribute("viewBox"),width:x.getBoundingClientRect().width,stroke:x.querySelector("g")?.getAttribute("stroke-width")||x.getAttribute("stroke-width"),label:x.closest("button,summary")?.getAttribute("aria-label")})))()');
 const visualMetrics=async w=>ev(w,'(()=>{const names=["#addImage svg","#insertTag svg","#linkMemo svg",".sidebar-trash svg",".sidebar-bottom [data-view=review] svg","#sidebarTheme svg"];return names.map(name=>{const el=document.querySelector(name),shape=el?.querySelector("path,rect,circle"),r=el?.getBoundingClientRect(),s=shape&&getComputedStyle(shape);return {name,width:r?.width,strokeWidth:s?.strokeWidth,stroke:s?.stroke,color:s?.color,viewBox:el?.getAttribute("viewBox"),opacity:el&&getComputedStyle(el.closest(".format-tools")||el).opacity}})})()');
 const opticalMetrics=async w=>ev(w,'(()=>{const nodes=[...document.querySelectorAll("#composer .format-tools button svg,.sidebar-bottom button svg")];return nodes.filter(svg=>svg.getBoundingClientRect().width>0&&svg.closest("button").getClientRects().length).map(svg=>{const b=svg.getBBox(),r=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,shape=svg.querySelector("path,rect,circle"),style=getComputedStyle(shape),stroke=style.stroke==="none"?0:parseFloat(style.strokeWidth)||0,k=r.width/v.width;return {name:svg.closest("button").id||svg.closest("button").dataset.uiIcon||svg.closest("button").dataset.format||svg.closest("button").dataset.view,w:r.width,h:r.height,paintedWidth:+((b.width+stroke)*k).toFixed(2),paintedHeight:+((b.height+stroke)*k).toFixed(2),effectiveStroke:+(stroke*k).toFixed(2)}})})()');
+const navFootprint=async w=>ev(w,'(()=>["short","docs"].map(k=>{const button=document.querySelector("[data-writing="+k+"]"),svg=button.querySelector("svg"),r=svg.getBoundingClientRect(),b=svg.getBBox(),v=svg.viewBox.baseVal,shape=svg.querySelector("path,rect"),stroke=parseFloat(getComputedStyle(shape).strokeWidth),k2=r.width/v.width;return {name:k,size:r.width,paintedWidth:+((b.width+stroke)*k2).toFixed(2),paintedHeight:+((b.height+stroke)*k2).toFixed(2),stroke:+(stroke*k2).toFixed(2),center:r.left+r.width/2}}))()');
 function assertSameToolStyle(metrics,theme){
  const reference=metrics[0];
  for(const footer of metrics.slice(3)){
@@ -38,13 +39,14 @@ require(path.join(root,'desktop/main.cjs'));
 app.whenReady().then(async()=>{
  const main=await get('index');main.setContentSize(1040,860);
  await wait(()=>ev(main,'!!document.querySelector("[data-writing=docs]")&&!!document.querySelector("#sidebarTheme svg")&&!!document.querySelector("#memos .memo")'),'ready');
- await shot(main,'01-main-light');const lightMetrics=await visualMetrics(main);assertSameToolStyle(lightMetrics,'light');console.log('LIGHT METRICS '+JSON.stringify(lightMetrics));const footprint=await opticalMetrics(main);console.log('OPTICAL METRICS '+JSON.stringify(footprint));
+ await shot(main,'01-main-light');const nav=await navFootprint(main);console.log('NAV OPTICAL '+JSON.stringify(nav));
+ assert.ok(Math.abs(nav[1].paintedWidth-nav[0].paintedWidth)<.5&&Math.abs(nav[1].stroke-nav[0].stroke)<.1&&Math.abs(nav[1].center-nav[0].center)<1,'document and memo symbols optically balanced: '+JSON.stringify(nav));const lightMetrics=await visualMetrics(main);assertSameToolStyle(lightMetrics,'light');console.log('LIGHT METRICS '+JSON.stringify(lightMetrics));const footprint=await opticalMetrics(main);console.log('OPTICAL METRICS '+JSON.stringify(footprint));
  const referenceStroke=footprint.find(x=>x.name==='addImage').effectiveStroke;
  for(const glyph of footprint.filter(x=>['trash','review','sidebarTheme'].includes(x.name))){
   assert.ok(glyph.paintedWidth>=13&&glyph.paintedHeight>=13&&Math.abs(glyph.effectiveStroke-referenceStroke)<.05,'calibrated optical footprint: '+JSON.stringify(glyph));
  }
  const light=await inventory(main,'#sidebar svg.fomo-ui-icon,#composer svg.fomo-ui-icon,.topbar svg.fomo-ui-icon');
- assert.ok(light.some(x=>x.name==='fileText'));assert.ok(light.some(x=>x.name==='sidebarTrash'));assert.ok(light.some(x=>x.name==='sidebarMoon'));assert.ok(light.some(x=>x.name==='sidebarReview'));
+ assert.ok(light.some(x=>x.name==='sidebarDocument'));assert.ok(light.some(x=>x.name==='sidebarTrash'));assert.ok(light.some(x=>x.name==='sidebarMoon'));assert.ok(light.some(x=>x.name==='sidebarReview'));
  assert.ok(light.every(x=>x.view==='0 0 18 18'&&x.stroke==='1.5'));
  const footer=await inventory(main,'#sidebar .sidebar-bottom svg');
  assert.deepEqual(footer.map(x=>x.name),['sidebarTrash','sidebarReview','sidebarMoon']);
