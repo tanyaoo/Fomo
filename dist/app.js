@@ -236,7 +236,7 @@ function writingRow(m,draft,lead=false,base=null){
  const action=draft&&m.kind==='local'?'resumeLocal:':draft&&m.kind==='compose'?'resume:':'open:';
  const source=base||m,sourceId=escape(source.id);
  const favorite=source.starred?'取消收藏':'收藏';
- return '<div class="docline'+(lead?' resume-line':'')+'"><button class="doc-open" data-writing="'+action+id+'">'+writingGlyph('doc')+'<span>'+(draft?'<span class="resume-meta">'+(lead?'继续写作　':'')+label+' · '+escape(hint)+'</span>':'')+'<strong>'+escape(title)+'</strong><small>'+escape(summary.replace(/\s+/g,' '))+'</small></span>'+(draft?'':'<time>'+escape(hint)+'</time>')+'</button>'+
+ return '<div class="docline'+(lead?' resume-line':'')+'"><button class="doc-open" data-writing="'+action+id+'">'+writingGlyph('doc')+'<span class="doc-copy"><span class="doc-title-row"><strong>'+escape(title)+'</strong>'+(draft?'':'<time>'+escape(hint)+'</time>')+'</span>'+(draft?'<span class="resume-meta">'+(lead?'继续写作　':'')+label+' · '+escape(hint)+'</span>':'')+'<small>'+escape(summary.replace(/\s+/g,' '))+'</small></span></button>'+
  (draft&&!base?'':'<button class="docfav '+(source.starred?'chosen':'')+'" data-writing="fav:'+sourceId+'" title="'+favorite+'" aria-label="'+favorite+'">'+writingGlyph('star')+'</button><button class="docmore" data-writing="rowMenu:'+sourceId+'" title="文稿操作" aria-label="文稿操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>')+'</div>';
 }
 function localMatches(container,revision){
@@ -253,7 +253,7 @@ function localMatches(container,revision){
    for(const row of rows){
      const line=document.createElement('div');
      line.className='docline local-result';
-     line.innerHTML='<button class="doc-open" data-writing="localResult:'+row.id+'">'+writingGlyph('doc')+'<span><strong>'+escape(row.name)+'</strong><small>'+escape(row.location)+'</small></span></button>';
+     line.innerHTML='<button class="doc-open" data-writing="localResult:'+row.id+'">'+writingGlyph('doc')+'<span class="doc-copy"><span class="doc-title-row"><strong>'+escape(row.name)+'</strong></span><small>'+escape(row.location)+'</small></span></button>';
      section.append(line);
    }
  }).catch(error=>{section.textContent='本地文件搜索失败，'+error.message;});

@@ -57,6 +57,13 @@ if(typeof electron==='string'){
   await writing(main,'scope:short');await until(main,'document.querySelectorAll("#memos>.memo").length===1');
   await writing(main,'scope:all');await until(main,'document.querySelectorAll("#memos>.memo").length===2');
   await writing(main,'docs');await until(main,'document.querySelectorAll(".docline").length===1');await shot(main,'docs');
+  const rowLayout = () => ev(main, '(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),title=r(".doc-open strong"),date=r(".doc-open time"),summary=r(".doc-open small"),icon=r(".doc-open>svg"),fav=r(".docfav"),more=r(".docline .docmore");return {titleDate:Math.abs(title.top-date.top),summaryAlign:Math.abs(title.left-summary.left),iconTop:Math.abs(icon.top-title.top),favCenter:Math.abs(fav.top+fav.height/2-title.top-title.height/2),moreCenter:Math.abs(more.top+more.height/2-title.top-title.height/2),summaryRight:summary.right,dateRight:date.right,width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};})()');
+  const layout=await rowLayout();assert.ok(layout.titleDate<=3&&layout.summaryAlign<1&&layout.iconTop<=3&&layout.favCenter<=3&&layout.moreCenter<=3&&Math.abs(layout.summaryRight-layout.dateRight)<2&&!layout.overflow,JSON.stringify(layout));console.log('PASS: title, date, icon and actions share first row; synopsis spans content width');
+  const previousMinimum=main.getMinimumSize();main.setMinimumSize(360,500);main.setContentSize(420,720);await until(main,'innerWidth===420');await pause(150);
+  assert.ok(await ev(main,'(()=>{const t=document.querySelector(".doc-open time"),s=document.querySelector(".doc-open strong"),r=t.getBoundingClientRect(),b=s.getBoundingClientRect();return r.width>0&&r.top>=b.bottom-1&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()'),'compact list keeps date visible without overflow');await shot(main,'docs-aligned-narrow');
+  main.setContentSize(993,850);await until(main,'innerWidth===993');await pause(100);await shot(main,'docs-aligned-desktop');
+  main.setContentSize(1050,850);await until(main,'innerWidth===1050');main.setMinimumSize(...previousMinimum);
+
   await ev(main,'document.querySelector("#search").value="不会匹配";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await until(main,'document.querySelectorAll(".docline").length===0');
   await ev(main,'document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
