@@ -306,21 +306,15 @@
 .fomo-shell #sidebar :is(.tag-scroll,#pinnedTagSection)::-webkit-scrollbar{display:none}
 .fomo-shell #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar){position:sticky;top:0;z-index:2;background:var(--bg)}
 @media(max-height:620px){.fomo-shell #sidebar .sidebar-scroll{overflow-y:auto}.fomo-shell #sidebar .tag-scroll{flex:0 0 auto;overflow:visible}}
-/* Give navigation its own surface while keeping the workspace background quiet. */
+/* Keep the workspace on one background and mark the navigation edge. */
 body.fomo-shell .app-shell > #sidebar{
- --sidebar-surface:#f2f2ec;
  --sidebar-divider:#252a2212;
- background:var(--sidebar-surface);
+ background:var(--bg);
 }
-body.fomo-shell.dark .app-shell > #sidebar{
- --sidebar-surface:#1a1c1b;
- --sidebar-divider:#ffffff12;
-}
-body.fomo-shell .app-shell > #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar),
-body.fomo-shell .app-shell > #sidebar .tag-collapse{background:var(--sidebar-surface)}
+body.fomo-shell.dark .app-shell > #sidebar{--sidebar-divider:#ffffff12}
 @media(min-width:781px){
  body.fomo-shell .app-shell > #sidebar{
-  box-shadow:-40px 0 var(--sidebar-surface),inset -1px 0 var(--sidebar-divider);
+  box-shadow:inset -1px 0 var(--sidebar-divider);
  }
 }
 @media(max-width:780px){
