@@ -19,8 +19,6 @@
     "dev": "node scripts/dev-preview.cjs",
     "pretest": "node scripts/check-env.cjs",
     "test": "node --test tests/*.test.cjs",
-    "pretest:obsidian-package": "node scripts/check-env.cjs && node scripts/build-editor.cjs",
-    "test:obsidian-package": "node scripts/check-obsidian-plugin.cjs",
     "clean": "node scripts/clean.cjs --yes",
     "clean:all": "node scripts/clean.cjs --release --yes",
     "clean:dry": "node scripts/clean.cjs",

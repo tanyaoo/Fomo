@@ -88,8 +88,9 @@ test('folder access, search, protected locations and removal never import or del
   await fs.writeFile(path.join(data,'a.md'),'do not touch');
   await assert.rejects(files.open(path.join(data,'a.md')));
   const sync=createHash('sha256').update(sub.path).digest('hex').slice(0,24);
-  await fs.writeFile(path.join(data,'obsidian-sync-'+sync+'.json'),'{}');
-  await assert.rejects(files.open(path.join(sub.path,'篇章.markdown')),/同步管理/);
+  const oldSyncManifest=path.join(data,'obsidian-sync-'+sync+'.json');await fs.writeFile(oldSyncManifest,'{}');
+  assert.equal((await files.open(path.join(sub.path,'篇章.markdown'))).text,'two');files.current=null;
+  assert.equal(await fs.readFile(oldSyncManifest,'utf8'),'{}'); // Legacy metadata stays untouched; local writing is independent.
   await files.open(file);
   await assert.rejects(files.relative('../data/a.md',false));
   await assert.rejects(files.relative('https://example.com/p.png',true));

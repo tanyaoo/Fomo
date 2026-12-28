@@ -7,13 +7,8 @@ require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/workspace
 require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/note-viewer.js')],outfile:path.join(__dirname,'../dist/note.js'),bundle:true,format:'iife',platform:'browser',target:'chrome120',minify:false});
 require('esbuild').buildSync({entryPoints:[path.join(root,'src/writing-markdown.cjs')],outfile:path.join(root,'desktop/writing-markdown.cjs'),bundle:true,platform:'node',format:'cjs',target:'node24',minify:true,legalComments:'inline'});
 const packages=new Set();
-const yamlResult=require('esbuild').buildSync({entryPoints:[path.join(root,'src/obsidian-frontmatter.cjs')],outfile:path.join(root,'desktop/obsidian-frontmatter.cjs'),bundle:true,platform:'node',format:'cjs',target:'node18',minify:true,metafile:true,legalComments:'inline'});
-fs.copyFileSync(path.join(root,'desktop/obsidian-frontmatter.cjs'),path.join(root,'obsidian-plugin/fomo/frontmatter.cjs'));
-fs.copyFileSync(path.join(path.dirname(require.resolve('js-yaml/package.json')),'LICENSE'),path.join(root,'obsidian-plugin/fomo/LICENSE-js-yaml.txt'));
-fs.copyFileSync(path.join(root,'desktop/obsidian-image-assets.cjs'),path.join(root,'obsidian-plugin/fomo/image-assets.cjs'));
 const updaterResult=require('esbuild').buildSync({entryPoints:[path.join(root,'node_modules/electron-updater/out/main.js')],outfile:path.join(root,'desktop/updater-runtime.cjs'),bundle:true,platform:'node',format:'cjs',target:'node24',external:['electron','original-fs'],minify:true,metafile:true,legalComments:'inline'});
 Object.assign(result.metafile.inputs,updaterResult.metafile.inputs);
-Object.assign(result.metafile.inputs,yamlResult.metafile.inputs);
 for(const input of Object.keys(result.metafile.inputs)){
   if(!input.includes('node_modules/'))continue;
   let directory=path.dirname(path.resolve(input));

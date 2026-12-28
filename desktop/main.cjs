@@ -18,9 +18,6 @@ const { Updates, RELEASES } = require('./updates.cjs');
 const { AiSettings } = require('./ai-settings.cjs');
 const { runAgent } = require('./ai-agent.cjs');
 const { buildLibraryContext } = require('./ai-library-context.cjs');
-const obsidianSync = require('./obsidian-sync.cjs');
-const {createBridgeClient}=require('./obsidian-bridge-client.cjs');
-const {validateVaultFolder}=require('./obsidian-vault-scope.cjs');
 const MemoCore = require('../dist/core.js');
 require('./ai-conversations.cjs').installConversationStore(require('./file-store.cjs').FileStore);
 const { importBackup } = require('./source-import.cjs');
@@ -193,15 +190,12 @@ async function start() {
   } else {
     windowX = undefined; windowY = undefined;
   }
-  const isolatedSyncTest = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR &&
-    path.basename(userDirectory) === 'obsidian-fomo-isolated';
   window = new BrowserWindow({ width: windowWidth, height: windowHeight, ...(windowX !== undefined && windowY !== undefined ? { x: windowX, y: windowY } : {}),
-    minWidth: 400, minHeight: 600, title: isolatedSyncTest ? 'Fomo — Obsidian 隔离测试' : 'Fomo', backgroundColor: '#fafafa', show: false,
+    minWidth: 400, minHeight: 600, title: 'Fomo', backgroundColor: '#fafafa', show: false,
     ...(process.platform === 'win32' ? {titleBarStyle:'hidden',titleBarOverlay:{color:'#fcfbf6',symbolColor:'#353535',height:32}} : {}),
     autoHideMenuBar: true, icon: path.join(__dirname, 'assets/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: !(!app.isPackaged && process.argv.includes('--self-test')) }
   });
-  if (isolatedSyncTest) window.on('page-title-updated', event => event.preventDefault());
   installEditContextMenu(window);
   const windowFile = path.join(userDirectory, 'window.json');
   let windowSaveTimer;
@@ -447,87 +441,6 @@ async function start() {
   handle('desktop:backup-restore', async request => { const result=await accessStore(current => current.restoreBackup(request));noteWindows.notify();composeWindow.notifyPreferences();return result; });
   handle('memo:purge', async ids => { const next=await accessStore(current => current.purge(ids));noteWindows.notify();return next; });
   handle('desktop:storage-info', () => accessStore(current => current.storageInfo()));
-  let obsidianPreview=null,obsidianBridge=null,obsidianGeneration=0;
-  handle('desktop:obsidian-connect', code=>{
-    if(changingLocation)throw Error('同步正在进行，请稍候');
-    obsidianGeneration++;obsidianPreview=null;obsidianBridge=null;
-    if(typeof code!=='string')throw Error('配对码无效');
-    const match=/^([0-9]{1,5}):([a-f0-9]{64})$/.exec(code.trim());if(!match)throw Error('配对码无效');
-    obsidianBridge=createBridgeClient({port:Number(match[1]),secret:match[2]});return true;
-  });
-  handle('desktop:obsidian-disconnect',()=>{if(changingLocation)throw Error('同步正在进行，请稍候');obsidianGeneration++;obsidianPreview=null;obsidianBridge=null;return true;});
-  handle('desktop:obsidian-preview', async () => {
-    const generation=++obsidianGeneration;obsidianPreview=null;
-    const selected=await dialog.showOpenDialog(window,{title:'选择 Obsidian 库中的 Fomo 专用文件夹',properties:['openDirectory','dontAddToRecent']});
-    if(generation!==obsidianGeneration)throw Error('连接状态已变化，请重新检查');
-    if(selected.canceled||!selected.filePaths?.length)return null;
-    obsidianPreview=null;
-    const scope=await validateVaultFolder(selected.filePaths[0]);
-    const bridge=obsidianBridge,capabilities=bridge?await bridge.check(scope.folder):null;
-    const enableObsidianTrash=!!capabilities?.trash&&!!capabilities?.deletions;
-    const result=await accessStore(current=>obsidianSync.preview(current,scope.folder,bridge?{replaceFile:bridge,registerFile:bridge.register,putAsset:bridge.putAsset,getAsset:bridge.getAsset,getDeletionReceipts:bridge.deletions,trashFile:bridge.trash,enableObsidianTrash}:{}));
-    if(bridge&&result.actions.some(action=>action.type==='trash_obsidian')&&(!capabilities.trash||!capabilities.deletions))result.blocker='当前 Obsidian 插件不支持受保护的删除同步，请更新插件后重新连接。';
-    if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');
-    if((result.pendingObsidianTrash?.canCancel||result.pendingObsidianTrash?.canFinalize)&&bridge)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:result.pendingObsidianTrash.canCancel?'cancel-trash':'finalize-trash',id:result.pendingObsidianTrash.id};
-    else if(result.canApply&&result.actions.length)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'sync',enableObsidianTrash};
-    else if(result.missingDeletion&&bridge)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'confirm-missing',id:result.missingDeletion.id};
-    else if(result.comparison)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'conflict',id:result.comparison.id};
-    return result;
-  });
-  handle('desktop:obsidian-confirm-missing',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;if(!pending||pending.kind!=='confirm-missing'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查缺失笔记');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');changingLocation=true;
-    try{await validateVaultFolder(pending.root);const bridge=pending.bridge;if(pending.store!==store||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');await bridge.check(pending.root);return await obsidianSync.confirmMissingDeletion(store,pending.root,pending.token,pending.id,{getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-preview-review',async()=>{
-    const generation=++obsidianGeneration;obsidianPreview=null;const bridge=obsidianBridge;if(!bridge)throw Error('请先连接 Obsidian 插件');
-    const selected=await dialog.showOpenDialog(window,{title:'选择 Obsidian 库中的 Fomo 专用文件夹',properties:['openDirectory','dontAddToRecent']});
-    if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');if(selected.canceled||!selected.filePaths?.length)return null;
-    const scope=await validateVaultFolder(selected.filePaths[0]),caps=await bridge.check(scope.folder);if(!caps.reviewRead||!caps.reviewMerge)throw Error('当前 Obsidian 插件不支持回顾进度同步，请更新插件');
-    const options={getReviews:bridge.reviews,mergeReviews:bridge.mergeReviews,getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register};
-    const result=await accessStore(current=>obsidianSync.previewReviewProgress(current,scope.folder,options));if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');
-    if(result.toFomo||result.toObsidian)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'review'};return result;
-  });
-  handle('desktop:obsidian-apply-review',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;if(!pending||pending.kind!=='review'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查回顾进度');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');changingLocation=true;
-    try{await validateVaultFolder(pending.root);const bridge=pending.bridge;if(pending.store!==store||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');const caps=await bridge.check(pending.root);if(!caps.reviewRead||!caps.reviewMerge)throw Error('插件回顾同步能力已变化，请重新检查');return await obsidianSync.applyReviewProgress(store,pending.root,pending.token,{getReviews:bridge.reviews,mergeReviews:bridge.mergeReviews,getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-cancel-trash',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='cancel-trash'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.cancelObsidianTrash(store,pending.root,pending.id,{getDeletionReceipts:pending.bridge.deletions,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,registerFile:pending.bridge.register,previewToken:pending.token});}
-    finally{changingLocation=false;}
-  });
-  handle('desktop:obsidian-finalize-trash',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='finalize-trash'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.finalizeObsidianTrash(store,pending.root,pending.id,pending.token,{getDeletionReceipts:pending.bridge.deletions,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,registerFile:pending.bridge.register});}
-    finally{changingLocation=false;}
-  });
-  handle('desktop:obsidian-apply', async () => {
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='sync'||pending.store!==store||pending.bridge!==obsidianBridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');if(pending.enableObsidianTrash){const capabilities=await pending.bridge.check(pending.root);if(!capabilities.trash||!capabilities.deletions)throw Error('插件删除能力已变化，请重新检查');}return await obsidianSync.apply(store,pending.root,pending.token,pending.bridge?{replaceFile:pending.bridge,registerFile:pending.bridge.register,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,getDeletionReceipts:pending.bridge.deletions,trashFile:pending.bridge.trash,enableObsidianTrash:pending.enableObsidianTrash}:{});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-resolve', async choice => {
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='conflict'||pending.store!==store||pending.bridge!==obsidianBridge)throw Error('请先重新检查冲突预览');
-    if(!['fomo','obsidian'].includes(choice))throw Error('冲突处理选择无效');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.resolveConflict(store,pending.root,pending.token,pending.id,choice,pending.bridge?{replaceFile:pending.bridge,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,getDeletionReceipts:pending.bridge.deletions}:{});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
   handle('desktop:cleanup-attachments', names => accessStore(current => current.cleanupAttachments(names)));
   handle('desktop:attachment-info', () => accessStore(current => current.attachmentInfo()));
   const backupTimer=setInterval(()=>{if(!changingLocation&&!updatePreparing&&!installApproved)store.autoBackup().catch(()=>{});},60000);

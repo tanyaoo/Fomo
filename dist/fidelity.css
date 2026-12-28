@@ -577,7 +577,6 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell #dialog .settings-content p {line-height:1.8;color:var(--reading-meta,var(--muted));overflow-wrap:anywhere}
 .fomo-shell #dialog .settings-content .dialog-hint {padding:0;background:none;margin:12px 0 16px;font-size:12px;line-height:1.8}
 .fomo-shell #dialog .settings-content .settings-actions {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.fomo-shell #dialog .obsidian-comparison pre {max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--surface);font:inherit}
 .fomo-shell #dialog .settings-content :is(.settings-actions,.dialog-actions)>button {min-height:36px;padding:7px 12px;border-radius:6px;font-size:13px;line-height:20px}
 .fomo-shell #dialog .settings-content :is(.settings-actions,.dialog-actions)>button:focus-visible {outline:2px solid var(--green);outline-offset:2px}
 .fomo-shell #dialog .settings-content .storage-grid {gap:10px}

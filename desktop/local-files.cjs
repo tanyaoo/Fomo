@@ -103,14 +103,6 @@ class LocalFiles {
     if(!same(resolved,file))throw Error('无法访问已重定向的路径，请重新选择');
     const data=await fs.realpath(this.dataDir());
     if(inside(data,file)||inside(this.dir,file))throw Error('此位置由 Fomo 管理，请另选文件或目录');
-    let folder=create||!(await fs.stat(file)).isDirectory()?path.dirname(file):file;
-    for(;;){
-      const key=hash(folder).slice(0,24);
-      try{await fs.access(path.join(data,'obsidian-sync-'+key+'.json'));throw Error('此目录已由 Fomo 同步管理');}
-      catch(error){if(error.code!=='ENOENT')throw error;}
-      if(folder===path.dirname(folder))break;
-      folder=path.dirname(folder);
-    }
     return resolved;
   }
   entry(file){
