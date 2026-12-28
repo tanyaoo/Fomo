@@ -15,6 +15,7 @@ class StorageLocation {
     this.userDirectory = path.resolve(userDirectory);
     this.config = path.join(this.userDirectory, 'storage-location.json');
     this.io = options.io || fs;
+    this.validateDirectory = options.validateDirectory;
     this.store = null;
   }
   async open() {
@@ -22,7 +23,9 @@ class StorageLocation {
     try { config = JSON.parse(await this.io.readFile(this.config, 'utf8')); }
     catch (error) { if (error.code !== 'ENOENT') throw Error('存储位置配置无法读取，请保留并检查 ' + this.config + '：' + error.message); }
     if (config !== undefined && (!config || config.version !== 1 || typeof config.directory !== 'string' || !path.isAbsolute(config.directory))) throw Error('存储位置配置无效：' + this.config);
-    this.store = new FileStore(config ? config.directory : path.join(this.userDirectory, 'data'), { io: this.io });
+    const directory = config ? config.directory : path.join(this.userDirectory, 'data');
+    this.validateDirectory?.(directory);
+    this.store = new FileStore(directory, { io: this.io });
     // A disconnected drive must never become an empty replacement notebook.
     if (config) {
       try { await this.store.readState(); }
@@ -36,6 +39,7 @@ class StorageLocation {
     return previous.serialize(async () => {
       const source = await this.io.realpath(previous.directory);
       const target = await this.io.realpath(directory);
+      this.validateDirectory?.(target);
       if (path.relative(source, target) === '') return { changed: false, directory: previous.directory };
       if (contains(source, target) || contains(target, source)) throw Error('新目录不能位于当前数据目录内，也不能包含当前数据目录');
       const userRoot = await this.io.realpath(this.userDirectory);

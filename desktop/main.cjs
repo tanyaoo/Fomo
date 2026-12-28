@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const { atomicWrite } = require('./file-store.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const { StorageLocation } = require('./storage-location.cjs');
+const { developmentProfile, validateDevelopmentDirectory } = require('./development-profile.cjs');
 const { installationOrigin } = require('./install-origin.cjs');
 const { NoteWindows } = require('./note-windows.cjs');
 const { ComposeWindow } = require('./compose-window.cjs');
@@ -48,9 +49,23 @@ function updateClientPreferences(patch){
 let reviewTimer=null,installOrigin=null;
 // Set the profile before Chromium and its single-instance lock initialize.
 const appDataDirectory = app.getPath('appData');
-let userDirectory = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR
-  ? path.resolve(process.env.MEMOFLOW_DATA_DIR) : path.join(appDataDirectory, 'Fomo');
-if (!( !app.isPackaged && process.env.MEMOFLOW_DATA_DIR)) {
+let userDirectory;
+try {
+  if (app.isPackaged && (process.env.FOMO_ISOLATED_TEST === '1' || process.env.MEMOFLOW_DATA_DIR ||
+      process.env.WRITEOOM_DEV_PREVIEW === '1' || process.argv.includes('--self-test'))) {
+    throw Error('隔离开发与测试入口需要源码版 Electron。');
+  }
+  userDirectory = app.isPackaged ? path.join(appDataDirectory, 'Fomo') : developmentProfile({
+    appData: appDataDirectory,
+    project: app.getAppPath(),
+    configuredDirectory: process.env.MEMOFLOW_DATA_DIR
+  });
+} catch (error) {
+  console.error(error.message);
+  app.exit(1);
+  return;
+}
+if (app.isPackaged) {
   const migration = migrateLegacyProfile({ appData: appDataDirectory, target: userDirectory, legacyNames: ['WriteBoom', 'Memo Flow'] });
   userDirectory = migration.directory;
   if (migration.error) console.error('Fomo 数据迁移失败，继续使用旧目录：' + migration.error.message);
@@ -132,7 +147,9 @@ async function start() {
   await fs.mkdir(userDirectory, { recursive: true });
   installOrigin=await installationOrigin({directory:userDirectory,executablePath:app.isPackaged?process.execPath:null});
   try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','none'].includes(p.trayAction))trayAction=p.trayAction;else if(p.trayAction==='agent')trayAction='main';newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
-  location = new StorageLocation(userDirectory);
+  location = new StorageLocation(userDirectory, app.isPackaged ? {} : {
+    validateDirectory: directory => validateDevelopmentDirectory(appDataDirectory, directory)
+  });
   store = await location.open();
   if (!app.isPackaged && process.argv.includes('--self-test')) {
     dialog.showOpenDialog = async () => {
