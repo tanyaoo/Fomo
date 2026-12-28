@@ -4,7 +4,7 @@
 /* flomo's default UI stack leads with Barlow; the bundled faces preserve its Latin metrics. */
 .fomo-shell #sidebar {--fl-font-sidebar:"Fomo HarmonyOS Sans","Microsoft YaHei",sans-serif;--sidebar-muted:#949494;--sidebar-count:#767b77;--sidebar-tag-text:#121212;--sidebar-tag-hover:#121212;font-family:var(--fl-font-sidebar)}
 .fomo-shell.dark #sidebar {--sidebar-muted:#9d9d9d;--sidebar-count:#b0b8b2;--sidebar-tag-text:#fff;--sidebar-tag-hover:#fff;--green:#397354;color:#fff}
-.fomo-shell.dark #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg {color:#9d9d9d}
+.fomo-shell.dark #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg:not(.sidebar-bottom svg) {color:#9d9d9d}
 .fomo-shell #sidebar .account-row {margin:0 0 6px;padding:0 10px;gap:8px;min-height:36px}
 .fomo-shell #sidebar .profile {min-height:36px;padding:6px 10px;gap:0;border-radius:8px;overflow:visible}
 .fomo-shell #sidebar .profile .avatar,.fomo-shell #sidebar .profile small {display:none}
@@ -238,7 +238,7 @@
 /* Sidebar text and selected submenu state, based on the desktop reference. */
 .fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)){color:#121212}
 .fomo-shell:not(.dark) #sidebar .tag-row:not(.active) .tag-select:not(.active){color:var(--sidebar-tag-text)}
-.fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg{color:#323232}
+.fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg:not(.sidebar-bottom svg){color:#323232}
 .fomo-shell #sidebar #quickFilters button.active{background:var(--green);color:#fff;font-weight:600}
 .fomo-shell #sidebar #quickFilters button.active .quick-count{color:#fff;font-weight:400}
 .fomo-shell #sidebar #quickFilters button.active svg{color:#fff}
@@ -321,6 +321,9 @@ body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;w
 @media(max-width:780px){body.native-titlebar .main{padding-top:40px}body.native-titlebar #sidebar{padding-top:40px}}
 .fomo-shell .topbar .compact-tools{display:none}
 
-/* Match the reference compose-toolbar optical size without changing button hit targets. */
-.fomo-shell #sidebar .sidebar-bottom>button>span:first-child{width:19px;height:19px;flex:0 0 19px;display:grid;place-items:center}
-.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:19px;height:19px;flex-shrink:0;display:block}
+/* Same actual dimensions, stroke and idle ink as the main compose toolbar. */
+.fomo-shell #sidebar .sidebar-bottom>button>span:first-child{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex:0 0 var(--fomo-icon-tool);display:grid;place-items:center}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0;display:block}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon>g{stroke-width:var(--fomo-icon-tool-stroke)}
+body.fomo-shell #sidebar .sidebar-bottom>button:not(.active) svg.fomo-ui-icon{color:var(--fomo-compose-tool-ink)}
+body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-visible) svg.fomo-ui-icon{color:var(--text)}

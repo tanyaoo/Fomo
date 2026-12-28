@@ -997,7 +997,7 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 .fomo-shell .memo-footer-actions>button[data-action=restore]:hover{background:var(--hover)}
 
 /* Shared visual grammar: keep theme colors and existing action hit areas. */
-body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
+body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-tool-stroke:1.8;--fomo-compose-tool-ink:#4a4a4a;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu,.format-popover,.selection-toolbar) button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}

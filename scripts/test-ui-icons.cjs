@@ -22,22 +22,32 @@ const get=async page=>{let w;await wait(()=>w=BrowserWindow.getAllWindows().find
 const click=(w,s)=>ev(w,'document.querySelector('+JSON.stringify(s)+').click()');
 const shot=async(w,n)=>{await pause(220);fs.writeFileSync(path.join(dir,n+'.png'),(await w.webContents.capturePage()).toPNG());};
 const inventory=async(w,sel)=>ev(w,'(()=>[...document.querySelectorAll('+JSON.stringify(sel)+')].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=="hidden").map(x=>({name:x.dataset.uiIcon||x.getAttribute("class"),view:x.getAttribute("viewBox"),width:x.getBoundingClientRect().width,stroke:x.querySelector("g")?.getAttribute("stroke-width")||x.getAttribute("stroke-width"),label:x.closest("button,summary")?.getAttribute("aria-label")})))()');
+const visualMetrics=async w=>ev(w,'(()=>{const names=["#addImage svg","#insertTag svg","#linkMemo svg",".sidebar-trash svg",".sidebar-bottom [data-view=review] svg","#sidebarTheme svg"];return names.map(name=>{const el=document.querySelector(name),shape=el?.querySelector("path,rect,circle"),r=el?.getBoundingClientRect(),s=shape&&getComputedStyle(shape);return {name,width:r?.width,strokeWidth:s?.strokeWidth,stroke:s?.stroke,color:s?.color,viewBox:el?.getAttribute("viewBox"),opacity:el&&getComputedStyle(el.closest(".format-tools")||el).opacity}})})()');
+function assertSameToolStyle(metrics,theme){
+ const reference=metrics[0];
+ for(const footer of metrics.slice(3)){
+  assert.equal(footer.width,reference.width,theme+' '+footer.name+' size');
+  assert.equal(footer.strokeWidth,reference.strokeWidth,theme+' '+footer.name+' painted stroke');
+  assert.equal(footer.stroke,reference.stroke,theme+' '+footer.name+' ink');
+  assert.equal(footer.viewBox,reference.viewBox,theme+' '+footer.name+' drawing grid');
+ }
+}
 let tray;const on=Tray.prototype.on;Tray.prototype.on=function(event,...args){if(event==='click')tray=this;return on.call(this,event,...args);};
 require(path.join(root,'desktop/main.cjs'));
 app.whenReady().then(async()=>{
  const main=await get('index');main.setContentSize(1040,860);
  await wait(()=>ev(main,'!!document.querySelector("[data-writing=docs]")&&!!document.querySelector("#sidebarTheme svg")&&!!document.querySelector("#memos .memo")'),'ready');
- await shot(main,'01-main-light');
+ await shot(main,'01-main-light');const lightMetrics=await visualMetrics(main);assertSameToolStyle(lightMetrics,'light');console.log('LIGHT METRICS '+JSON.stringify(lightMetrics));
  const light=await inventory(main,'#sidebar svg.fomo-ui-icon,#composer svg.fomo-ui-icon,.topbar svg.fomo-ui-icon');
  assert.ok(light.some(x=>x.name==='fileText'));assert.ok(light.some(x=>x.name==='sidebarTrash'));assert.ok(light.some(x=>x.name==='sidebarMoon'));assert.ok(light.some(x=>x.name==='sidebarReview'));
  assert.ok(light.every(x=>x.view==='0 0 18 18'&&x.stroke==='1.5'));
  const footer=await inventory(main,'#sidebar .sidebar-bottom svg');
  assert.deepEqual(footer.map(x=>x.name),['sidebarTrash','sidebarReview','sidebarMoon']);
- assert.ok(footer.every(x=>Math.abs(x.width-19)<.5),'footer glyphs share a 19px optical size');
+ assert.ok(footer.every(x=>Math.abs(x.width-14)<.5),'footer glyphs match the main toolbar optical size');
  assert.ok(await ev(main,'[...document.querySelectorAll(".sidebar-bottom>button")].every(b=>{const a=b.getBoundingClientRect(),g=b.querySelector("svg").getBoundingClientRect();return a.width>=36&&a.height>=36&&Math.abs(a.x+a.width/2-g.x-g.width/2)<1&&Math.abs(a.y+a.height/2-g.y-g.height/2)<1})'),'footer hit targets and glyphs are centered');
  assert.equal(await ev(main,'document.querySelector("#lightboxDownload svg")?.dataset.uiIcon'), 'download');
  assert.equal(await ev(main,'document.querySelector("#editorExpandBtn svg")?.dataset.uiIcon'),'expandWriting');
- await click(main,'#sidebarTheme');await wait(()=>ev(main,'document.body.classList.contains("dark")&&!!document.querySelector("#sidebarTheme [data-ui-icon=sidebarSun]")'),'dark theme');await shot(main,'02-main-dark');
+ await click(main,'#sidebarTheme');await wait(()=>ev(main,'document.body.classList.contains("dark")&&!!document.querySelector("#sidebarTheme [data-ui-icon=sidebarSun]")'),'dark theme');await shot(main,'02-main-dark');const darkMetrics=await visualMetrics(main);assertSameToolStyle(darkMetrics,'dark');console.log('DARK METRICS '+JSON.stringify(darkMetrics));
  await click(main,'#sidebar .sidebar-bottom [data-view=trash]');await wait(()=>ev(main,'document.body.dataset.view==="trash"'),'footer trash click');
  await click(main,'#sidebar .sidebar-bottom [data-view=review]');await wait(()=>ev(main,'document.body.dataset.view==="review"'),'footer review click');
  await click(main,'[data-writing=short]');await wait(()=>ev(main,'document.body.dataset.view==="all"'),'return to notes');

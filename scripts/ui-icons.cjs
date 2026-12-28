@@ -86,9 +86,9 @@ Object.assign(glyphs, {
   sidebarInsight: glyphs.insight,
   sidebarWalk: glyphs.walk,
   // Footer actions use fuller silhouettes on the same grid, independent of menu glyphs.
-  sidebarTrash: path('M2.5 4.5h13M6.6 4.5V3.3c0-.6.4-1 1-1h2.8c.6 0 1 .4 1 1v1.2M4.2 4.5l.65 9.1c.1 1.1.7 1.7 1.7 1.7h4.9c1 0 1.6-.6 1.7-1.7l.65-9.1M7.2 7.2v5.1m3.6-5.1v5.1'),
+  sidebarTrash: path('M2.5 4.7h13M6.5 4.7V2.8h5v1.9M4.1 4.7l.7 9.5a1.3 1.3 0 0 0 1.3 1.3h5.8a1.3 1.3 0 0 0 1.3-1.3l.7-9.5M7.2 7.8v4.6m3.6-4.6v4.6'),
   sidebarNotes: glyphs.notes,
-  sidebarReview: rect(2.5,3.5,13,12.2,2.2)+path('M5.8 2.4v2.5m6.4-2.5v2.5M2.5 7h13m-9.4 4 2 2 3.8-3.8'),
+  sidebarReview: rect(2.5,3.5,13,12,1.8)+path('M6 2.5v2m6-2v2M2.5 7.2h13M6.1 11l2 2 3.8-3.8'),
   sidebarMoon: path('M15.7 10.9A6.1 6.1 0 0 1 7.1 2.3a7 7 0 1 0 8.6 8.6Z'),
   sidebarSun: circle(9,9,3.3)+path('M9 1.8v1.9m0 10.6v1.9M1.8 9h1.9m10.6 0h1.9M3.9 3.9l1.35 1.35m7.5 7.5 1.35 1.35m0-10.2-1.35 1.35m-7.5 7.5L3.9 14.1'),
   ellipsis: glyphs.more,

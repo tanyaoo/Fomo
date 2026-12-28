@@ -317,8 +317,8 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell #dialog.reference-compose-dialog #editor{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
 
 /* Fomo-like editor toolbar weight and quote control. */
-.fomo-shell :is(.format-tools,#formatPopover,#selectionToolbar) button svg{stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill}
-.fomo-shell .format-tools{color:#4a4a4a}.fomo-shell .format-tools #insertTag{font-size:16px;font-weight:400}
+.fomo-shell :is(.format-tools,#formatPopover,#selectionToolbar) button svg{stroke:currentColor;stroke-width:var(--fomo-icon-tool-stroke);stroke-linecap:round;stroke-linejoin:round;paint-order:stroke fill}
+.fomo-shell .format-tools{color:var(--fomo-compose-tool-ink)}.fomo-shell .format-tools #insertTag{font-size:16px;font-weight:400}
 .fomo-shell .format-tools #formatToggle{font-size:16px;font-weight:500;letter-spacing:0}
 .fomo-shell :is(#formatPopover,#selectionToolbar) button{font-size:15px;font-weight:500}
 
@@ -1081,7 +1081,8 @@ body.fomo-shell:not(.dark) .agent-tools #agentSend.is-ready{background:var(--gre
 body.fomo-shell:not(.dark) .agent-tools #agentSend.is-ready:hover{background:var(--green-dark)}
 body.fomo-shell:not(.dark) .agent-panel input[type=checkbox]{accent-color:var(--green)}
 /* Readable controls on the dark editor and the light review surface. */
-body.fomo-shell.dark .composer .format-tools,body.fomo-shell.dark .composer .format-tools button{color:#bcbcbc}
+body.fomo-shell.dark{--fomo-compose-tool-ink:#bcbcbc}
+body.fomo-shell.dark .composer .format-tools,body.fomo-shell.dark .composer .format-tools button{color:var(--fomo-compose-tool-ink)}
 body.fomo-shell.dark .composer:not(.is-expanded):not(.has-draft):not(.is-focused) .format-tools{opacity:.8}
 body.fomo-shell.dark[data-view=review] .discovery-empty h3{color:#e4e4e4}
 body.fomo-shell.dark[data-view=review] .discovery-empty p{color:#b8c2bc}
