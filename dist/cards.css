@@ -14,8 +14,8 @@ body.fomo-shell.dark {--memo-time-color:var(--reading-meta)}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card {padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
 body.fomo-shell #memos.memo-list > .memo.inline-edit-card > [data-edit-slot] > .inline-composer {width:100%;box-sizing:border-box;margin:0}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list {gap:10px}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card) {padding:15px;border:0;border-radius:var(--fomo-radius-panel,12px);min-height:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line),0 2px 6px #27231a0d;transition:background-color var(--motion-standard) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease)}
-body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card):hover {box-shadow:inset 0 0 0 1px var(--line),0 3px 8px #27231a14}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card) {padding:15px;border:0;border-radius:var(--fomo-radius-panel,12px);min-height:0;background:var(--surface);box-shadow:inset 0 0 0 1px var(--fl-line-soft),0 1px 3px #27231a09;transition:background-color var(--motion-standard) var(--motion-ease),box-shadow var(--motion-standard) var(--motion-ease)}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card):hover {box-shadow:inset 0 0 0 1px var(--line),0 2px 5px #27231a0d}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head {height:20px;min-height:20px;margin-bottom:10px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-head-right {gap:10px;font-size:12px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .memo-time {padding:0;margin:0;min-height:20px;display:inline-flex;align-items:center;border:0;border-radius:3px;background:none;color:var(--memo-time-color,#626b65);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;line-height:20px}
@@ -63,8 +63,8 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo :is
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .annotation-source .source-tag {font-size:inherit;padding:0;color:inherit;background:none}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .reference-summary {gap:4px;margin-top:12px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo :is(button,a):focus-visible {outline:2px solid var(--tag);outline-offset:2px}
-body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card) {background:#2a2e2b;box-shadow:inset 0 0 0 1px #ffffff19,0 2px 6px #0003}
-body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card):hover {box-shadow:inset 0 0 0 1px #ffffff23,0 3px 8px #0004}
+body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card) {background:#222423;box-shadow:inset 0 0 0 1px #ffffff10,0 1px 3px #0002}
+body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card):hover {box-shadow:inset 0 0 0 1px #ffffff16,0 2px 5px #0003}
 body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos>.memo .memo-images button {outline-color:#ffffff1a}
 @media(max-width:700px) {
  body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card) {padding:14px}
