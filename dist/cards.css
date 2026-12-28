@@ -779,7 +779,7 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell .image-view-switch button{padding:4px 9px;border-radius:6px;color:var(--muted);font-size:12px;line-height:20px;white-space:nowrap}
 .fomo-shell .image-view-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0002}
 .fomo-shell .image-view-switch button:focus-visible{outline:2px solid var(--tag);outline-offset:1px}
-.fomo-shell #memos.memo-list.gallery-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));align-content:start;gap:12px}
+.fomo-shell #memos.memo-list.gallery-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));align-content:start;gap:12px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list.gallery-view>.memo.gallery-card{display:flex;flex-direction:column;min-width:0;padding:0;border-radius:12px}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.gallery-view>.gallery-card .memo-images{position:relative;order:0;display:block;width:100%;max-width:none;margin:0}
 body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.gallery-view>.gallery-card .memo-images button:first-child{display:block;flex:none;width:100%;height:auto;min-width:0;max-width:none;aspect-ratio:16/9;overflow:hidden;border-radius:12px 12px 0 0;background:var(--hover);outline:0}
