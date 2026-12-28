@@ -249,7 +249,7 @@ body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):
 body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within) #editor{
  min-height:28px;height:auto;
 }
-body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within) .composer-bottom{display:none}
+body.writing-enabled .main > #composer .format-tools{opacity:1}
 body.writing-enabled #scopebar :is(.docmore,.createDoc){min-height:32px}
 body.writing-enabled #scopebar .docmore,.docline :is(.docmore,.docfav){
  display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border-radius:7px;color:var(--muted)

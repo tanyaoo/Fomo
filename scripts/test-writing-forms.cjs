@@ -150,7 +150,8 @@ if(typeof electron==='string'){
   await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');
   assert.match((await memo(doc)).html,/<p>第一段 #写作<\/p>/);
   await writing(main,'short');
-  await until(main,'!document.querySelector(".composer-bottom").getClientRects().length');
+  await until(main,'!!document.querySelector("#composer .format-tools").getClientRects().length && getComputedStyle(document.querySelector("#composer .format-tools")).opacity==="1"');
+  await shot(main,'capture-dark-idle');
   await ev(main,'document.querySelector("#editor").focus();document.querySelector("#editor").memoEditor.insertText("随手记验收 #写作")');
   await until(main,'!!document.querySelector(".composer-bottom").getClientRects().length');
   await shot(main,'capture-dark');
