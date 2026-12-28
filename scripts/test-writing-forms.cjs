@@ -56,11 +56,18 @@ if(typeof electron==='string'){
   main.setContentSize(993,850);await until(main,'innerWidth===993');await pause(100);
   const contentScopeLayout=await ev(main,'(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),editor=r("#composer"),bar=r("#scopebar"),list=r("#memos");return {below:bar.top>=editor.bottom-1,before:bar.bottom<=list.top+1,aligned:Math.abs(bar.left-editor.left)<1,visible:bar.height>0,controls:[...document.querySelectorAll("#scopebar button")].map(b=>b.dataset.writing)}})()');
   assert.deepEqual(contentScopeLayout,{below:true,before:true,aligned:true,visible:true,controls:['scope:all','scope:short','scope:docs']});await shot(main,'tag-scope-below-editor');
-  main.setContentSize(1050,850);await until(main,'innerWidth===1050');
-  await writing(main,'scope:docs');
-  await until(main,'document.querySelectorAll(".docline").length===1');
+  const tagLayout=()=>ev(main,'(()=>{const c=document.querySelector("#composer"),b=document.querySelector("#scopebar"),r=c.getBoundingClientRect(),t=b.getBoundingClientRect();return {visible:getComputedStyle(c).display!=="none"&&r.height>0,position:[r.x,r.y,r.width,r.height,t.x,t.y,t.width].map(Math.round),inPlace:t.top>=r.bottom&&!document.body.classList.contains("documentLibrary")}})()');
+  const tagAll=await tagLayout();assert.ok(tagAll.visible&&tagAll.inPlace);
+  await writing(main,'scope:docs');await until(main,'document.querySelectorAll(".docline").length===1');
+  assert.deepEqual(await tagLayout(),tagAll,'tag document filter changes only the results, not capture geometry');await shot(main,'tag-docs-keeps-composer');
+  await ev(main,"document.querySelector('#editor').memoEditor.setText('筛选切换保留草稿')");
+  await until(main,'document.querySelector("#editor").value==="筛选切换保留草稿"');
   await writing(main,'scope:short');await until(main,'document.querySelectorAll("#memos>.memo").length===1');
+  assert.ok(await ev(main,'document.querySelector("#editor").value==="筛选切换保留草稿" && document.querySelector("#composer").getBoundingClientRect().height>0'));
   await writing(main,'scope:all');await until(main,'document.querySelectorAll("#memos>.memo").length===2');
+  assert.ok(await ev(main,'document.querySelector("#editor").value==="筛选切换保留草稿"'));
+  await ev(main,"document.querySelector('#editor').memoEditor.setText('')");
+  await until(main,'!document.querySelector("#editor").value');main.setContentSize(1050,850);await until(main,'innerWidth===1050');
   await writing(main,'docs');await until(main,'document.querySelectorAll(".docline").length===1');
   assert.ok(await ev(main,'(()=>{const e=document.querySelector("#composer"),bar=document.querySelector("#scopebar"),r=bar.getBoundingClientRect(),top=document.querySelector(".topbar").getBoundingClientRect();return getComputedStyle(e).display==="none"&&r.top>=top.bottom&&r.top-top.bottom<=20&&!!bar.querySelector("[data-writing=new]")})()'),'library controls stay under the top bar when composer is hidden');await shot(main,'docs');
   const rowLayout = () => ev(main, '(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),title=r(".doc-open strong"),date=r(".doc-open time"),summary=r(".doc-open small"),icon=r(".doc-open>svg"),fav=r(".docfav"),more=r(".docline .docmore");return {titleDate:Math.abs(title.top-date.top),summaryAlign:Math.abs(title.left-summary.left),iconTop:Math.abs(icon.top-title.top),favCenter:Math.abs(fav.top+fav.height/2-title.top-title.height/2),moreCenter:Math.abs(more.top+more.height/2-title.top-title.height/2),summaryRight:summary.right,dateRight:date.right,width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};})()');
@@ -166,7 +173,7 @@ if(typeof electron==='string'){
   main.setMinimumSize(400,500);main.setContentSize(560,660);
   await until(main,'innerWidth<=560&&!document.querySelector("#writingActions").matches(":popover-open")');
   main.setContentSize(760,680);
-  await until(main,'innerWidth===760');
+  await until(main,'innerWidth===760');await pause(180); // Let the resize-dismiss event finish before opening the menu.
   await writing(main,'rowMenu:'+doc);await until(main,menuRowsAligned);await shot(main,'document-menu-aligned');await writing(main,'renameDoc:'+doc);
   await ev(main,'document.querySelector("#writingRename").value="写作节奏";document.querySelector("#confirmWritingRename").click()');
   await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');

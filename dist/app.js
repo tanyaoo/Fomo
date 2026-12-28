@@ -262,6 +262,7 @@ function renderWriting(list){
  dismissWritingMenu();
  const revision=++libraryRevision,bar=$('#scopebar'),inTag=view==='tag'||dateFilter&&view==='all',lib=isWritingList()&&!inTag,root=view==='all'&&!dateFilter;
  document.body.classList.toggle('documentList',isWritingList());
+ document.body.classList.toggle('documentLibrary',lib);
  if(view==='all'&&!searchFilters.media){$('#viewTitle').textContent=writingScope==='all'?'笔记':scopeText[writingScope];$('#breadcrumbDivider').hidden=$('#breadcrumbHome').hidden=true;}
  for(const b of document.querySelectorAll('.writing-choice,.nav-all-row [data-view=all]')){
   const on=root&&!searchFilters.media&&((b.dataset.writing||'all')===writingScope||b.classList.contains('focus-notes')&&writingScope==='all');

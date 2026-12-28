@@ -165,7 +165,7 @@
 #scopebar button{border-radius:7px;font-size:13px;height:30px;padding:0 11px;display:flex;align-items:center;gap:6px;color:var(--muted)}
 #scopebar button:hover,.docline:hover{background:#87978d10}#scopebar .on{color:#245337;background:#dfefe3;font-weight:600}.dark #scopebar .on{background:#264132;color:#c2edcc}
 #scopebar .createDoc{background:#438459;color:white;margin-left:auto}#scopebar .createDoc:hover{background:#38774d}#scopebar .createDoc svg{width:15px;height:15px}
-.documentList #composer:not(dialog *),.documentList #searchComposerHint,.documentList #sortButton,.documentList #aiFindFab{display:none!important}
+.documentLibrary #composer:not(dialog *),.documentLibrary #searchComposerHint,.documentLibrary #sortButton,.documentLibrary #aiFindFab{display:none!important}
 body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .writing-sources{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 9px;color:var(--muted);font-size:13px}
 #filterBar .writing-sources{padding:0;gap:12px}
@@ -195,7 +195,7 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 @media(max-width:650px){#scopebar button{padding:0 7px;font-size:12px}.doc-open{gap:8px}#scopebar .createDoc{padding:0 9px}}
 @media(max-width:480px){.doc-title-row{flex-wrap:wrap;gap:0 8px}.doc-title-row strong{flex:1 1 100%}.doc-open time{line-height:16px;text-align:left;min-width:0}.doc-copy{gap:3px}.doc-open{padding-inline:6px}.docline{padding-inline:0}}
 
-.documentList .composer-snapshot{display:none!important}
+.documentLibrary .composer-snapshot{display:none!important}
 .docback{display:grid;place-items:center;width:30px;height:34px;color:var(--muted);opacity:0}
 .docline:hover .docback,.docline:focus-within .docback{opacity:1}
 .docback svg{width:15px;height:15px}
@@ -234,14 +234,14 @@ body.writing-enabled[data-view=tag] .app-shell > .main{
  width:100%;max-width:720px;margin-inline:auto;
 }
 /* The note feed uses more of the available canvas, while documents keep their reading-width grid. */
-body.writing-enabled:not(.documentList):is([data-view=all],[data-view=tag]) .app-shell > .main{
+body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
  max-width:860px;
 }
 @media(min-width:781px){
  body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
   width:calc(100% - 40px);
  }
- body.writing-enabled:not(.documentList):is([data-view=all],[data-view=tag]) .app-shell > .main{
+ body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
   width:calc(100% - 16px);
  }
 }
