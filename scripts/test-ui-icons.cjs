@@ -27,7 +27,7 @@ function assertSameToolStyle(metrics,theme){
  const reference=metrics[0];
  for(const footer of metrics.slice(3)){
   assert.equal(footer.width,reference.width,theme+' '+footer.name+' size');
-  assert.equal(footer.strokeWidth,reference.strokeWidth,theme+' '+footer.name+' painted stroke');
+  assert.equal(footer.strokeWidth,'1.6px',theme+' '+footer.name+' approved F stroke');
   assert.equal(footer.stroke,reference.stroke,theme+' '+footer.name+' ink');
   assert.equal(footer.viewBox,reference.viewBox,theme+' '+footer.name+' drawing grid');
  }
@@ -43,7 +43,8 @@ app.whenReady().then(async()=>{
  assert.ok(light.every(x=>x.view==='0 0 18 18'&&x.stroke==='1.5'));
  const footer=await inventory(main,'#sidebar .sidebar-bottom svg');
  assert.deepEqual(footer.map(x=>x.name),['sidebarTrash','sidebarReview','sidebarMoon']);
- assert.ok(footer.every(x=>Math.abs(x.width-14)<.5),'footer glyphs match the main toolbar optical size');
+ assert.ok(footer.every(x=>Math.abs(x.width-14)<.5),'footer glyphs match the approved preview size');
+ assert.ok(await ev(main,'(()=>{const centers=[...document.querySelectorAll(".sidebar-bottom>button")].map(b=>{const r=b.getBoundingClientRect();return r.x+r.width/2});return centers.length===3&&centers[1]-centers[0]>60&&Math.abs(centers[1]-centers[0]-(centers[2]-centers[1]))<1})()'),'F keeps the original evenly spaced layout');
  assert.ok(await ev(main,'[...document.querySelectorAll(".sidebar-bottom>button")].every(b=>{const a=b.getBoundingClientRect(),g=b.querySelector("svg").getBoundingClientRect();return a.width>=36&&a.height>=36&&Math.abs(a.x+a.width/2-g.x-g.width/2)<1&&Math.abs(a.y+a.height/2-g.y-g.height/2)<1})'),'footer hit targets and glyphs are centered');
  assert.equal(await ev(main,'document.querySelector("#lightboxDownload svg")?.dataset.uiIcon'), 'download');
  assert.equal(await ev(main,'document.querySelector("#editorExpandBtn svg")?.dataset.uiIcon'),'expandWriting');

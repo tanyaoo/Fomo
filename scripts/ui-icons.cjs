@@ -85,12 +85,12 @@ Object.assign(glyphs, {
   sidebarVoice: glyphs.voice,
   sidebarInsight: glyphs.insight,
   sidebarWalk: glyphs.walk,
-  // Footer actions use fuller silhouettes on the same grid, independent of menu glyphs.
-  sidebarTrash: path('M2.5 4.7h13M6.5 4.7V2.8h5v1.9M4.1 4.7l.7 9.5a1.3 1.3 0 0 0 1.3 1.3h5.8a1.3 1.3 0 0 0 1.3-1.3l.7-9.5M7.2 7.8v4.6m3.6-4.6v4.6'),
+  // User-selected F glyphs: original note stack and two-state contrast disc, preserved as approved.
+  sidebarTrash: "<path d=\"M2.5 5h13M6.6 2.9h4.8M4.2 5l1 9.5q.1 1 1.2 1h5.2q1.1 0 1.2-1l1-9.5M7.3 8.7v3.2m3.4-3.2v3.2\"/>",
   sidebarNotes: glyphs.notes,
-  sidebarReview: rect(2.5,3.5,13,12,1.8)+path('M6 2.5v2m6-2v2M2.5 7.2h13M6.1 11l2 2 3.8-3.8'),
-  sidebarMoon: path('M15.7 10.9A6.1 6.1 0 0 1 7.1 2.3a7 7 0 1 0 8.6 8.6Z'),
-  sidebarSun: circle(9,9,3.3)+path('M9 1.8v1.9m0 10.6v1.9M1.8 9h1.9m10.6 0h1.9M3.9 3.9l1.35 1.35m7.5 7.5 1.35 1.35m0-10.2-1.35 1.35m-7.5 7.5L3.9 14.1'),
+  sidebarReview: "<path d=\"M5.5 3h8.3q1.1 0 1.1 1.1v8.5M3.1 5.5h8.7q1.1 0 1.1 1.1v7.9q0 1.1-1.1 1.1H3.1q-1.1 0-1.1-1.1V6.6q0-1.1 1.1-1.1ZM5 9h5M5 12h3.4\"/>",
+  sidebarMoon: "<circle cx=\"9\" cy=\"9\" r=\"6.2\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M9 2.8a6.2 6.2 0 0 1 0 12.4Z\"/>",
+  sidebarSun: "<circle cx=\"9\" cy=\"9\" r=\"6.2\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M9 2.8a6.2 6.2 0 0 0 0 12.4Z\"/>",
   ellipsis: glyphs.more,
   menuEdit: glyphs.edit,
   float: glyphs.pin,

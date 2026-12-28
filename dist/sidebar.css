@@ -321,9 +321,9 @@ body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;w
 @media(max-width:780px){body.native-titlebar .main{padding-top:40px}body.native-titlebar #sidebar{padding-top:40px}}
 .fomo-shell .topbar .compact-tools{display:none}
 
-/* Same actual dimensions, stroke and idle ink as the main compose toolbar. */
+/* User-selected F: same tool size and theme ink, approved 1.6-unit footer outlines. */
 .fomo-shell #sidebar .sidebar-bottom>button>span:first-child{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex:0 0 var(--fomo-icon-tool);display:grid;place-items:center}
 .fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0;display:block}
-.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon>g{stroke-width:var(--fomo-icon-tool-stroke)}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon>g{stroke-width:1.6}
 body.fomo-shell #sidebar .sidebar-bottom>button:not(.active) svg.fomo-ui-icon{color:var(--fomo-compose-tool-ink)}
 body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-visible) svg.fomo-ui-icon{color:var(--text)}
