@@ -40,6 +40,11 @@
     <div class="insights-title"><h2>记录概览</h2><button id="collapseInsights" aria-label="收起记录概览" title="收起概览" data-icon="close"></button></div>
     <section class="insight-panel"><div class="panel-heading"><h3>最近七天</h3><span id="weekRange"></span></div><div class="week-total"><strong id="weekTotal">0</strong><span>条笔记</span><small id="todayTotal">今天 0 条</small></div><div id="weekChart" class="week-chart" aria-label="最近七天记录数量"></div><div class="panel-foot"><span>一点一滴，积累成形。</span><span id="weekDays">0 天有记录</span></div></section>
     <section class="insight-panel activity-panel"><div class="panel-heading"><h3>记录足迹</h3><span>近 12 周</span></div>
+    <dl class="sidebar-statistics" id="sidebarStats" aria-label="记录统计">
+      <div title="未删除的笔记和文稿总数，与热力图口径一致"><dt>笔记</dt><dd id="memoCount">0</dd></div>
+      <div title="所有标签，含多级标签和已创建的空标签"><dt>标签</dt><dd id="tagCount">0</dd></div>
+      <div title="从最早记录日期开始计算的使用天数"><dt>使用天数</dt><dd id="dayCount">0</dd></div>
+    </dl>
     <div class="heat-wrap"><div class="day-labels"><span>一</span><span>三</span><span>五</span></div><div id="heatmap" class="heatmap" aria-label="记录热力图"></div></div>
     <div class="heat-top"><span id="heatMonth" class="heat-month"></span><button id="calendarReset" class="calendar-reset" title="查看全部记录" aria-label="清除日期筛选">全部</button></div>
     <div class="heat-legend"><span>少</span><i></i><i></i><i></i><i></i><i></i><span>多</span></div>

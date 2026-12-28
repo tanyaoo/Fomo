@@ -327,3 +327,9 @@ body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;w
 .fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon>g{stroke-width:1.6}
 body.fomo-shell #sidebar .sidebar-bottom>button:not(.active) svg.fomo-ui-icon{color:var(--fomo-compose-tool-ink)}
 body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-visible) svg.fomo-ui-icon{color:var(--text)}
+
+ /* Quiet library statistics follow the same grid as the heatmap, without adding new navigation. */
+.fomo-shell #sidebar .sidebar-statistics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:3px 0 13px;padding:0;min-width:0}
+.fomo-shell #sidebar .sidebar-statistics>div{display:flex;flex-direction:column-reverse;align-items:center;min-width:0;gap:4px}
+.fomo-shell #sidebar .sidebar-statistics dt{color:var(--sidebar-muted);font-size:11px;line-height:15px;white-space:nowrap}
+.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;color:var(--text);font-family:var(--fl-font-number);font-variant-numeric:tabular-nums;font-size:21px;font-weight:500;line-height:24px}
