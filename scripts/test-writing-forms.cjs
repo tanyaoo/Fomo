@@ -153,6 +153,7 @@ if(typeof electron==='string'){
   main.setMinimumSize(400,500);main.setContentSize(560,660);
   await until(main,'innerWidth<=560&&!document.querySelector("#writingActions").matches(":popover-open")');
   main.setContentSize(760,680);
+  await until(main,'innerWidth===760');
   await writing(main,'rowMenu:'+doc);await until(main,menuRowsAligned);await shot(main,'document-menu-aligned');await writing(main,'renameDoc:'+doc);
   await ev(main,'document.querySelector("#writingRename").value="写作节奏";document.querySelector("#confirmWritingRename").click()');
   await wait(async()=>Core.documentTitle(await memo(doc))==='写作节奏');

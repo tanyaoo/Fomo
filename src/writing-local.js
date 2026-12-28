@@ -49,13 +49,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   dialogs.className='file-dialogs';
   dialogs.innerHTML="<dialog id=\"folderDialog\"><form method=\"dialog\"><strong>新建文件夹</strong><input id=\"folderName\" required placeholder=\"文件夹名称\" aria-label=\"文件夹名称\"><div class=\"row\"><button formnovalidate value=\"cancel\">取消</button><button value=\"ok\" class=\"primary\">创建</button></div></form></dialog>\n<dialog id=\"conflict\">\n  <h3>原文件已变化</h3><p id=\"reason\"></p>\n  <div id=\"versions\"><label>当前内容<textarea readonly></textarea></label><label>磁盘内容<textarea readonly></textarea></label></div>\n  <div class=\"row\"><button id=\"later\">继续编辑</button><button id=\"disk\">重新读取</button><button id=\"reconnect\">重新定位…</button><button id=\"copy\" class=\"primary\">另存为…</button></div>\n</dialog>";
   document.body.append(dialogs);
-  const icons={...window.memoIcons};
-  for(const [key,d] of Object.entries({
-    refresh:'M20 10a8 8 0 1 0 0 5 M20 4v6h-6',
-    file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h5',
-    folder:'M3 5h7l2 3h9v12H3z',
-    folderPlus:'M3 5h7l2 3h9v12H3z M9 14h6 M12 11v6'
-  }))icons[key]='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
+  const icons=window.memoIcons;
   for(const el of side.querySelectorAll('[data-icon]')){
     el.innerHTML=icons[el.dataset.icon];el.setAttribute('aria-label',el.title);
   }

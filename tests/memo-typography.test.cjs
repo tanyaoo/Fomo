@@ -27,7 +27,7 @@ test("light-mode reading and sidebar text keep their compact metrics", () => {
   assert.match(sidebarCss, /#sidebar \.nav-item \{[^}]*font-size:14px/);
   assert.match(sidebarCss, /#sidebar \.tag-select \{[^}]*font-size:13px/);
   assert.match(sidebarCss, /#sidebar #quickFilters button \{[^}]*font-size:13px/);
-  assert.match(sidebarCss, /#sidebar \.sidebar-bottom>\[data-view\] \{[^}]*font-size:13px/);
+  assert.match(sidebarCss, /#sidebar \.sidebar-bottom\{[^}]*grid-template-columns:repeat\(3,36px\)/);
 });
 
 test("memo paragraphs keep the reference height, spacing and card inset", () => {

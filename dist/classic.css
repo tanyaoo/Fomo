@@ -184,7 +184,7 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .doc-open small{margin-top:4px}.doc-open strong{font-size:15px;font-weight:600;line-height:1.45}
 .doc-open time{min-width:8ch;text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .docfav{display:grid;place-items:center;width:34px;height:34px;color:#929692}
-.docfav svg{width:16px;height:16px}.docfav.chosen svg{color:#c28d33;fill:currentColor}
+.docfav svg{width:16px;height:16px}.docfav.chosen svg{color:#c28d33}.docfav.chosen svg>g{fill:currentColor}
 .fomo-shell #memos .memo .memo-head-right .expand-note{width:25px;height:25px;display:grid;place-items:center;opacity:.7}
 .fomo-shell #memos .expand-note svg{width:15px;height:15px}.expand-note:hover{background:#739f7621;border-radius:5px;color:#367e50}
 @media(max-width:650px){.doc-open time{display:none}#scopebar button{padding:0 7px;font-size:12px}.doc-open{gap:8px}#scopebar .createDoc{padding:0 9px}}

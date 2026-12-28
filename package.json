@@ -30,6 +30,7 @@
     "audit:visual": "electron scripts/audit-visual.cjs",
     "audit:matrix": "electron scripts/audit-matrix.cjs",
     "audit:icons": "electron scripts/audit-icon-states.cjs",
+    "test:icons": "node scripts/test-ui-icons.cjs",
     "prebuild": "node scripts/check-env.cjs",
     "build": "node build.cjs",
     "pack": "electron-builder --config electron-builder.config.cjs --dir",

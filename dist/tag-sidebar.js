@@ -8,8 +8,7 @@
  const notionIcons=new Map((window.FomoNotionIcons||[]).map(item=>[item.id,item]));
  function iconHTML(value){const item=typeof value==='string'&&value.startsWith('notion:')?notionIcons.get(value.slice(7)):null;return item?'<svg viewBox="0 0 64 64" aria-hidden="true">'+item.body+'</svg>':escape(value||'#');}
  if(!Array.isArray(order))order=[];order=order.filter(t=>typeof t==='string');if(!icons||Array.isArray(icons)||typeof icons!=='object')icons={};
- const svg=paths=>'<svg class="tag-action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
- const glyph={pin:svg('<path d="m16 3 5 5-4 1-4 4 1 4-3 1-2-3-6 6 6-6-3-2 1-3 4 1 4-4Z"/>'),pinOff:svg('<path d="m16 3 5 5-4 1-4 4 1 4-3 1-2-3-6 6 6-6-3-2 1-3 4 1 4-4Z"/><path d="M3 3 21 21"/>'),edit:svg('<path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/>'),up:svg('<path d="M6 20V9a3 3 0 0 1 3-3h11M16 2l4 4-4 4"/>'),move:svg('<path d="M3 7V4h7l2 3h9v13H3v-5m-2-4h12m-4-4 4 4-4 4"/>'),trash:svg('<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'),right:svg('<path d="m9 5 7 7-7 7"/>'),drag:svg('<circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/>')};
+ const glyph=Object.fromEntries(Object.entries({pin:'pin',pinOff:'pinOff',edit:'edit',up:'up',move:'move',trash:'trash',right:'next',drag:'drag'}).map(([key,name])=>[key,window.memoIcons[name].replace('class="fomo-ui-icon"','class="fomo-ui-icon tag-action-icon"')]));
  const parent=t=>t.includes('/')?t.slice(0,t.lastIndexOf('/')):'',leaf=t=>t.split('/').at(-1);
  const tagWeight=t=>/^\d/.test(t)?10:/^[A-Z]/.test(t)?100:/^[a-z]/.test(t)?1000:/^[\u4e00-\u9fa5]/.test(t)?10000:0;
  const compareTags=(a,b)=>{const x=tagWeight(a),y=tagWeight(b);return x-y||(x===10000?a.localeCompare(b,'zh'):a.localeCompare(b));};

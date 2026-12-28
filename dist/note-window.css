@@ -13,7 +13,7 @@ body.fomo-shell.note-window .note-tools button{flex-shrink:0;width:28px;height:2
 body.fomo-shell.note-window .note-tools button:hover{background:var(--hover);border-radius:5px}
 body.fomo-shell.note-window .note-tools svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
 body.fomo-shell.note-window #saveNote{width:44px;min-width:44px;height:28px;padding:4px 10px;border-radius:6px;background:var(--green);color:#fff}
-body.fomo-shell.note-window #saveNote svg{width:16px;height:16px;fill:currentColor;stroke:none;transform:rotate(45deg)}
+body.fomo-shell.note-window #saveNote svg{width:16px;height:16px;fill:currentColor;stroke:none;transform:none}
 body.fomo-shell.note-window .note-window-toolbar #floatNote svg{fill:currentColor;stroke:none}
 body.fomo-shell.note-window.long-writing .note-window-content{flex:1 1 auto;width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto;padding-left:18px;padding-right:18px}
 body.fomo-shell.note-window.long-writing #noteFormatBar{width:calc(100% - 32px);max-width:716px;margin-left:auto;margin-right:auto}

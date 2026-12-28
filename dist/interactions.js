@@ -125,7 +125,7 @@
       close.id = "dismissToast";
       close.type = "button";
       close.setAttribute("aria-label", "\u5173\u95ED\u63D0\u793A");
-      close.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg>';
+      close.innerHTML = window.memoIcons.close;
       close.onclick = hide;
       root.append(close);
       root.hidden = false;
