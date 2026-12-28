@@ -24,7 +24,6 @@
   quick.querySelector('[data-quick=lastYear]').hidden=true;
   quick.insertAdjacentHTML('beforeend','<button data-quick="voice"><span data-icon="sidebarVoice"></span>有语音<span class="quick-count" data-count="voice"></span></button>');
   quick.querySelectorAll('[data-quick]').forEach(el=>{if(!el.querySelector('[data-count]'))el.insertAdjacentHTML('beforeend',`<span class="quick-count" data-count="${el.dataset.quick}"></span>`);});
-  $('[data-view=review]>span').dataset.icon='clock';
   document.body.insertAdjacentHTML('beforeend','<button id="aiFindFab" class="ai-find-fab" type="button" aria-label="打开 AI 对话" title="AI 对话">'+icon('sparkles')+'</button>');
   quick.querySelector('[data-quick=voice]').hidden=false;
   $('#tagScroll').insertAdjacentHTML('beforebegin','<section id="pinnedTagSection" hidden><div class="tag-heading">置顶标签</div><nav id="pinnedTags" aria-label="置顶标签"></nav></section>');

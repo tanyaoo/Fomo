@@ -56,7 +56,7 @@ let legacy='';try{legacy=previousStorageValue(localStorage,KEY,'-replica-v1');if
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 let titlebarState=null;
 function syncTitlebar(){if(!desktop?.titlebarOverlay)return;const dark=document.body.classList.contains('dark'),dimmed=!!document.querySelector('dialog[open],.float-overlay.show'),imagePreview=!!document.querySelector('#lightbox[open]'),key=dark+':'+dimmed+':'+imagePreview;if(titlebarState===key)return;titlebarState=key;desktop.setTitlebarTheme(dark,dimmed,imagePreview).catch(()=>{titlebarState=null;});}
-function applyTheme(){const theme=$('#dialog')?.open&&$('#themeInput')?$('#themeInput').value:state.theme,dark=theme==='dark'||(theme==='system'&&systemTheme.matches);document.body.classList.toggle('dark',dark);if(desktop?.titlebarOverlay){document.body.classList.add('native-titlebar');syncTitlebar();}window.MemoDisplay?.apply(state.display);}
+function applyTheme(){const theme=$('#dialog')?.open&&$('#themeInput')?$('#themeInput').value:state.theme,dark=theme==='dark'||(theme==='system'&&systemTheme.matches);document.body.classList.toggle('dark',dark);const button=$('#sidebarTheme'),label=dark?'切换到浅色模式':'切换到深色模式';button.title=label;button.setAttribute('aria-label',label);button.innerHTML=icon(dark?'sun':'moon');if(desktop?.titlebarOverlay){document.body.classList.add('native-titlebar');syncTitlebar();}window.MemoDisplay?.apply(state.display);}
 if(desktop?.titlebarOverlay)new MutationObserver(syncTitlebar).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','class']});
 systemTheme.addEventListener('change',()=>{if(state.theme==='system')applyTheme();});
 try {state=await MemoStore.init(legacy);if(/^WriteBoom(?: |$)/.test(state.profile))state.profile=state.profile.replace(/^WriteBoom/,'Fomo');base=MemoCore.clone(state);} catch(error) {
@@ -1576,6 +1576,12 @@ $('#dialog').addEventListener('pointerdown',event=>{dialogBackdropDown=outsideDi
 $('#dialog').addEventListener('pointerup',event=>{const dismiss=dialogBackdropDown&&outsideDialog(event);dialogBackdropDown=false;if(dismiss)requestDialogClose();});
 $('#dialog').addEventListener('pointercancel',()=>{dialogBackdropDown=false;});
 $('#dialog').addEventListener('close',()=>{if($('#dialog').open)return;if($('#dialogBody .settings-layout')){if(settingsPending)settingsWriteQueue.finally(()=>{if(!$('#dialog').open)applyTheme();});else applyTheme();}clearDialogDismiss();const origin=dialogOrigin;dialogOrigin=null;dialogBaseline.clear();if(origin&&origin.context===dialogContext()){$('#memos').scrollTop=origin.scroll;const target=origin.focus?.isConnected&&!origin.focus.disabled&&!origin.focus.closest('[inert]')&&origin.focus.getClientRects().length?origin.focus:[$('#mobileMenu'),$('#sortButton')].find(el=>el.getClientRects().length&&!el.closest('[inert]'));target?.focus({preventScroll:true});}});
+$('#sidebarTheme').onclick=async()=>{
+ if(busy)return;
+ state.theme=document.body.classList.contains('dark')?'light':'dark';
+ await persist();
+ applyTheme();
+};
  $('#cancelEdit').onclick=cancelEditing;$('#mobileMenu').onclick=()=>{if(innerWidth<=780){document.body.classList.remove('sidebar-collapsed');openSidebar();}else{document.body.classList.remove('sidebar-collapsed');syncSidebar();$('#sidebarLayout').focus();}};$('#mobileOverlay').onclick=closeSidebar;
 function highlightTerms(text,query){const terms=orderedSearchTerms(query);if(!terms.length)return escape(text);const pattern=new RegExp(terms.map(searchEscape).join('|'),'giu');let html='',cursor=0;for(const match of String(text).matchAll(pattern)){html+=escape(String(text).slice(cursor,match.index))+'<mark>'+escape(match[0])+'</mark>';cursor=match.index+match[0].length;}return html+escape(String(text).slice(cursor));}
 function hideSuggestions(dismiss=false){if(dismiss)dismissedSuggestion=suggestionSignature;const menu=$('#tagSuggestions');menu.hidden=true;menu.classList.remove('tag-suggestions--animate');editor.setAttribute('aria-expanded','false');editor.removeAttribute('aria-activedescendant');suggestionIndex=-1;richEditor.setTagHint(null);positionInlineSuggestions();}

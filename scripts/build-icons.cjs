@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const names = {notes:'grid',link:'link-45deg',sparkles:'stars',calendar:'calendar3',shuffle:'shuffle',star:'star',search:'search',settings:'gear',plus:'plus-lg',trash:'trash3',help:'question-circle',refresh:'arrow-repeat',sliders:'filter',list:'list-ul',ordered:'list-ol',quote:'quote',image:'image',send:'send-fill',down:'chevron-down',close:'x-lg',edit:'pencil-square',copy:'copy',menu:'list',check:'check-lg',home:'house-door',voice:'soundwave',chat:'chat-dots-fill',insight:'bullseye',walk:'footprints',pin:'pin-angle',hash:'hash',type:'type',mention:'at',download:'download',clock:'clock-history'};
+const names = {notes:'grid',link:'link-45deg',sparkles:'stars',calendar:'calendar3',shuffle:'shuffle',star:'star',search:'search',settings:'gear',plus:'plus-lg',trash:'trash3',help:'question-circle',refresh:'arrow-repeat',sliders:'filter',list:'list-ul',ordered:'list-ol',quote:'quote',image:'image',send:'send-fill',down:'chevron-down',close:'x-lg',edit:'pencil-square',copy:'copy',menu:'list',check:'check-lg',home:'house-door',voice:'soundwave',chat:'chat-dots-fill',insight:'bullseye',walk:'footprints',pin:'pin-angle',hash:'hash',type:'type',mention:'at',download:'download',clock:'clock-history',sun:'sun',moon:'moon'};
 // Bootstrap has no footprints glyph; use its walking-person icon.
 names.walk='person-walking';
 names.notes='grid';

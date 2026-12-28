@@ -17,7 +17,6 @@
 
     <div class="section-label">资料库</div>
     <nav class="main-nav" aria-label="笔记导航">
-      <button data-view="review" class="nav-item"><span data-icon="sparkles"></span>每日回顾</button>
       <div class="nav-all-row"><button data-view="all" class="nav-item active"><span data-icon="notes"></span>全部笔记<span class="nav-count" id="navCount"></span></button><button id="toggleQuickFilters" aria-label="展开笔记类型" aria-expanded="false" data-icon="down"></button></div>
       <div id="quickFilters" class="quick-filters" hidden><button data-quick="untagged"><span>#</span>无标签</button><button data-quick="images"><span data-icon="image"></span>有图片</button><button data-quick="links"><span data-icon="link"></span>有链接</button><button data-quick="lastYear"><span data-icon="calendar"></span>去年今日</button><button data-view="starred"><span data-icon="star"></span>收藏笔记</button></div>
     </nav>
@@ -26,7 +25,7 @@
     <input id="tagSearch" class="tag-search" hidden placeholder="查找标签" aria-label="查找标签">
     <nav id="tags" class="tags" aria-label="标签列表"></nav>
     <button data-view="untagged" class="untagged"><span>#</span> 无标签<span id="untaggedCount"></span></button>
-    </div></div><div class="sidebar-bottom"><button data-view="trash" class="nav-item sidebar-trash" title="回收站" aria-label="回收站"><span data-icon="sidebarTrash"></span>回收站</button></div>
+    </div></div><div class="sidebar-bottom"><button data-view="trash" class="nav-item sidebar-trash" title="回收站" aria-label="回收站"><span data-icon="sidebarTrash" aria-hidden="true"></span></button><button type="button" data-view="review" class="nav-item" aria-label="每日回顾" title="每日回顾"><span data-icon="clock" aria-hidden="true"></span></button><button id="sidebarTheme" type="button" class="nav-item" aria-label="切换到深色模式" title="切换到深色模式"><span data-icon="moon"></span></button></div>
   </aside>
   <main class="main">
     <header class="topbar"><div class="title-row"><button id="mobileMenu" class="mobile-menu" aria-label="展开侧栏" data-icon="menu"></button><h1 id="viewTitle">笔记</h1><button id="refresh" aria-label="刷新笔记" title="刷新笔记" data-icon="refresh"></button><button id="sortButton" aria-label="按创建时间排序" title="按创建时间排序" data-icon="down"></button></div><div class="search-wrap"><span data-icon="search"></span><input id="search" placeholder="搜索" aria-label="搜索笔记"><kbd>Ctrl + K</kbd><button id="clearSearch" aria-label="清空搜索" title="清空搜索" data-icon="close" hidden></button><button id="searchFilter" aria-label="搜索筛选" title="搜索筛选" data-icon="sliders"></button></div></header>
