@@ -73,7 +73,7 @@ function setupWriting(){
  all.hidden=true;
  shortcuts.insertAdjacentHTML('afterend','<div class="docs-entry">'+writingButton('docs','文稿','sidebarDocument','nav-item writing-choice')+'</div>');
  for(let n of document.querySelectorAll('.writing-choice')){let b=document.createElement('span');b.append(n.firstChild);n.prepend(b)}
- $('.topbar').insertAdjacentHTML('afterend','<nav id="scopebar" aria-label="文稿筛选与操作" hidden></nav>');
+ $('#composer').insertAdjacentHTML('afterend','<nav id="scopebar" aria-label="文稿筛选与操作" hidden></nav>');
  window.addEventListener('resize',()=>dismissWritingMenu(true));
  $('#memos').addEventListener('scroll',()=>dismissWritingMenu(true),{passive:true});
 
@@ -267,7 +267,7 @@ function renderWriting(list){
   const on=root&&!searchFilters.media&&((b.dataset.writing||'all')===writingScope||b.classList.contains('focus-notes')&&writingScope==='all');
   b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
  }
- bar.hidden=!(inTag||lib);
+ bar.hidden=!(inTag||lib);bar.classList.toggle('content-scope',!!inTag);
  bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['全部','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('new','新建文稿','plus','createDoc')+'<button type="button" class="docmore" data-writing="libraryMenu" aria-label="文稿区操作" title="文稿区操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>':inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
  const offerLocal=lib&&libraryTab==='all'&&!!query&&!!desktop.searchLocal;
