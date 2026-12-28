@@ -46,7 +46,6 @@ const glyphs = {
   storage: rect(2.5, 5, 13, 8) + path('M5.5 10.2h.1m2.4 0h.1'),
   transfer: path('M3 6h12m-2.7-2.7L15 6l-2.7 2.7M15 12H3m2.7-2.7L3 12l2.7 2.7'),
   send: path('m2.5 3.3 13 5.7-13 5.7 2-5.7-2-5.7Zm2 5.7h6.2'),
-  voice: path('M3 8v2m3-4v6m3-9v12m3-9v6m3-4v2'),
   chat: path('M15.6 8.6c0 3-2.9 5.4-6.6 5.4-.8 0-1.6-.1-2.3-.3l-3.1 1 .8-2.4a4.8 4.8 0 0 1-2-3.7C2.4 5.5 5.3 3 9 3s6.6 2.5 6.6 5.6Z') + dot(6, 8.6, .65) + dot(9, 8.6, .65) + dot(12, 8.6, .65),
   sparkles: path('M8 3.5 9.5 7l3.5 1.5L9.5 10 8 13.5 6.5 10 3 8.5 6.5 7 8 3.5Zm5.5-1v4m-2-2h4m-1 8v3m-1.5-1.5h3'),
   expandWriting: path('M3.5 14.5 8 10m-4.5.5v4h4m7-11L10 8m.5-4.5h4v4'),
@@ -69,7 +68,6 @@ const glyphs = {
   upload: path('M9 12V3m-3 3 3-3 3 3M3 12v3h12v-3'),
   save: path('M4 2.5h7.5l3 3V15H4Zm2.5 0V6h5V2.5m-5 12.5v-5h5v5'),
   read: path('M2 9s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5Z')+circle(9,9,1.9),
-  mic: rect(6.5,2.5,5,8,2.5)+path('M4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v2.5m-2.5 0h5'),
   shuffle: path('M2.5 4.5h2c3.5 0 5 9 8.5 9h2.5m-2.5-2.5 2.5 2.5-2.5 2.5M2.5 13.5h2c3.5 0 5-9 8.5-9h2.5m-2.5-2.5 2.5 2.5-2.5 2.5'),
   insight: circle(9,9,6.3)+circle(9,9,2.5),
   walk: path('M6 2.5c-1.6 0-2.2 2-2 4s1.3 3 2.5 2.8C8 9.1 8.2 7.5 8 5.8S7.3 2.5 6 2.5Zm6 5c-1.4-.2-2.3 1.4-2.6 3.1s.1 3.8 1.6 4 2.6-1.5 2.9-3.3S13.5 7.7 12 7.5Z'),
@@ -82,7 +80,6 @@ const glyphs = {
 Object.assign(glyphs, {
   file: glyphs.fileText,
   sidebarHash: path('M6.5 2.5 4.5 15.5M13.5 2.5 11.5 15.5M2.5 6.5h14M2.5 12.5h14'),
-  sidebarVoice: glyphs.voice,
   sidebarInsight: glyphs.insight,
   sidebarWalk: glyphs.walk,
   // User-selected F glyphs: original note stack and two-state contrast disc, preserved as approved.

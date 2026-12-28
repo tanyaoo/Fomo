@@ -162,8 +162,8 @@ async function start() {
   // Clear the old renderer cache before loading the new app bundle.
   try { await session.defaultSession.clearCache(); } catch {}
   try { await session.defaultSession.clearCodeCaches({ urls: [] }); } catch {}
-  session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(contents === window?.webContents && contents.getURL() === HOME && (permission === 'clipboard-sanitized-write' || permission === 'media')));
-  session.defaultSession.setPermissionCheckHandler((contents, permission) => contents === window?.webContents && contents.getURL() === HOME && (permission === 'clipboard-sanitized-write' || permission === 'media'));
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(contents === window?.webContents && contents.getURL() === HOME && permission === 'clipboard-sanitized-write'));
+  session.defaultSession.setPermissionCheckHandler((contents, permission) => contents === window?.webContents && contents.getURL() === HOME && permission === 'clipboard-sanitized-write');
   session.defaultSession.webRequest.onHeadersReceived((details, done) => {
     const headers = {
       ...details.responseHeaders,
