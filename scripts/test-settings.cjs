@@ -18,6 +18,18 @@ await ev("document.querySelector('#tabStorage').click()");await until("!!documen
  assert.equal(await ev("Object.keys(memoDesktop).some(k=>/obsidian/i.test(k))"),false,'retired sync bridge must not be exposed');
  assert.equal(await ev("!!document.querySelector('#obsidianPreview')||/Obsidian/i.test(document.querySelector('#settingsStorage').textContent)"),false,'settings must not expose the retired integration');
  assert.equal(await ev("/Obsidian/i.test(document.querySelector('#settingsAbout').textContent)"),false,'about page must not mention obsolete integration');
+ await ev("document.querySelector('#tabAbout').click()");
+ await until("document.querySelector('#updateStatus').textContent.includes('开发预览')");
+ assert.ok(await ev("document.querySelector('#checkUpdates').hidden&&document.querySelector('#autoUpdatesRow').hidden&&!!document.querySelector('#openReleases').getClientRects().length&&!document.querySelector('#updateSafety').getClientRects().length"),'development preview shows only the meaningful release action');
+ const actualUpdate=await ev('memoDesktop.updateStatus()');
+ for(const [phase,expected,version] of [['current','checkUpdates',''],['available','downloadUpdate','1.0.99'],['downloading','updateProgress','1.0.99'],['ready','installUpdate','1.0.99']]){
+  window.webContents.send('desktop:update-state',{...actualUpdate,phase,version,percent:37,message:version?'测试 '+version:'已是最新版本'});
+  await until(`!document.querySelector('#${expected}').hidden&&!document.querySelector('#autoUpdatesRow').hidden`);
+  assert.equal(await ev("document.querySelector('#updateStatus').textContent.split('1.0.99').length"),version?2:1,'version is not repeated');
+  assert.equal(await ev("!document.querySelector('#updateSafety').hidden"),phase==='ready');
+ }
+ window.webContents.send('desktop:update-state',actualUpdate);await until("document.querySelector('#autoUpdatesRow').hidden");await ev("document.querySelector('#tabStorage').click()");
+ console.log('PASS: compact About page retains each update phase and hides inapplicable controls');
 await ev("document.querySelector('#createBackup').click()");await until("!!document.querySelector('#automaticBackups [data-delete-backup]')");
 const chatRecord=text=>({version:1,sessions:[{id:'chat-settings',title:'测试对话',updated:new Date().toISOString(),messages:[{role:'assistant',content:text}]}]});
 await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('快照里的对话'))})`);const chatBackup=await ev('memoDesktop.backupNow().then(info=>info.snapshots.find(s=>s.kind==="manual").id)');await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('当前对话'))})`);await ev("document.querySelector('#closeDialog').click()");await until("!document.querySelector('#dialog').open");await ev("document.querySelector('#settings').click()");await until("!!document.querySelector('#tabStorage')");await ev("document.querySelector('#tabStorage').click()");await until(`!!document.querySelector('[data-preview-backup="${chatBackup}"]')`);await ev(`document.querySelector('[data-preview-backup="${chatBackup}"]').click()`);await until("!!document.querySelector('#restoreAiConversations')");await ev("window.__settingsConfirm=window.confirm;window.confirm=()=>true;document.querySelector('#restoreAiConversations').click()");await until("memoDesktop.readAiConversations().then(x=>x.sessions[0].messages[0].content==='快照里的对话')");await until("!!document.querySelector('#tabStorage')");await ev("window.confirm=window.__settingsConfirm;delete window.__settingsConfirm");console.log('PASS: backup preview restores conversations independently');
