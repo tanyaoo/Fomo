@@ -234,15 +234,9 @@ body.writing-enabled[data-view=tag] .app-shell > .main{
 }
 
 body.writing-enabled #sidebar .nav-all-row > button[data-view=all]{display:none}
-body.writing-enabled #sidebar .focus-activity summary{padding-inline-start:22px}
 body.writing-enabled #sidebar :is(.focus-notes,.docs-entry > button){width:100%}
 body.writing-enabled #sidebar .nav-all-row{position:relative}
 body.writing-enabled #sidebar .nav-all-row .focus-notes{padding-inline-end:34px}
-body.writing-enabled #sidebar .focus-review{margin-top:8px}
-body.writing-enabled #sidebar .focus-review summary{list-style:none;cursor:pointer}
-body.writing-enabled #sidebar .focus-review summary::-webkit-details-marker{display:none}
-body.writing-enabled #sidebar .focus-review > button{padding-inline-start:22px}
-body.writing-enabled #sidebar .focus-review svg{width:15px;height:15px;flex:none}
 body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within){
  min-height:0;height:auto;
 }
@@ -261,11 +255,3 @@ body.writing-enabled .docline .docfav.chosen svg{color:var(--green-dark);fill:cu
 .writing-actions button{display:flex;align-items:center;gap:8px;min-height:32px}
 .writing-actions button.danger{color:var(--danger,#ad4339)}
 @media(max-width:460px){body.writing-enabled #scopebar{gap:2px}body.writing-enabled #scopebar button{padding-inline:6px}body.writing-enabled #scopebar .docmore{padding:0}}
-body.writing-enabled #sidebar :is(.focus-review,.focus-activity):not([open]) > :not(summary){display:none}
-
-/* Indicate expandable review groups without adding a second control. */
-body.writing-enabled #sidebar :is(.focus-review,.focus-activity) > summary::after{
- content:"";width:5px;height:5px;margin-inline: auto 5px;flex:none;
- border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(-45deg);
-}
-body.writing-enabled #sidebar :is(.focus-review,.focus-activity)[open] > summary::after{transform:rotate(45deg)}

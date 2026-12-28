@@ -89,6 +89,5 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   onShowMain: callback => ipcRenderer.on('desktop:show-main', () => callback()),
   onFocusEditor: callback => ipcRenderer.on('desktop:focus-editor', () => callback()),
   onSettings: callback => ipcRenderer.on('desktop:settings', () => callback()),
-  onOpenInsight: callback => ipcRenderer.on('desktop:open-insight', () => callback()),
   onEditorCommand: callback => ipcRenderer.on('desktop:editor-command', (_event, command) => { if (command==='undo'||command==='redo') callback(command); })
 });

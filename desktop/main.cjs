@@ -132,7 +132,7 @@ function handle(channel, callback) {
 async function start() {
   if(app.isPackaged)for(const scheme of NOTE_SCHEMES){try{app.setAsDefaultProtocolClient(scheme);}catch(error){console.error('注册笔记链接失败：'+error.message);}}
   await fs.mkdir(userDirectory, { recursive: true });
-  try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','agent','none'].includes(p.trayAction))trayAction=p.trayAction;newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
+  try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','none'].includes(p.trayAction))trayAction=p.trayAction;else if(p.trayAction==='agent')trayAction='main';newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
   location = new StorageLocation(userDirectory);
   store = await location.open();
   if (!app.isPackaged && process.argv.includes('--self-test')) {
@@ -391,7 +391,7 @@ async function start() {
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));
   handle('desktop:set-titlebar-theme',(dark,dimmed=false,imagePreview=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean'||typeof imagePreview!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:imagePreview?(dark?'#080808':'#6a6967'):dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
   handle('desktop:set-close-to-tray',async value=>{return (await updateClientPreferences({closeToTray:value===true})).closeToTray;});
-  handle('desktop:set-tray-action',async value=>{if(!['compose','main','agent','none'].includes(value))throw Error('托盘操作无效');return (await updateClientPreferences({trayAction:value})).trayAction;});
+  handle('desktop:set-tray-action',async value=>{if(!['compose','main','none'].includes(value))throw Error('托盘操作无效');return (await updateClientPreferences({trayAction:value})).trayAction;});
   handle('desktop:set-new-note-close-after-publish',async value=>{if(typeof value!=='boolean')throw Error('新建笔记窗口行为无效');return (await updateClientPreferences({newNoteCloseAfterPublish:value})).newNoteCloseAfterPublish;});
   handle('desktop:set-auto-launch',enabled=>{if(!app.isPackaged||process.platform!=='win32')throw Error('开机自启仅安装版 Windows 应用可设置');if(typeof enabled!=='boolean')throw Error('开机自启参数无效');app.setLoginItemSettings({openAtLogin:enabled,path:process.execPath});const actual=app.getLoginItemSettings({path:process.execPath}).openAtLogin;if(actual!==enabled)throw Error('系统未接受开机自启设置');return actual;});
   handle('ai:get-settings',()=>aiSettings.publicSettings());
@@ -571,7 +571,6 @@ async function start() {
   tray.setToolTip('Fomo · Ctrl+Shift+N 新建笔记');
   const showMain=()=>showMainWindow();
   const openSettings=()=>{showMain();window.webContents.send('desktop:settings');};
-  const openInsight=()=>{showMain();window.webContents.send('desktop:open-insight');};
   const quitApp=()=>{explicitQuit=true;if(window&&!window.isDestroyed())window.close();else app.quit();};
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '本地 Markdown', click: () => local.open().catch(error=>dialog.showErrorBox('无法打开本地写作',error.message)) },
@@ -579,13 +578,12 @@ async function start() {
     { label: '新建文稿', click: () => composeWindow.newWindow(null,{}).catch(error=>dialog.showErrorBox('无法新建文稿',error.message)) },
     { label: '新建笔记', accelerator: 'Ctrl+Shift+N', click: () => composeWindow.open() },
     { label: '打开主界面', accelerator: 'Ctrl+Shift+O', click: showMain },
-    { label: '打开洞察', accelerator: 'Alt+Shift+A', click: openInsight },
     { label: '偏好设置', accelerator: 'Ctrl+,', click: openSettings },
     { type: 'separator' },
     { label: '退出', accelerator: 'Ctrl+Q', click: quitApp }
   ]));
-  tray.on('click', () => {if(trayAction==='compose')composeWindow.toggle();else if(trayAction==='main')showMain();else if(trayAction==='agent')openInsight();});
-  for (const [accelerator,action] of [['CommandOrControl+Shift+N',()=>composeWindow.open()],['CommandOrControl+Shift+O',showMain],['Alt+Shift+A',openInsight],['CommandOrControl+,',openSettings],['CommandOrControl+Q',quitApp],['CommandOrControl+Alt+N',focusEditor]]) {
+  tray.on('click', () => {if(trayAction==='compose')composeWindow.toggle();else if(trayAction==='main')showMain();});
+  for (const [accelerator,action] of [['CommandOrControl+Shift+N',()=>composeWindow.open()],['CommandOrControl+Shift+O',showMain],['CommandOrControl+,',openSettings],['CommandOrControl+Q',quitApp],['CommandOrControl+Alt+N',focusEditor]]) {
     try { globalShortcut.register(accelerator,action); } catch {}
   }
   window.once('ready-to-show', () => { window.show(); });
