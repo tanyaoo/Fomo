@@ -306,6 +306,29 @@
 .fomo-shell #sidebar :is(.tag-scroll,#pinnedTagSection)::-webkit-scrollbar{display:none}
 .fomo-shell #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar){position:sticky;top:0;z-index:2;background:var(--bg)}
 @media(max-height:620px){.fomo-shell #sidebar .sidebar-scroll{overflow-y:auto}.fomo-shell #sidebar .tag-scroll{flex:0 0 auto;overflow:visible}}
+/* Give navigation its own surface while keeping the workspace background quiet. */
+body.fomo-shell .app-shell > #sidebar{
+ --sidebar-surface:#f2f2ec;
+ --sidebar-divider:#252a2212;
+ background:var(--sidebar-surface);
+}
+body.fomo-shell.dark .app-shell > #sidebar{
+ --sidebar-surface:#1a1c1b;
+ --sidebar-divider:#ffffff12;
+}
+body.fomo-shell .app-shell > #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar),
+body.fomo-shell .app-shell > #sidebar .tag-collapse{background:var(--sidebar-surface)}
+@media(min-width:781px){
+ body.fomo-shell .app-shell > #sidebar{
+  box-shadow:-40px 0 var(--sidebar-surface),inset -1px 0 var(--sidebar-divider);
+ }
+}
+@media(max-width:780px){
+ body.fomo-shell .app-shell > #sidebar.open{
+  box-shadow:inset -1px 0 var(--sidebar-divider),4px 0 16px #0002;
+ }
+}
+
 /* The overview panel is hidden: do not reserve a third, empty grid column. */
 @media(min-width:781px){body.fomo-shell:not(.sidebar-collapsed) .app-shell{grid-template-columns:var(--writeboom-sidebar-width,280px) minmax(0,1fr)}}
 @media(min-width:1191px){body.fomo-shell .app-shell,body.fomo-shell.overview-collapsed .app-shell{max-width:none;width:100%;box-sizing:border-box;padding-left:0;padding-right:14px}body.fomo-shell.sidebar-collapsed .app-shell{grid-template-columns:minmax(0,1fr);padding-inline:14px}}
