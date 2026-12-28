@@ -227,9 +227,16 @@ body.writing-enabled[data-view=all] .app-shell > .main,
 body.writing-enabled[data-view=tag] .app-shell > .main{
  width:100%;max-width:720px;margin-inline:auto;
 }
+/* The note feed uses more of the available canvas, while documents keep their reading-width grid. */
+body.writing-enabled:not(.documentList):is([data-view=all],[data-view=tag]) .app-shell > .main{
+ max-width:860px;
+}
 @media(min-width:781px){
  body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
   width:calc(100% - 40px);
+ }
+ body.writing-enabled:not(.documentList):is([data-view=all],[data-view=tag]) .app-shell > .main{
+  width:calc(100% - 16px);
  }
 }
 
