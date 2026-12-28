@@ -44,3 +44,6 @@
 .attachment.is-dragging{opacity:.45}
 .attachment.is-drop-target{outline:2px solid var(--green);outline-offset:2px;border-radius:8px}
 .attachment .image-order{display:none!important}
+
+/* Selected stars retain a filled state on the shared outline artwork. */
+.memo-quick-actions [aria-pressed=true] svg[data-ui-icon=star]>g{fill:currentColor}

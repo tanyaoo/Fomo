@@ -146,7 +146,7 @@ module.exports = async ({ app, window, getStore, userDirectory, quitApp }) => {
     await until('document.querySelectorAll(".memo").length === 1');
     const active = (await getStore().readState()).memos[0];
     await fs.access(path.join(getStore().directory, 'Memos', active.id + '.md'));
-    await until('document.querySelector("#viewTitle").textContent === "全部内容"');
+    await until('document.querySelector("#viewTitle").textContent === "笔记"');
     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const screenshot = await capturePage();
     await fs.writeFile(path.join(userDirectory, '../desktop-smoke.png'), screenshot.toPNG());

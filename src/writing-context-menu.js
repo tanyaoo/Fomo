@@ -145,7 +145,7 @@ export function installMenuNavigation(menu,editor){
     // Both panels share the same width. Choose the side before displaying the arrows.
     const root=menu.getBoundingClientRect();
     menu.dataset.side=root.right+root.width<=innerWidth-8?'right':root.left>=root.width+8?'left':'inside';
-    if(keyboard)menu.querySelector('button:not(:disabled)')?.focus();
+    if(keyboard)[...menu.querySelectorAll('button:not(:disabled)')].find(button=>button.getClientRects().length)?.focus({preventScroll:true});
   }
   menu.addEventListener('keydown',event=>{
     clearTimeout(timer);

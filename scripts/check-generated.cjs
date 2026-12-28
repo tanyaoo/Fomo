@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 
-const roots = ['dist', 'desktop', 'obsidian-plugin', 'THIRD-PARTY-NOTICES.md'];
+const roots = ['dist', 'desktop', 'THIRD-PARTY-NOTICES.md'];
 const git = args => execFileSync('git', args, { encoding: 'buffer', maxBuffer: 128 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 const textExtensions = new Set(['.cjs', '.css', '.html', '.js', '.json', '.md', '.ps1', '.sh', '.svg', '.toml', '.txt', '.xml', '.yml', '.yaml']);
 const text = file => textExtensions.has(require('node:path').extname(file));

@@ -4,7 +4,7 @@
 /* flomo's default UI stack leads with Barlow; the bundled faces preserve its Latin metrics. */
 .fomo-shell #sidebar {--fl-font-sidebar:"Fomo HarmonyOS Sans","Microsoft YaHei",sans-serif;--sidebar-muted:#949494;--sidebar-count:#767b77;--sidebar-tag-text:#121212;--sidebar-tag-hover:#121212;font-family:var(--fl-font-sidebar)}
 .fomo-shell.dark #sidebar {--sidebar-muted:#9d9d9d;--sidebar-count:#b0b8b2;--sidebar-tag-text:#fff;--sidebar-tag-hover:#fff;--green:#397354;color:#fff}
-.fomo-shell.dark #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg {color:#9d9d9d}
+.fomo-shell.dark #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg:not(.sidebar-bottom svg) {color:#9d9d9d}
 .fomo-shell #sidebar .account-row {margin:0 0 6px;padding:0 10px;gap:8px;min-height:36px}
 .fomo-shell #sidebar .profile {min-height:36px;padding:6px 10px;gap:0;border-radius:8px;overflow:visible}
 .fomo-shell #sidebar .profile .avatar,.fomo-shell #sidebar .profile small {display:none}
@@ -104,10 +104,10 @@
 .fomo-shell #mergeTagTarget {display:block;width:100%;padding:9px 10px;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text)}
 .fomo-shell .tag-merge-preview {padding:12px;border-radius:6px;background:var(--hover);overflow-wrap:anywhere}
 .fomo-shell #sidebar .sidebar-bottom {padding:8px 0 0;color:var(--sidebar-muted)}
-.fomo-shell #sidebar .sidebar-bottom>[data-view] {flex:1;min-height:36px;padding:0 10px;gap:12px;border-radius:8px;font-size:13px}
-.fomo-shell #sidebar .sidebar-bottom>[data-view]:hover {background:var(--hover)}
+.fomo-shell #sidebar .sidebar-bottom>button {min-width:0;min-height:36px;justify-content:center;padding:0;border-radius:8px}
+.fomo-shell #sidebar .sidebar-bottom>button:hover {background:var(--hover)}
 .fomo-shell #sidebar .sidebar-bottom>[data-view].active {color:var(--green-dark);background:var(--green-pale)}
-.fomo-shell #sidebar .sidebar-bottom>a {min-width:30px;min-height:30px;border-radius:5px}
+.fomo-shell #sidebar #sidebarTheme{color:var(--text)}
 .fomo-shell #sidebar :is(button,a,input):focus-visible,.fomo-shell :is(#accountMenu,#tagMenu,#tagSortMenu) button:focus-visible {outline:2px solid var(--green-dark);outline-offset:-2px}
 .fomo-shell #tagSortMenu {width:190px}
 .fomo-shell #tagSortMenu button {display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}
@@ -203,8 +203,7 @@
 .fomo-shell #sidebar .tag-collapse svg {width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){.fomo-shell #sidebar #toggleQuickFilters svg {transition:none}}
 .fomo-shell #sidebar #quickFilters {margin:0;border:0}
-.fomo-shell #sidebar #quickFilters [data-quick=untagged] svg,
-.fomo-shell #sidebar #quickFilters [data-quick=voice] svg {fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fomo-shell #sidebar #quickFilters [data-quick=untagged] svg {fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .fomo-shell #sidebar #tagSearchBar {margin:0 10px 4px;padding:6px 4px 6px 6px;gap:4px;border-radius:8px;min-height:28px}
 .fomo-shell #sidebar #tagSearchBar:focus-within {box-shadow:inset 0 0 0 1px var(--line)}
 .fomo-shell #sidebar #tagSearchCount {flex:0 0 auto;font-size:11px;color:var(--sidebar-muted);font-variant-numeric:tabular-nums}
@@ -238,7 +237,7 @@
 /* Sidebar text and selected submenu state, based on the desktop reference. */
 .fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)){color:#121212}
 .fomo-shell:not(.dark) #sidebar .tag-row:not(.active) .tag-select:not(.active){color:var(--sidebar-tag-text)}
-.fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg{color:#323232}
+.fomo-shell:not(.dark) #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)) svg:not(.sidebar-bottom svg){color:#323232}
 .fomo-shell #sidebar #quickFilters button.active{background:var(--green);color:#fff;font-weight:600}
 .fomo-shell #sidebar #quickFilters button.active .quick-count{color:#fff;font-weight:400}
 .fomo-shell #sidebar #quickFilters button.active svg{color:#fff}
@@ -287,12 +286,12 @@
 .fomo-shell #sidebar .numbers{padding:0}
 .fomo-shell #sidebar #heatmap{grid-template-columns:repeat(var(--heat-columns,10),16px);grid-template-rows:repeat(7,16px)}
 .fomo-shell #sidebar #heatmap button{width:16px;height:16px}
-.fomo-shell #sidebar #heatMonth{margin-top:8px;margin-bottom:20px}
+.fomo-shell #sidebar #heatMonth{margin-top:8px;margin-bottom:18px}
+.fomo-shell #sidebar .activity-panel{margin-bottom:0}
 .fomo-shell #sidebar .tag-heading{box-sizing:border-box;margin:20px 0 0;padding:0 0 4px 12px;min-height:28px;height:28px}
 .fomo-shell #sidebar .tag-heading>div{height:19px}
 .fomo-shell #sidebar #toggleAllTags{height:19px;min-height:19px;align-items:center}
-.fomo-shell #sidebar .sidebar-trash{margin:0 0 0 2px}
-.fomo-shell #sidebar .sidebar-bottom{flex:0 0 auto;min-height:36px;height:auto;padding:0 0 20px}
+.fomo-shell #sidebar .sidebar-bottom{display:grid;grid-template-columns:repeat(3,36px);gap:8px;flex:0 0 auto;min-height:36px;height:auto;padding:0 0 20px}
 .fomo-shell #sidebar .sidebar-bottom>a{display:none}
 .fomo-shell #sidebar .tag-row{transition:background-color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),color var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),transform var(--motion-fast,120ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 .fomo-shell #sidebar .tag-row.active .tag-select{font-weight:600}
@@ -306,6 +305,12 @@
 .fomo-shell #sidebar :is(.tag-scroll,#pinnedTagSection)::-webkit-scrollbar{display:none}
 .fomo-shell #sidebar #tagScroll :is(#allTagsHeading,#tagSearchBar){position:sticky;top:0;z-index:2;background:var(--bg)}
 @media(max-height:620px){.fomo-shell #sidebar .sidebar-scroll{overflow-y:auto}.fomo-shell #sidebar .tag-scroll{flex:0 0 auto;overflow:visible}}
+/* Use the workspace background for the navigation and its narrow-window drawer. */
+body.fomo-shell .app-shell > #sidebar{background:var(--bg)}
+@media(max-width:780px){
+ body.fomo-shell .app-shell > #sidebar.open{box-shadow:4px 0 16px #0002}
+}
+
 /* The overview panel is hidden: do not reserve a third, empty grid column. */
 @media(min-width:781px){body.fomo-shell:not(.sidebar-collapsed) .app-shell{grid-template-columns:var(--writeboom-sidebar-width,280px) minmax(0,1fr)}}
 @media(min-width:1191px){body.fomo-shell .app-shell,body.fomo-shell.overview-collapsed .app-shell{max-width:none;width:100%;box-sizing:border-box;padding-left:0;padding-right:14px}body.fomo-shell.sidebar-collapsed .app-shell{grid-template-columns:minmax(0,1fr);padding-inline:14px}}
@@ -314,3 +319,19 @@ body.native-titlebar::before{content:"";position:fixed;z-index:40;top:0;left:0;w
 @media(min-width:781px){body.native-titlebar .app-shell{box-sizing:border-box;padding-top:32px!important}body.native-titlebar .app-shell>.main,body.native-titlebar .app-shell>.sidebar{height:100%;min-height:0}body.native-titlebar .topbar{padding-right:0}}
 @media(max-width:780px){body.native-titlebar .main{padding-top:40px}body.native-titlebar #sidebar{padding-top:40px}}
 .fomo-shell .topbar .compact-tools{display:none}
+
+/* Preserve F geometry and spacing; a 17px canvas with a 1.5-unit stroke
+   gives a 1.42px physical line, close to the 14px composer glyphs at 1.8 units. */
+.fomo-shell #sidebar .sidebar-bottom{--fomo-footer-icon-size:17px}
+.fomo-shell #sidebar .sidebar-bottom>button>span:first-child{width:var(--fomo-footer-icon-size);height:var(--fomo-footer-icon-size);flex:0 0 var(--fomo-footer-icon-size);display:grid;place-items:center}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon{width:var(--fomo-footer-icon-size);height:var(--fomo-footer-icon-size);flex-shrink:0;display:block}
+.fomo-shell #sidebar .sidebar-bottom button svg.fomo-ui-icon>g{stroke-width:1.5}
+body.fomo-shell #sidebar .sidebar-bottom>button:not(.active) svg.fomo-ui-icon{color:var(--fomo-compose-tool-ink)}
+body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-visible) svg.fomo-ui-icon{color:var(--text)}
+
+ /* Quiet library statistics follow the same grid as the heatmap, without adding new navigation. */
+.fomo-shell #sidebar .sidebar-statistics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:3px 0 13px;padding:0;min-width:0}
+.fomo-shell #sidebar .sidebar-statistics>div{display:flex;flex-direction:column-reverse;align-items:center;min-width:0;gap:4px;container-type:inline-size}
+.fomo-shell #sidebar .sidebar-statistics dt{color:var(--sidebar-muted);font-size:11px;line-height:15px;white-space:nowrap}
+.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal;white-space:normal;text-align:center;margin:0;color:#969696;font-family:Bahnschrift,"Arial",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(11px,calc(100cqi / (var(--stat-chars,4) * .68)),26px);font-weight:600;line-height:29px}
+.fomo-shell.dark #sidebar .sidebar-statistics dd{color:#a9aca8}

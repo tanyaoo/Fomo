@@ -15,7 +15,7 @@ export function createFeedback(root){
    try{const result=await action.run();if(result===false||current!==item&&current?.error){action.used=false;show(current!==item&&current?.error?root.querySelector('.toast-message').textContent:'操作未完成，请重试',action.run,{error:true,actionLabel:'重试撤销'});}else if(current===item)show('操作已撤销');}
    catch(error){action.used=false;show('撤销失败：'+error.message,action.run,{error:true,actionLabel:'重试撤销'});}
   };root.append(button);}
-  const close=document.createElement('button');close.id='dismissToast';close.type='button';close.setAttribute('aria-label','关闭提示');close.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg>';close.onclick=hide;root.append(close);root.hidden=false;if(retained&&keepFocus)root.querySelector('#undoAction').focus({preventScroll:true});schedule();
+  const close=document.createElement('button');close.id='dismissToast';close.type='button';close.setAttribute('aria-label','关闭提示');close.innerHTML=window.memoIcons.close;close.onclick=hide;root.append(close);root.hidden=false;if(retained&&keepFocus)root.querySelector('#undoAction').focus({preventScroll:true});schedule();
  }
  root.addEventListener('pointerenter',stop);root.addEventListener('pointerleave',schedule);root.addEventListener('focusin',stop);root.addEventListener('focusout',()=>queueMicrotask(schedule));
  return {show,hide};

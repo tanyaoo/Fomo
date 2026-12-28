@@ -15,7 +15,7 @@ module.exports=async({window,getStore})=>{
  await text('');console.log('PASS: editor tags use theme backgrounds without changing editable text');
  const dock=await ev(`(async()=>{const editor=document.querySelector('#editor'),composer=document.querySelector('#composer'),bottom=document.querySelector('.composer-bottom'),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),measure=()=>{const c=composer.getBoundingClientRect(),b=bottom.getBoundingClientRect();return {height:c.height,toolbarVisible:bottom.getClientRects().length>0,toolbarBottomGap:c.bottom-b.bottom,classes:composer.className,active:document.activeElement?.id,minHeight:getComputedStyle(composer).minHeight,hidden:composer.hidden,animations:composer.getAnimations().map(a=>({time:a.currentTime,state:a.playState,property:a.transitionProperty})),transition:getComputedStyle(composer).transition,visibility:document.visibilityState};};editor.memoEditor.setText('');editor.blur();composer.classList.remove('is-focused','is-expanded');await wait(360);const before=measure();editor.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));editor.focus();const immediate=measure();await wait(90);const middle=measure();await wait(320);let after=measure();for(let i=0;i<30&&after.height<=before.height+20;i++){await wait(50);after=measure();}return {before,immediate,middle,after};})()`);
  assert.ok(dock.after.height>dock.before.height+20,'focusing the main editor grows the composer: '+JSON.stringify(dock));
- assert.equal(dock.before.toolbarVisible,false,"empty unfocused capture keeps its toolbar hidden");
+ assert.equal(dock.before.toolbarVisible,true,"empty unfocused capture keeps its toolbar visible");
  for(const name of ["immediate","middle","after"]){const state=dock[name];assert.ok(state.toolbarVisible&&Math.abs(state.toolbarBottomGap-dock.immediate.toolbarBottomGap)<=1,`${name} toolbar must stay docked to the composer bottom: ${JSON.stringify(dock)}`); }
  require('node:fs').writeFileSync(require('node:path').join(getStore().directory,'editor-toolbar-focus.png'),(await window.webContents.capturePage()).toPNG());
  console.log('PASS: the main editor toolbar remains docked while the composer grows');
@@ -130,26 +130,14 @@ module.exports=async({window,getStore})=>{
 
  console.log('PASS: 3000px PNG preserves exact original bytes, MIME and dimensions');
  // Rejected/failed files keep existing text and attachments; use synthetic sizes rather than allocating big buffers.
- await ev(`(()=>{window.__NativeReader=FileReader;window.FileReader=class extends window.__NativeReader{readAsDataURL(file){if(file.name==='failed.gif'){queueMicrotask(()=>this.dispatchEvent(new ProgressEvent('error')));return;}if(file.name==='delayed.gif'){window.__delayedRead={reader:this,file};this.dispatchEvent(new ProgressEvent('progress',{lengthComputable:true,loaded:50,total:100}));return;}if(file.name==='delayed.wav'){window.__delayedAudio={reader:this,file};return;}super.readAsDataURL(file);}};const data=new DataTransfer(),file=new File(['x'],'oversize.gif',{type:'image/gif'});Object.defineProperty(file,'size',{value:9*1024*1024});data.items.add(file);document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
+ await ev(`(()=>{window.__NativeReader=FileReader;window.FileReader=class extends window.__NativeReader{readAsDataURL(file){if(file.name==='failed.gif'){queueMicrotask(()=>this.dispatchEvent(new ProgressEvent('error')));return;}if(file.name==='delayed.gif'){window.__delayedRead={reader:this,file};this.dispatchEvent(new ProgressEvent('progress',{lengthComputable:true,loaded:50,total:100}));return;}super.readAsDataURL(file);}};const data=new DataTransfer(),file=new File(['x'],'oversize.gif',{type:'image/gif'});Object.defineProperty(file,'size',{value:9*1024*1024});data.items.add(file);document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  await until(`!document.querySelector('#saveMemo').disabled`);
  assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
  await ev(`(()=>{const data=new DataTransfer();data.items.add(new File(['x'],'failed.gif',{type:'image/gif'}));document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  await until(`!document.querySelector('#saveMemo').disabled && document.querySelector('#toast').textContent.includes('未添加')`);
  assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);
  assert.equal((await ev(`document.querySelector('#editor').value`)).trim(),'');
- await ev(`document.querySelector('#addAudio').click();(()=>{const data=new DataTransfer(),file=new File(['x'],'oversize.wav',{type:'audio/wav'});Object.defineProperty(file,'size',{value:13*1024*1024});data.items.add(file);document.querySelector('#audioFile').files=data.files;document.querySelector('#audioFile').dispatchEvent(new Event('change'));})()`);
- assert.ok(await ev(`document.querySelector('#audioStatus').textContent.includes('12 MB')`));
- await ev(`document.querySelector('#cancelAudio').click()`);
- await ev(`document.querySelector('#addAudio').click();(()=>{const data=new DataTransfer();data.items.add(new File(['audio'],'delayed.wav',{type:'audio/wav'}));document.querySelector('#audioFile').files=data.files;document.querySelector('#audioFile').dispatchEvent(new Event('change'));})()`);
- assert.equal(await ev(`document.querySelector('#useAudio').disabled`),true);
- await ev(`document.querySelector('#cancelAudio').click();document.querySelector('#addAudio').click();window.__NativeReader.prototype.readAsDataURL.call(window.__delayedAudio.reader,window.__delayedAudio.file)`);
- await until(`window.__delayedAudio.reader.readyState===2`);
- assert.equal(await ev(`document.querySelector('#audioStatus').textContent`),'','closed audio read must not update a later dialog');
- assert.equal(await ev(`document.querySelector('#useAudio').hidden`),true);
- await ev(`(()=>{const data=new DataTransfer();data.items.add(new File(['audio'],'no-mime.wav'));document.querySelector('#audioFile').files=data.files;document.querySelector('#audioFile').dispatchEvent(new Event('change'));})()`);
- await until(`!document.querySelector('#useAudio').hidden && !document.querySelector('#useAudio').disabled`);
- assert.ok(await ev(`document.querySelector('#audioPreview').src.startsWith('data:audio/wav;base64,')`));
- await ev(`document.querySelector('#cancelAudio').click()`);
+ assert.ok(await ev(`!document.querySelector('#addAudio') && !document.querySelector('[data-quick=voice]')`),'audio recording and attachment creation controls are absent');
  await ev(`(()=>{const data=new DataTransfer(),file=new File(['x'],'batch.gif',{type:'image/gif'});Object.defineProperty(file,'size',{value:33*1024*1024});data.items.add(file);document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
  assert.ok(await ev(`document.querySelector('#toast').textContent.includes('32 MB')`));
  assert.equal(await ev(`document.querySelectorAll('#editor .editor-inline-image').length`),1);

@@ -103,6 +103,13 @@
   // The app counts from the local date on which the account was created, not
   // from the number of days that contain a memo. A local library has no
   // account record, so its earliest memo is the durable equivalent.
+  function installationDayCount(date, now=Date.now()) {
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+    const start=new Date(date+'T00:00:00Z'),current=new Date(now);
+    if(!Number.isFinite(start.getTime())||start.toISOString().slice(0,10)!==date||!Number.isFinite(current.getTime()))return null;
+    const today=Date.UTC(current.getFullYear(),current.getMonth(),current.getDate());
+    return Math.max(0,Math.floor((today-start.getTime())/86400000)+1);
+  }
   function usedDayCount(state, now = Date.now()) {
     let earliest = Infinity;
     for (const item of state && Array.isArray(state.memos) ? state.memos : []) {
@@ -585,7 +592,7 @@
     }
     return (explicit||first||plain(caption)||'无标题文稿').slice(0,80);
   }
-  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
+  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MemoCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

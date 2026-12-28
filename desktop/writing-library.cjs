@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const {createHash}=require('node:crypto');
+const draftToken=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const {FileStore}=require('./file-store.cjs');
 const SESSION=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 async function entries(directory){
@@ -38,7 +40,7 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
         const chapter=typeof edit?.chapter==='string'&&edit.chapter!==title?edit.chapter.slice(0,56):'';
         const near=typeof edit?.snippet==='string'?edit.snippet.slice(0,100):'';
         const summary=[chapter,near.replace(chapter,'').replace(title,'').trim()||draft.content.replace(title,'').trim().slice(-80)].filter(Boolean).join(' · ');
-        rows.push({id,kind,baseId:draft.base?.id||'',title,summary,content:draft.content,updated:new Date(at).toISOString(),draft:true,longMode:!!(draft.longMode||draft.startLong||draft.promote||draft.base&&isDocument(draft.base))});
+        rows.push({id,kind,baseId:draft.base?.id||'',title,summary,content:draft.content,updated:new Date(at).toISOString(),draft:true,discardToken:draftToken(draft),longMode:!!(draft.longMode||draft.startLong||draft.promote||draft.base&&isDocument(draft.base))});
       }catch{failed++;}
     };
     await addDraft(()=>store.readComposeDraft(),'compose','',path.join(store.directory,'compose-draft.json'));
@@ -81,4 +83,19 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
   })};
 
 }
-module.exports={listWriting,SESSION};
+async function discardWritingDraft(store,kind,id,token){
+  if(typeof id!=='string'||typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token))throw Error('草稿标识无效');
+  if(kind==='note'){
+    const current=await store.readNoteDraft(id);
+    if(!current||draftToken(current)!==token||!await store.clearNoteDraftIfMatches(id,current))throw Error('草稿已变化，请刷新后再试');
+    return true;
+  }
+  if(kind==='compose'&&(id===''||SESSION.test(id))){
+    const target=id?new FileStore(path.join(store.directory,'compose-drafts',id)):store;
+    const current=await target.readComposeDraft();
+    if(!current||draftToken(current)!==token||!await target.discardComposeDraftIfMatches(current))throw Error('草稿已变化，请刷新后再试');
+    return true;
+  }
+  throw Error('草稿类型无效');
+}
+module.exports={listWriting,SESSION,discardWritingDraft};

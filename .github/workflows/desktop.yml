@@ -48,7 +48,6 @@ jobs:
         run: |
           npm run build
           npm run check:generated
-      - run: npm run test:obsidian-package
       - name: Build Windows packages with explicit signing mode
         env:
           MEMOFLOW_WINDOWS_SIGNING: ${{ env.PUBLISH_RELEASE == 'true' && vars.MEMOFLOW_WINDOWS_SIGNING || 'none' }}

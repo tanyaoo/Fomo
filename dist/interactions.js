@@ -125,7 +125,7 @@
       close.id = "dismissToast";
       close.type = "button";
       close.setAttribute("aria-label", "\u5173\u95ED\u63D0\u793A");
-      close.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg>';
+      close.innerHTML = window.memoIcons.close;
       close.onclick = hide;
       root.append(close);
       root.hidden = false;
@@ -1140,7 +1140,6 @@
         const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");
         star.setAttribute("aria-pressed", String(!!m.starred));
         if (window.memoDesktop) add(menu, "float", "\u52A0\u5165\u6D6E\u7A97");
-        add(menu, "insight", "AI \u6D1E\u5BDF");
         add(menu, "related", "\u76F8\u5173\u7B14\u8BB0");
         add(menu, "copy-link", "\u590D\u5236\u94FE\u63A5");
         add(menu, "annotate", "\u6279\u6CE8");
@@ -1536,222 +1535,6 @@
       $2("#memos").scrollTop = origin.scroll;
       window.scrollTo({ left: origin.left, top: origin.top, behavior: "instant" });
     }
-    function insightMarkdown(text) {
-      const lines = esc(String(text || "")).split("\n");
-      let html = "", list = "";
-      const close = () => {
-        if (list) {
-          html += `</${list}>`;
-          list = "";
-        }
-      };
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line) {
-          close();
-          continue;
-        }
-        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-        if (heading) {
-          close();
-          const level = Math.min(5, heading[1].length + 1);
-          html += `<h${level}>${heading[2].replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</h${level}>`;
-          continue;
-        }
-        const bullet = /^[-*]\s+(.*)$/.exec(line);
-        if (bullet) {
-          if (list !== "ul") {
-            close();
-            list = "ul";
-            html += "<ul>";
-          }
-          html += `<li>${bullet[1].replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</li>`;
-          continue;
-        }
-        const ordered = /^\d+[.)]\s+(.*)$/.exec(line);
-        if (ordered) {
-          if (list !== "ol") {
-            close();
-            list = "ol";
-            html += "<ol>";
-          }
-          html += `<li>${ordered[1].replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</li>`;
-          continue;
-        }
-        close();
-        html += `<p>${line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>")}</p>`;
-      }
-      close();
-      return html;
-    }
-    const INSIGHT_HISTORY_KEY = "fomo-ai-insight-history";
-    function saveInsightHistory(entry) {
-      try {
-        const list = JSON.parse(localStorage.getItem(INSIGHT_HISTORY_KEY) || "[]");
-        const record = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: (/* @__PURE__ */ new Date()).toISOString(), ...entry };
-        const next = [record, ...list].filter((item) => item && item.content).slice(0, 20);
-        localStorage.setItem(INSIGHT_HISTORY_KEY, JSON.stringify(next));
-      } catch {
-      }
-    }
-    function openMemoInsight(m, related = [], options2 = {}) {
-      if (!m || m.deleted) return;
-      if (!window.memoDesktop?.aiComplete) {
-        api.toast("AI \u6D1E\u5BDF\u4EC5\u5728\u684C\u9762\u7248\u53EF\u7528");
-        return;
-      }
-      const started = Date.now();
-      const notes = [m, ...related.filter((note2) => note2 && note2.id !== m.id && !note2.deleted)];
-      const title2 = options2.title || (notes.length > 1 ? "\u76F8\u5173\u7B14\u8BB0\u6D1E\u5BDF" : "\u7B14\u8BB0\u6D1E\u5BDF");
-      api.modal(title2, `<section class="memo-insight-sheet" data-insight-memo="${esc(m.id)}">
-      <div class="insight-execution">
-        <div class="step-list insight-steps" id="insightSteps" aria-live="polite">
-          <div data-step="collect" class="step-item is_start is-active"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">\u6B63\u5728\u6536\u96C6\u7B14\u8BB0..</strong></div></div>
-          <div data-step="think" class="step-item is_start"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">\u6D1E\u5BDF\u601D\u8003\u4E2D...</strong></div></div>
-          <div data-step="report" class="step-item"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">\u751F\u6210\u6D1E\u5BDF\u62A5\u544A</strong></div></div>
-        </div>
-        <div id="insightResult" class="insight-result" hidden></div>
-        <div id="insightError" class="insight-error" hidden><h3>\u83B7\u53D6\u7B14\u8BB0\u6D1E\u5BDF\u65F6\u53D1\u751F\u9519\u8BEF</h3><p>\u6362\u4E00\u4E2A\u7B14\u8BB0\u8BD5\u8BD5\u5427</p><p class="insight-error-detail"></p><button id="insightRetry" type="button">\u518D\u8BD5\u4E00\u6B21</button></div>
-      </div>
-    </section>`);
-      const dialog = $2("#dialog");
-      dialog.classList.add("memo-insight-dialog");
-      let closed = false, activeRequestId = "";
-      const timers = [];
-      const finish = () => {
-        for (const timer of timers) clearTimeout(timer);
-        dialog.classList.remove("memo-insight-dialog");
-      };
-      const onClose = () => {
-        if (dialog.open) return;
-        dialog.removeEventListener("close", onClose);
-        closed = true;
-        if (activeRequestId) window.memoDesktop.aiCancel?.(activeRequestId);
-        finish();
-      };
-      dialog.addEventListener("close", onClose);
-      const steps = [...document.querySelectorAll("#insightSteps [data-step]")];
-      let activeStep = 0;
-      const setStep = (index, state) => {
-        if (state === "active") activeStep = index;
-        steps.forEach((step, i) => {
-          step.classList.toggle("is-active", i === index && state === "active");
-          step.classList.toggle("is-complete", i < index || i === index && state === "complete");
-          step.classList.toggle("is-error", i === index && state === "error");
-        });
-      };
-      setStep(0, "active");
-      timers.push(setTimeout(() => {
-        if (!closed && activeStep === 0) setStep(1, "active");
-      }, 700));
-      const records = notes.map((note2, index) => {
-        const content = String(note2.content || "").trim().slice(0, 2e4), tags = MemoCore.tagsOf(content).map((tag) => "#" + tag).join(" ");
-        return `\u7B14\u8BB0 ${index + 1}
-\u65E5\u671F\uFF1A${note2.created.slice(0, 10)}
-\u6807\u7B7E\uFF1A${tags || "\u65E0"}
-\u6B63\u6587\uFF1A
-${content}`;
-      }).join("\n\n");
-      const memory = window.FomoAiMemory?.context?.() || "";
-      const prompt = `\u8BF7\u57FA\u4E8E\u4E0B\u9762 ${notes.length} \u6761\u76F8\u5173\u7B14\u8BB0\u751F\u6210\u4E00\u4EFD\u4E2D\u6587\u6D1E\u5BDF\u62A5\u544A\u3002\u4E0D\u8981\u7F16\u9020\u7B14\u8BB0\u91CC\u6CA1\u6709\u7684\u4E8B\u5B9E\u3002\u4E0D\u8981\u9010\u6761\u590D\u8FF0\uFF0C\u91CD\u70B9\u5BFB\u627E\u5B83\u4EEC\u4E4B\u95F4\u7684\u5171\u540C\u4E3B\u9898\u3001\u77DB\u76FE\u4E0E\u53EF\u7EE7\u7EED\u8FFD\u95EE\u7684\u65B9\u5411\u3002${options2.focus ? `
-
-\u91CD\u70B9\u89C6\u89D2\uFF1A${options2.focus}` : ""}${memory ? `
-
-${memory}` : ""}
-
-${records.slice(0, 6e4)}`;
-      const resultBox = $2("#insightResult");
-      let streamed = "";
-      const paint = (text) => {
-        if (closed) return;
-        const thinking = steps[1].querySelector(".step-title");
-        if (thinking) thinking.textContent = `\u5DF2\u5B8C\u6210\u6D1E\u5BDF\u601D\u8003\uFF08${Math.max(1, Math.round((Date.now() - started) / 1e3))} \u79D2\uFF09`;
-        setStep(2, "active");
-        resultBox.hidden = false;
-        resultBox.innerHTML = `<div class="insight-result-head"><div class="insight-title">\u6D1E\u5BDF\u62A5\u544A</div><span>\u6B63\u5728\u751F\u6210\u2026</span></div><div class="insight-content">${insightMarkdown(text)}</div><p class="insight-disclaimer">AI \u751F\u6210\u5185\u5BB9\u4EC5\u4F9B\u53C2\u8003</p>`;
-      };
-      const showInsightError = (message) => {
-        for (const timer of timers) clearTimeout(timer);
-        setStep(activeStep, "error");
-        const errorBox = $2("#insightError"), title3 = errorBox.querySelector("h3"), copy = errorBox.querySelector("p"), detail = errorBox.querySelector(".insight-error-detail"), retry = $2("#insightRetry");
-        errorBox.hidden = false;
-        const configurationIssue = /API Key|AI 尚未启用|启用 AI 服务|加密保存/.test(message) && typeof api.openSettings === "function";
-        title3.textContent = "\u83B7\u53D6\u7B14\u8BB0\u6D1E\u5BDF\u65F6\u53D1\u751F\u9519\u8BEF";
-        copy.textContent = "\u6362\u4E00\u4E2A\u7B14\u8BB0\u8BD5\u8BD5\u5427";
-        detail.textContent = message;
-        detail.hidden = !configurationIssue;
-        retry.textContent = configurationIssue ? "\u6253\u5F00 Fomo AI \u8BBE\u7F6E" : "\u518D\u8BD5\u4E00\u6B21";
-        retry.onclick = async () => {
-          if (configurationIssue) {
-            dialog.close();
-            try {
-              await api.openSettings();
-              requestAnimationFrame(() => {
-                $2("#tabAi")?.click();
-                $2("#aiTabSettings")?.click();
-              });
-            } catch (error) {
-              api.toast(error.message);
-            }
-            return;
-          }
-          dialog.close();
-          openMemoInsight(m, related, options2);
-        };
-      };
-      (async () => {
-        try {
-          const status = await window.memoDesktop.aiSettings?.();
-          if (status && status.enabled !== true) throw Error("Fomo AI \u5C1A\u672A\u542F\u7528\u3002\u8BF7\u5728\u8BBE\u7F6E \u2192 Fomo AI \u2192 \u8BBE\u7F6E\u4E2D\u5F00\u542F\u670D\u52A1\u3002");
-          if (status && (!status.hasKey || status.keyUsable === false)) throw Error(status.hasKey ? "\u5DF2\u4FDD\u5B58\u7684 API Key \u65E0\u6CD5\u8BFB\u53D6\u3002\u8BF7\u5728\u8BBE\u7F6E \u2192 Fomo AI \u2192 \u8BBE\u7F6E\u4E2D\u91CD\u65B0\u586B\u5199\u3002" : "\u5C1A\u672A\u914D\u7F6E DeepSeek API Key\u3002\u8BF7\u5728\u8BBE\u7F6E \u2192 Fomo AI \u2192 \u8BBE\u7F6E\u4E2D\u586B\u5199\u3002");
-          setStep(1, "active");
-          const payload = { temperature: 0.4, maxTokens: 1200, messages: [
-            { role: "system", content: "\u4F60\u662F Fomo \u7684\u7B14\u8BB0\u6D1E\u5BDF\u52A9\u624B\u3002\u57FA\u4E8E\u7528\u6237\u9009\u4E2D\u7684\u7B14\u8BB0\uFF0C\u5199\u4E00\u4EFD\u7B80\u6D01\u3001\u5177\u4F53\u3001\u53EF\u7EE7\u7EED\u884C\u52A8\u7684\u4E2D\u6587\u6D1E\u5BDF\u62A5\u544A\u3002\u4F7F\u7528 Markdown\uFF1B\u5305\u542B\u4E3B\u9898\u3001\u503C\u5F97\u8FFD\u95EE\u7684\u95EE\u9898\u3001\u53EF\u6267\u884C\u7684\u4E0B\u4E00\u6B65\uFF0C\u4E0D\u8981\u6CDB\u6CDB\u800C\u8C08\u3002" },
-            { role: "user", content: prompt }
-          ] };
-          let result;
-          try {
-            if (window.memoDesktop.aiStreamRequest) {
-              const request = window.memoDesktop.aiStreamRequest(payload, (delta) => {
-                if (closed) return;
-                streamed += delta;
-                paint(streamed);
-              });
-              activeRequestId = request.requestId;
-              result = await request.result;
-            } else if (window.memoDesktop.aiStream) {
-              activeRequestId = "stream";
-              result = await window.memoDesktop.aiStream(payload, (delta) => {
-                if (closed) return;
-                streamed += delta;
-                paint(streamed);
-              });
-            } else result = await window.memoDesktop.aiComplete(payload);
-          } catch (error) {
-            if (closed) throw error;
-            if (streamed || !window.memoDesktop.aiComplete) throw error;
-            setStep(1, "active");
-            if (window.memoDesktop.aiCompleteRequest) {
-              const request = window.memoDesktop.aiCompleteRequest(payload);
-              activeRequestId = request.requestId;
-              result = await request.result;
-            } else result = await window.memoDesktop.aiComplete(payload);
-          }
-          if (closed) return;
-          steps[1].querySelector(".step-title").textContent = `\u5DF2\u5B8C\u6210\u6D1E\u5BDF\u601D\u8003\uFF08${Math.max(1, Math.round((Date.now() - started) / 1e3))} \u79D2\uFF09`;
-          steps[2].querySelector(".step-title").textContent = "\u5DF2\u7ECF\u751F\u6210\u6D1E\u5BDF\u62A5\u544A";
-          setStep(2, "complete");
-          const seconds = Math.max(1, Math.round((Date.now() - started) / 1e3));
-          resultBox.hidden = false;
-          const report = String(result.content || "").replace(/^\s*#\s*(?:AI\s*)?洞察(?:报告)?\s*\n?/i, "").trim();
-          saveInsightHistory({ memoId: m.id, title: title2, content: report, count: notes.length, focus: options2.focus || "" });
-          resultBox.innerHTML = `<div class="insight-result-head"><div class="insight-title">\u6D1E\u5BDF\u62A5\u544A</div><span>\u5B8C\u6210\u6D1E\u5BDF\uFF08${seconds} \u79D2\uFF09</span></div><div class="insight-content">${insightMarkdown(report)}</div><p class="insight-disclaimer">AI \u751F\u6210\u5185\u5BB9\u4EC5\u4F9B\u53C2\u8003</p>`;
-        } catch (error) {
-          if (closed) return;
-          showInsightError(String(error?.message || error));
-        }
-      })();
-    }
     function openDetail(id, tab = "auto", back = false, restore = null) {
       if (detailEditSession && api.editingId()) {
         api.toast("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u5F53\u524D\u7F16\u8F91");
@@ -1794,7 +1577,7 @@ ${records.slice(0, 6e4)}`;
         ${m.deleted ? '<p class="detail-source-status" id="detailTrashStatus">\u7B14\u8BB0\u4F4D\u4E8E\u56DE\u6536\u7AD9\uFF0C\u6062\u590D\u540E\u53EF\u7EE7\u7EED\u7F16\u8F91\u3002</p>' : ""}
         <div class="memo-content">${api.rich(m)}</div>
         <div class="detail-images">${m.images.map((src, i) => `<button data-detail-image="${i}" aria-label="\u67E5\u770B\u56FE\u7247 ${i + 1}"><img src="${src}" alt="\u7B14\u8BB0\u56FE\u7247 ${i + 1}"></button>`).join("")}</div>${m.audio ? `<audio class="detail-audio" controls preload="metadata" src="${m.audio}" aria-label="\u7B14\u8BB0\u8BED\u97F3"></audio>` : ""}${m.video ? `<video class="detail-video" controls preload="metadata" src="${m.video}" aria-label="\u7B14\u8BB0\u89C6\u9891"></video>` : ""}
-        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="\u5F53\u524D\u7B14\u8BB0\u64CD\u4F5C" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>\u5206\u4EAB</button>${!m.deleted ? '<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>\u7F16\u8F91</button>' : ""}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>\u590D\u5236</button><hr>${window.memoDesktop ? '<button id="detailWindow">\u65B0\u7A97\u53E3\u6253\u5F00</button>' : ""}${!m.deleted ? '<button id="detailPin">' + (m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876") + '</button><button id="detailFloat">\u52A0\u5165\u6D6E\u7A97</button>' : ""}${window.memoDesktop ? '<button id="detailInsight">AI \u6D1E\u5BDF</button>' : ""}<button id="detailRelated">\u76F8\u5173\u7B14\u8BB0</button><button id="detailCopyLink">\u590D\u5236\u94FE\u63A5</button>${!m.deleted ? '<button id="detailAnnotate">' + (api.legacyDraft(id) ? "\u6062\u590D\u6279\u6CE8\u8349\u7A3F" : "\u6279\u6CE8") + "</button>" : ""}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">\u66F4\u591A ${icon2("next").replace('class="bi ', 'class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C" hidden><button id="detailHistory">\u5386\u53F2\u7248\u672C</button>${!m.deleted ? '<button id="detailChangeDate">\u4FEE\u6539\u65E5\u671F</button>' : ""}</div>${!m.deleted ? '<button id="detailDelete" class="danger">\u5220\u9664</button>' : ""}<div class="menu-meta"><span>\u5B57\u6570\u7EDF\u8BA1: ${api.wordCount(m)}</span><span>\u7F16\u8F91\u4E8E ${esc(menuEditedDate(m.updated || m.created))}</span></div></div>
+        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="\u5F53\u524D\u7B14\u8BB0\u64CD\u4F5C" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>\u5206\u4EAB</button>${!m.deleted ? '<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>\u7F16\u8F91</button>' : ""}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>\u590D\u5236</button><hr>${window.memoDesktop ? '<button id="detailWindow">\u65B0\u7A97\u53E3\u6253\u5F00</button>' : ""}${!m.deleted ? '<button id="detailPin">' + (m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876") + '</button><button id="detailFloat">\u52A0\u5165\u6D6E\u7A97</button>' : ""}<button id="detailRelated">\u76F8\u5173\u7B14\u8BB0</button><button id="detailCopyLink">\u590D\u5236\u94FE\u63A5</button>${!m.deleted ? '<button id="detailAnnotate">' + (api.legacyDraft(id) ? "\u6062\u590D\u6279\u6CE8\u8349\u7A3F" : "\u6279\u6CE8") + "</button>" : ""}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">\u66F4\u591A ${icon2("next").replace('class="bi ', 'class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C" hidden><button id="detailHistory">\u5386\u53F2\u7248\u672C</button>${!m.deleted ? '<button id="detailChangeDate">\u4FEE\u6539\u65E5\u671F</button>' : ""}</div>${!m.deleted ? '<button id="detailDelete" class="danger">\u5220\u9664</button>' : ""}<div class="menu-meta"><span>\u5B57\u6570\u7EDF\u8BA1: ${api.wordCount(m)}</span><span>\u7F16\u8F91\u4E8E ${esc(menuEditedDate(m.updated || m.created))}</span></div></div>
         <div id="annotationList"></div>
         </article>
         </div>
@@ -1985,14 +1768,6 @@ ${records.slice(0, 6e4)}`;
             $2("#detailRelatedMore")?.focus({ preventScroll: true });
           };
         }
-        if (current === "similar" && visibleNotes.length && window.memoDesktop) {
-          content.insertAdjacentHTML("beforeend", '<div class="ai-related-action"><button id="aiRelatedInsight" type="button">AI \u6D1E\u5BDF</button><span>\u8BA9 AI \u628A\u8FD9\u7EC4\u7B14\u8BB0\u653E\u5728\u4E00\u8D77\u770B</span></div>');
-          $2("#aiRelatedInsight").onclick = () => {
-            const related2 = visibleNotes.filter((note2) => note2 && !note2.deleted);
-            $2("#dialog").close();
-            openMemoInsight(m, related2);
-          };
-        }
         if (!visibleNotes.length) emptyNote(content, "\u6682\u65E0\u7B26\u5408\u6761\u4EF6\u7684\u76F8\u5173\u7B14\u8BB0\u3002");
         for (const item of visibleNotes) content.insertAdjacentHTML("beforeend", relationCard(item));
         attachRelationLinks();
@@ -2084,10 +1859,6 @@ ${records.slice(0, 6e4)}`;
         }
       });
       $2("#detailShare").onclick = () => shareFromDetail(m);
-      $2("#detailInsight")?.addEventListener("click", () => {
-        $2("#dialog").close();
-        openMemoInsight(m);
-      });
       $2("#detailHistory").onclick = () => showHistory(id);
       $2("#detailCopy").onclick = () => copyValue(memoCopyText(m), memoCopyHTML(m));
       $2("#detailWindow")?.addEventListener("click", () => openWindow(id, false));
@@ -2400,7 +2171,7 @@ ${records.slice(0, 6e4)}`;
       drawSelection();
     }
     function drawSelection() {
-      const selectable = !["insight", "stats", "find"].includes(api.view());
+      const selectable = api.view() !== "find";
       $2("#multiSelect").hidden = !selectable;
       if (!selectable) {
         selecting = false;
@@ -2429,7 +2200,6 @@ ${records.slice(0, 6e4)}`;
       });
     }
     function beginSelection(id) {
-      if (["insight", "stats"].includes(api.view())) return;
       context = api.context();
       selecting = true;
       if (id) selected.add(id);
@@ -2653,7 +2423,6 @@ ${records.slice(0, 6e4)}`;
       finishDetailEdit,
       openDetail,
       openDatePicker,
-      openMemoInsight,
       showRelated,
       showSimilar,
       chooseRelation,
@@ -2669,10 +2438,6 @@ ${records.slice(0, 6e4)}`;
         }
         if (action === "copy-link") {
           await copyReference(m);
-          return true;
-        }
-        if (action === "insight") {
-          openMemoInsight(m);
           return true;
         }
         if (action === "related") {

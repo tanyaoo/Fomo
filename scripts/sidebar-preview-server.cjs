@@ -7,11 +7,15 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { FileStore } = require('../desktop/file-store.cjs');
+const { developmentProfile, validateDevelopmentDirectory } = require('../desktop/development-profile.cjs');
 const Core = require('../dist/core.js');
 const { PreviewState } = require('./sidebar-preview-state.cjs');
 
 const root = path.resolve(__dirname, '..');
-const profileDirectory = process.env.MEMOFLOW_DATA_DIR ? path.resolve(process.env.MEMOFLOW_DATA_DIR) : path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Fomo');
+const appData = process.env.APPDATA || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support') :
+  process.platform === 'win32' ? path.join(os.homedir(), 'AppData', 'Roaming') :
+    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'));
+const profileDirectory = developmentProfile({ appData, project: root, configuredDirectory: process.env.MEMOFLOW_DATA_DIR });
 const token = randomBytes(24).toString('hex');
 let port = 0;
 let store;
@@ -80,6 +84,7 @@ async function currentStore() {
     if (config) directory = config.directory;
   }
   const resolved = path.resolve(directory);
+  validateDevelopmentDirectory(appData, resolved);
   if (!store || storeDirectory !== resolved) {
     store = new FileStore(resolved);
     storeDirectory = resolved;

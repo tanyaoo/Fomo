@@ -161,10 +161,11 @@
 .fomo-shell.note-window{height:100dvh;overflow:hidden}.note-window-toolbar{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line);gap:10px;min-height:58px}.note-window-toolbar strong{font-size:14px}.note-window-toolbar>div{display:flex;gap:7px}.note-window-toolbar button{border:1px solid var(--line);padding:5px 10px;border-radius:6px;font-size:12px}.note-window-toolbar [aria-pressed=true]{background:var(--green-pale);color:var(--green-dark)}.note-window-content{height:calc(100dvh - 59px);overflow:auto;padding:18px 20px 30px}.note-window-content>time{display:block;font-size:12px;color:var(--muted);margin-bottom:14px}.note-window-content #noteWindowStatus{font-size:12px;color:var(--muted)}
 
 #scopebar:not([hidden]){display:flex;align-items:center;flex:none;gap:3px;padding:4px 0 12px;flex-wrap:wrap}
+#scopebar.content-scope:not([hidden]){padding:8px 0 3px}
 #scopebar button{border-radius:7px;font-size:13px;height:30px;padding:0 11px;display:flex;align-items:center;gap:6px;color:var(--muted)}
 #scopebar button:hover,.docline:hover{background:#87978d10}#scopebar .on{color:#245337;background:#dfefe3;font-weight:600}.dark #scopebar .on{background:#264132;color:#c2edcc}
 #scopebar .createDoc{background:#438459;color:white;margin-left:auto}#scopebar .createDoc:hover{background:#38774d}#scopebar .createDoc svg{width:15px;height:15px}
-.documentList #composer:not(dialog *),.documentList #searchComposerHint,.documentList #sortButton,.documentList #aiFindFab{display:none!important}
+.documentLibrary #composer:not(dialog *),.documentLibrary #searchComposerHint,.documentLibrary #sortButton,.documentLibrary #aiFindFab{display:none!important}
 body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .writing-sources{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 9px;color:var(--muted);font-size:13px}
 #filterBar .writing-sources{padding:0;gap:12px}
@@ -174,21 +175,28 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .local-add{color:var(--green);font-size:13px;padding:8px}
 .local-matches{margin-top:10px}
 .docline.resume-line{background:#43845b0e;border-radius:10px;border:0;margin-bottom:4px}
-.doc-open .resume-meta{display:block;color:#397354;font-size:12px;margin-bottom:5px;font-weight:500;font-variant-numeric:tabular-nums}
+.doc-open .resume-meta{display:block;color:#397354;font-size:12px;font-weight:500;line-height:18px;font-variant-numeric:tabular-nums}
 .dark .doc-open .resume-meta{color:#95caa4}
-.docline{display:flex;align-items:center;border-bottom:1px solid #90998d32;padding:0 4px}
-.doc-open{display:flex;align-items:center;padding:17px 6px;flex:1;min-width:0;text-align:left;gap:15px;color:inherit}
-.doc-open>svg{width:21px;height:21px;color:#628770;flex:none}.doc-open span{min-width:0;flex:1}
-.doc-open strong,.doc-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doc-open small,.doc-open time{font-size:13px;opacity:.66;font-weight:400}
-.doc-open small{margin-top:6px}.doc-open strong{font-size:16px;font-weight:600}
+/* Title, date and actions share the first baseline; summary gets a full second line. */
+.docline{display:flex;align-items:flex-start;gap:2px;border-bottom:1px solid #90998d32;padding:7px 4px}
+.doc-open{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;padding:5px 8px 6px;flex:1;min-width:0;text-align:left;gap:12px;color:inherit}
+.doc-open>svg{width:17px;height:17px;margin-top:2px;color:#628770}
+.doc-copy{display:grid;min-width:0;gap:4px}
+.doc-title-row{display:flex;align-items:baseline;min-width:0;gap:12px}
+.doc-open strong,.doc-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.doc-open small,.doc-open time{font-size:13px;color:var(--muted);font-weight:400;line-height:20px}
+.doc-open small{margin:0}
+.doc-open strong{flex:1;font-size:15px;font-weight:600;line-height:22px}
+.doc-open time{flex:none;min-width:8ch;text-align:end;white-space:nowrap;font-size:12px;line-height:22px;font-variant-numeric:tabular-nums}
 .docfav{display:grid;place-items:center;width:34px;height:34px;color:#929692}
-.docfav svg{width:16px;height:16px}.docfav.chosen svg{color:#c28d33;fill:currentColor}
+.docline .docdiscard:hover{color:var(--danger,#b24d48)}
+.docfav svg{width:16px;height:16px}.docfav.chosen svg{color:#c28d33}.docfav.chosen svg>g{fill:currentColor}
 .fomo-shell #memos .memo .memo-head-right .expand-note{width:25px;height:25px;display:grid;place-items:center;opacity:.7}
 .fomo-shell #memos .expand-note svg{width:15px;height:15px}.expand-note:hover{background:#739f7621;border-radius:5px;color:#367e50}
-@media(max-width:650px){.doc-open time{display:none}#scopebar button{padding:0 7px;font-size:12px}.doc-open{gap:8px}#scopebar .createDoc{padding:0 9px}}
+@media(max-width:650px){#scopebar button{padding:0 7px;font-size:12px}.doc-open{gap:8px}#scopebar .createDoc{padding:0 9px}}
+@media(max-width:480px){.doc-title-row{flex-wrap:wrap;gap:0 8px}.doc-title-row strong{flex:1 1 100%}.doc-open time{line-height:16px;text-align:left;min-width:0}.doc-copy{gap:3px}.doc-open{padding-inline:6px}.docline{padding-inline:0}}
 
-.documentList .composer-snapshot{display:none!important}
+.documentLibrary .composer-snapshot{display:none!important}
 .docback{display:grid;place-items:center;width:30px;height:34px;color:var(--muted);opacity:0}
 .docline:hover .docback,.docline:focus-within .docback{opacity:1}
 .docback svg{width:15px;height:15px}
@@ -219,26 +227,37 @@ body.writing-enabled #editorExpandBtn svg{opacity:.85}
 body.writing-enabled #composer:has(#editorExpandWrap:not([hidden])) #editor{padding-right:28px}
 body.writing-enabled #scopebar button:not(.createDoc,.on){color:#57645e}
 body.writing-enabled.dark #scopebar button:not(.createDoc,.on){color:#b7c0bc}
-body.writing-enabled #memos .memo:not(:hover,:focus-within) .expand-note:not(.is-document){opacity:0}
 
 /* Focused desktop workspace */
+/* Keep capture, search and the library on the same reading-width grid. */
+body.writing-enabled[data-view=all] .app-shell > .main,
+body.writing-enabled[data-view=tag] .app-shell > .main{
+ width:100%;max-width:720px;margin-inline:auto;
+}
+/* The note feed uses more of the available canvas, while documents keep their reading-width grid. */
+body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
+ max-width:860px;
+}
+@media(min-width:781px){
+ body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
+  width:calc(100% - 40px);
+ }
+ body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
+  width:calc(100% - 16px);
+ }
+}
+
 body.writing-enabled #sidebar .nav-all-row > button[data-view=all]{display:none}
-body.writing-enabled #sidebar .focus-activity summary{padding-inline-start:22px}
 body.writing-enabled #sidebar :is(.focus-notes,.docs-entry > button){width:100%}
 body.writing-enabled #sidebar .nav-all-row{position:relative}
 body.writing-enabled #sidebar .nav-all-row .focus-notes{padding-inline-end:34px}
-body.writing-enabled #sidebar .focus-review{margin-top:8px}
-body.writing-enabled #sidebar .focus-review summary{list-style:none;cursor:pointer}
-body.writing-enabled #sidebar .focus-review summary::-webkit-details-marker{display:none}
-body.writing-enabled #sidebar .focus-review > button{padding-inline-start:22px}
-body.writing-enabled #sidebar .focus-review svg{width:15px;height:15px;flex:none}
 body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within){
  min-height:0;height:auto;
 }
 body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within) #editor{
  min-height:28px;height:auto;
 }
-body.writing-enabled .main > #composer:not(.is-focused,.is-expanded,.has-draft):not(:focus-within) .composer-bottom{display:none}
+body.writing-enabled .main > #composer .format-tools{opacity:1}
 body.writing-enabled #scopebar :is(.docmore,.createDoc){min-height:32px}
 body.writing-enabled #scopebar .docmore,.docline :is(.docmore,.docfav){
  display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border-radius:7px;color:var(--muted)
@@ -247,7 +266,5 @@ body.writing-enabled #scopebar .docmore,.docline :is(.docmore,.docfav){
 body.writing-enabled .docline :is(.docmore,.docfav):hover{background:var(--hover);color:var(--text)}
 body.writing-enabled .docline .docfav.chosen svg{color:var(--green-dark);fill:currentColor}
 .writing-actions.docs-entry-menu{margin:0}
-.writing-actions button{display:flex;align-items:center;gap:8px;min-height:32px}
 .writing-actions button.danger{color:var(--danger,#ad4339)}
 @media(max-width:460px){body.writing-enabled #scopebar{gap:2px}body.writing-enabled #scopebar button{padding-inline:6px}body.writing-enabled #scopebar .docmore{padding:0}}
-body.writing-enabled #sidebar :is(.focus-review,.focus-activity):not([open]) > :not(summary){display:none}

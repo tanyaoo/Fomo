@@ -1,22 +1,7 @@
-// Original, deliberately light 16-unit chrome glyphs. Shared by short and long writing windows.
-const writingHeaderPaths={
-  more:'<g class="writing-chrome-fill"><circle cx="3.5" cy="8" r=".85"/><circle cx="8" cy="8" r=".85"/><circle cx="12.5" cy="8" r=".85"/></g>',
-  save:'<path d="M3.5 2.5h7l2 2v8.2a.8.8 0 0 1-.8.8H4.3a.8.8 0 0 1-.8-.8V2.5Z"/><path d="M5.6 2.5v3.4h4.8V2.8M5.7 13.5v-4h4.6v4"/>',
-  read:'<path d="M1.6 8S4.2 4.1 8 4.1s6.4 3.9 6.4 3.9-2.6 3.9-6.4 3.9S1.6 8 1.6 8Z"/><circle cx="8" cy="8" r="1.65"/>',
-  edit:'<path d="m3 10.4 7.5-7.5 2.6 2.6-7.5 7.5-3.2.6.6-3.2ZM9.2 4.2l2.6 2.6"/>',
-  compactWriting:'<path d="m3.1 12.9 4.1-4.1M7.2 12V8.8H4M12.9 3.1 8.8 7.2M8.8 4v3.2H12"/>',
-  expandWriting:'<path d="m3 13 4.5-4.5M3 9.5V13h3.5M13 3 8.5 7.5M9.5 3H13v3.5"/>',
-  plus:'<path d="M3 8h10M8 3v10"/>',
-  pin:'<path d="M5 2.8h6l-.6 4 1.4 1.6v1H4.2v-1l1.4-1.6ZM8 9.4v4"/>',
-  window:'<rect x="2.7" y="3.3" width="10.6" height="9.4" rx="1"/><path d="M2.8 6h10.4"/>',
-  minimize:'<path d="M3 8h10"/>',
-  maximize:'<rect x="3.4" y="3.4" width="9.2" height="9.2" rx=".8"/>',
-  restoreWindow:'<path d="M6 3.2h6.8V10M3.2 6h7v6.8h-7z"/>',
-  close:'<path d="m4 4 8 8M12 4l-8 8"/>'
-};
+// Common vector source; native chrome retains its smaller visual size and hit targets.
 export function writingHeaderIcon(name){
- const content=writingHeaderPaths[name];
- return content?`<svg class="writing-chrome-icon" data-chrome-icon="${name}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${content}</svg>`:window.memoIcons[name]||'';
+ const glyph=window.memoIcons[name]||'';
+ return glyph.replace('class="fomo-ui-icon"', 'class="fomo-ui-icon writing-chrome-icon" data-chrome-icon="'+name+'"');
 }
 export const writingSaveIcon=writingHeaderIcon('save');
 

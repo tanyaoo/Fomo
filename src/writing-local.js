@@ -1,7 +1,6 @@
 import {readPreference,updatePreference} from './writing-preferences.js';
 import {fromMarkdown,toMarkdown} from './writing-markdown.cjs';
 import {setWritingSaveStatus} from './writing-save-status.js';
-import {writingSaveIcon} from './writing-window-controls.js';
 
 export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,enabled}){
   const $=selector=>document.querySelector(selector);
@@ -34,28 +33,22 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   switcher.onclick=pickRecent;
   const saveButton=document.createElement('button');
-  saveButton.id='saveFile';saveButton.className='writing-save-button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
-  saveButton.innerHTML=writingSaveIcon;
+  saveButton.id='saveFile';saveButton.type='button';saveButton.title='保存到磁盘（Ctrl+S）';saveButton.setAttribute('aria-label','保存到磁盘');
+  saveButton.innerHTML='保存到磁盘<kbd>Ctrl+S</kbd>';
   const tools=$('.writing-window-tools');
-  tools.after(saveButton);
   const fileStatus=document.createElement('button');
   fileStatus.id='fileSaveStatus';fileStatus.type='button';fileStatus.className='writing-save-status';fileStatus.hidden=true;
   tools.before(fileStatus);
   const menu=document.createElement('div');menu.className='writing-menu-group file-actions';
   menu.innerHTML='<button id="saveAsFile">另存为…<kbd>Ctrl+Shift+S</kbd></button><button id="moveFile">重命名或移动…</button><button id="reloadFile">重新读取</button>';
+  menu.prepend(saveButton);
   const stats=document.createElement('span');stats.className='writing-menu-stat file-stats';
   tools.append(menu,stats);
   const dialogs=document.createElement('div');
   dialogs.className='file-dialogs';
   dialogs.innerHTML="<dialog id=\"folderDialog\"><form method=\"dialog\"><strong>新建文件夹</strong><input id=\"folderName\" required placeholder=\"文件夹名称\" aria-label=\"文件夹名称\"><div class=\"row\"><button formnovalidate value=\"cancel\">取消</button><button value=\"ok\" class=\"primary\">创建</button></div></form></dialog>\n<dialog id=\"conflict\">\n  <h3>原文件已变化</h3><p id=\"reason\"></p>\n  <div id=\"versions\"><label>当前内容<textarea readonly></textarea></label><label>磁盘内容<textarea readonly></textarea></label></div>\n  <div class=\"row\"><button id=\"later\">继续编辑</button><button id=\"disk\">重新读取</button><button id=\"reconnect\">重新定位…</button><button id=\"copy\" class=\"primary\">另存为…</button></div>\n</dialog>";
   document.body.append(dialogs);
-  const icons={...window.memoIcons};
-  for(const [key,d] of Object.entries({
-    refresh:'M20 10a8 8 0 1 0 0 5 M20 4v6h-6',
-    file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h5',
-    folder:'M3 5h7l2 3h9v12H3z',
-    folderPlus:'M3 5h7l2 3h9v12H3z M9 14h6 M12 11v6'
-  }))icons[key]='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
+  const icons=window.memoIcons;
   for(const el of side.querySelectorAll('[data-icon]')){
     el.innerHTML=icons[el.dataset.icon];el.setAttribute('aria-label',el.title);
   }

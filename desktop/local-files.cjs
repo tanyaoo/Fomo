@@ -103,14 +103,6 @@ class LocalFiles {
     if(!same(resolved,file))throw Error('无法访问已重定向的路径，请重新选择');
     const data=await fs.realpath(this.dataDir());
     if(inside(data,file)||inside(this.dir,file))throw Error('此位置由 Fomo 管理，请另选文件或目录');
-    let folder=create||!(await fs.stat(file)).isDirectory()?path.dirname(file):file;
-    for(;;){
-      const key=hash(folder).slice(0,24);
-      try{await fs.access(path.join(data,'obsidian-sync-'+key+'.json'));throw Error('此目录已由 Fomo 同步管理');}
-      catch(error){if(error.code!=='ENOENT')throw error;}
-      if(folder===path.dirname(folder))break;
-      folder=path.dirname(folder);
-    }
     return resolved;
   }
   entry(file){
@@ -140,10 +132,21 @@ class LocalFiles {
         const at=Number.isFinite(edit?.at)?edit.at:(await fs.stat(file)).mtimeMs;
         const origin=row.parent||(row.path?path.basename(path.dirname(row.path)):'尚未选择保存位置');
         const summary=[origin,edit?.chapter,edit?.snippet].filter(s=>typeof s==='string'&&s).join(' · ').slice(0,170);
-        rows.push({id:row.id,kind:'local',title:row.name,summary,updated:new Date(at).toISOString(),draft:true});
+        rows.push({id:row.id,kind:'local',title:row.name,summary,updated:new Date(at).toISOString(),draft:true,discardToken:hash(JSON.stringify(draft))});
       }catch{ /* Keep unreadable drafts available for recovery in the file panel. */ }
     }
     return rows;
+  }
+  async discardRecovery(id,token,{active=false}={}){
+    if(typeof id!=='string'||typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token))throw Error('草稿标识无效');
+    const {recent,untitled}=await this.library();
+    const row=id==='new'&&untitled?{path:null}:recent.find(r=>r.id===id&&r.draft);
+    if(!row)throw Error('草稿已不存在，请刷新');
+    if(active&&this.current&&(row.path===null?this.current.file===null:this.current.file&&same(this.current.file,row.path)))throw Error('草稿正在编辑，请先关闭编辑器');
+    const file=this.draftPath(row.path),draft=await json(file,null);
+    if(!draft||typeof draft.text!=='string'||typeof draft.base!=='string'||typeof draft.version!=='string'||hash(JSON.stringify(draft))!==token)throw Error('草稿已变化，请刷新后再试');
+    await fs.unlink(file); // The original Markdown file is never touched.
+    return true;
   }
   async library(){
     const files=await fs.readdir(path.join(this.dir,'drafts')).catch(e=>{if(e.code==='ENOENT')return [];throw e;});

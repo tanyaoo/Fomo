@@ -760,23 +760,8 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
 function prepareImages(html,images){const holder=document.createElement('div');holder.innerHTML=window.MemoMarkup.clean(html||'<p></p>',{images:true,tables:true});const used=new Set();holder.querySelectorAll('img[data-image-index]').forEach(image=>{const index=Number(image.dataset.imageIndex);if(index>=images.length||used.has(index)){image.remove();return;}used.add(index);});images.forEach((_,index)=>{if(used.has(index))return;const p=document.createElement('p'),image=document.createElement('img');image.dataset.imageIndex=String(index);p.append(image);holder.append(p);});return holder.innerHTML;}
 function imageDocument(editor,images){const holder=document.createElement('div');holder.innerHTML=editor.getHTML();const result=[];holder.querySelectorAll('img[data-image-index]').forEach(image=>{const index=Number(image.dataset.imageIndex),src=images[index];if(!src){image.remove();return;}image.dataset.imageIndex=String(result.length);result.push(src);});return {html:holder.innerHTML,images:result};}
 function formatIcon(name){
-  const formatPaths={
-    paragraph:'M3 4.5h12M3 7.5h12M3 10.5h12M3 13.5h8',
-    heading1:'M3 4v10M9 4v10M3 9h6M12 7l2-1.5V14M12.5 14h3',
-    heading2:'M3 4v10M9 4v10M3 9h6M11.5 8a2 2 0 1 1 3.7 1L11.5 14h4',
-    heading3:'M3 4v10M9 4v10M3 9h6M11.5 6h4l-2.2 3.5h.4a2.25 2.25 0 0 1 0 4.5h-2.2',
-    bold:'M5 3.5v11h4.5a2.8 2.8 0 0 0 0-5.6H5m0-5.4h4a2.7 2.7 0 0 1 0 5.4H5',
-    italic:'M8 4h6M4 14h6M11.5 4l-5 10',
-    underline:'M4.5 3.5v5a4.5 4.5 0 0 0 9 0v-5M3.5 15h11',
-    strike:'M12.5 5.5c-.6-1.5-2-2.2-3.8-2.2-2 0-3.5 1-3.5 2.7 0 1.2.9 1.9 2.3 2.3M4.5 12.5c.8 1.5 2.3 2.2 4.2 2.2 2.2 0 3.7-1.1 3.7-2.8 0-1-.7-1.8-2-2.2M2.5 9h13',
-    highlight:'M5 3.5v4l2 3.5h4l2-3.5v-4M6 6.5h6M7 11v3.5l4-1.5V11'
-  };
-  Object.assign(formatPaths,{table:'M2.5 3.5h13v11h-13zM2.5 7h13M2.5 11h13M6.5 3.5v11M11 3.5v11'});
-  Object.assign(formatPaths,{heading4:'M3 4v10M9 4v10M3 9h6M14 6l-3 5h5M14.5 6v8',heading5:'M3 4v10M9 4v10M3 9h6M15.5 6h-4v4h2a2 2 0 0 1 0 4h-2',heading6:'M3 4v10M9 4v10M3 9h6M15 6c-4 0-4 8-1 8a2 2 0 1 0-2-2',inlineCode:'M6 5 2 9l4 4M12 5l4 4-4 4M10 3 8 15',codeblock:'M2.5 3.5h13v11h-13zM7 7l-2 2 2 2M11 7l2 2-2 2',rule:'M3 9h12'});
-  const contextPaths={link:'M7.5 6.5l2-2a3.5 3.5 0 0 1 5 5l-2 2M10.5 11.5l-2 2a3.5 3.5 0 0 1-5-5l2-2M6.5 11.5l5-5',list:'M6.5 5h9M6.5 9h9M6.5 13h9M3 5h.01M3 9h.01M3 13h.01',number:'M3 5h1.2v6M2.6 11h2.4M6.5 5h9M6.5 9h9M6.5 13h9',taskList:'M2.5 3.5h4v4h-4zM3.5 5.5l1 1 2-2M9 5.5h6M2.5 10.5h4v4h-4zM9 12.5h6',quote:'M3 3v12M6.5 5h9M6.5 9h9M6.5 13h5',clear:'M4.5 4.5l9 9M13.5 4.5l-9 9'};
-  Object.assign(contextPaths,{cut:'M7 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM7 13a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM6.5 6.5l9 8M6.5 11.5l9-8',copy:'M6 4h8v10H6zM4 6H3v10h9v-1',paste:'M6 4H4v11h10V4h-2M6 3h6v3H6zM7 9h4M7 12h4',undo:'M7 5L3 9l4 4M3 9h7a4 4 0 0 1 4 4',redo:'M11 5l4 4-4 4M15 9H8a4 4 0 0 0-4 4'});
-  const path=contextPaths[name]||formatPaths[name];
-  return path?'<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>':window.memoIcons[name==='number'?'ordered':name]||'';
+  const aliases={number:'ordered',quote:'blockQuote',bold:'formatBold',underline:'formatUnderline',highlight:'formatHighlight'};
+  return window.memoIcons[aliases[name]||name]||'';
 }
 function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},onFormat=()=>{},onMarkdown,getDocument,getImages,onClipboard,onCopyAs,onReadClipboardText,navigationEnabled=enabled,outlineEditor=editor,searchEditor=editor,beforeOpenWriting=()=>Promise.resolve(),onRename=()=>editor,documentKey=()=>null}={}){
   if(!menu){
@@ -895,6 +880,8 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages});
   const {codeActions,paragraphs}=buildWritingMenu(menu,formatIcon);
   const navigation=installMenuNavigation(menu,editor),hide=navigation.hide;
+  const menuScrollers=[element,element.closest('.note-window-content')].filter(Boolean);
+  let menuScrollPosition=[],menuViewport=[];
   const show=(x,y,keyboard=false)=>{
     tools.open=false;
     if(!enabled())return;
@@ -912,6 +899,8 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     menu.querySelector('[data-edit-action=undo]').disabled=!editor.canUndo();
     menu.querySelector('[data-edit-action=redo]').disabled=!editor.canRedo();
     navigation.show(x,y,keyboard);
+    menuViewport=[innerWidth,innerHeight];
+    menuScrollPosition=menuScrollers.map(scroller=>[scroller.scrollLeft,scroller.scrollTop]);
   };
   menu.addEventListener('contextmenu',e=>e.preventDefault());menu.addEventListener('pointerdown',e=>e.preventDefault());
   menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear'){editor.command('paragraph');for(const key of ['bold','italic','underline','strike','highlight','inlineCode'])if(editor.isActive(key))editor.command(key);}else editor.command(name);hide();onFormat();editor.focus();};
@@ -980,8 +969,14 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     const name=event.shiftKey?(key==='i'?'image':key==='k'?'codeblock':null):key==='t'?'table':null;
     if(name){event.preventDefault();insertAction(name);}
   });
-  element.closest('.note-window-content')?.addEventListener('scroll',hide);
-  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hide();},true);element.addEventListener('scroll',hide);window.addEventListener('resize',hide);
+  for(const scroller of menuScrollers)scroller.addEventListener('scroll',()=>{
+    // A scroll event scheduled before opening the menu can arrive on the next frame.
+    if(!menu.hidden&&menuScrollers.some((target,index)=>target.scrollLeft!==menuScrollPosition[index]?.[0]||target.scrollTop!==menuScrollPosition[index]?.[1]))hide();
+  },{passive:true});
+  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hide();},true);
+  window.addEventListener('resize',()=>{
+    if(!menu.hidden&&(innerWidth!==menuViewport[0]||innerHeight!==menuViewport[1]))hide();
+  });
   return {menu,show,hide};
 }
 

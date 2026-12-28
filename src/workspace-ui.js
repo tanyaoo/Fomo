@@ -74,7 +74,6 @@ window.MemoDisplay={apply:applyDisplayPreferences};
       add(menu,'pin',m.pinned?'取消置顶':'置顶');
       const star=add(menu,'star',m.starred?'取消收藏':'收藏');star.setAttribute('aria-pressed',String(!!m.starred));
       if(window.memoDesktop)add(menu,'float','加入浮窗');
-      add(menu,'insight','AI 洞察');
       add(menu,'related','相关笔记');add(menu,'copy-link','复制链接');add(menu,'annotate','批注');
     }else add(menu,'restore','恢复笔记','refresh');
     const more=add(menu,'more','更多');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');more.insertAdjacentHTML('beforeend',icon('next').replace('class="bi ','class="more-chevron bi '));
@@ -233,110 +232,6 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     $('#memos').scrollTop=origin.scroll;
     window.scrollTo({left:origin.left,top:origin.top,behavior:'instant'});
   }
-  function insightMarkdown(text){
-    const lines=esc(String(text||'')).split('\n');let html='',list='';
-    const close=()=>{if(list){html+=`</${list}>`;list='';}};
-    for(const raw of lines){const line=raw.trim();if(!line){close();continue;}
-      const heading=/^(#{1,4})\s+(.*)$/.exec(line);
-      if(heading){close();const level=Math.min(5,heading[1].length+1);html+=`<h${level}>${heading[2].replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}</h${level}>`;continue;}
-      const bullet=/^[-*]\s+(.*)$/.exec(line);
-      if(bullet){if(list!=='ul'){close();list='ul';html+='<ul>';}html+=`<li>${bullet[1].replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}</li>`;continue;}
-      const ordered=/^\d+[.)]\s+(.*)$/.exec(line);
-      if(ordered){if(list!=='ol'){close();list='ol';html+='<ol>';}html+=`<li>${ordered[1].replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}</li>`;continue;}
-      close();html+=`<p>${line.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')}</p>`;
-    }
-    close();return html;
-  }
-  const INSIGHT_HISTORY_KEY='fomo-ai-insight-history';
-  function saveInsightHistory(entry){
-    try{
-      const list=JSON.parse(localStorage.getItem(INSIGHT_HISTORY_KEY)||'[]');
-      const record={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:new Date().toISOString(),...entry};
-      const next=[record,...list].filter(item=>item&&item.content).slice(0,20);
-      localStorage.setItem(INSIGHT_HISTORY_KEY,JSON.stringify(next));
-    }catch{}
-  }
-  function openMemoInsight(m,related=[],options={}){
-    if(!m||m.deleted)return;
-    if(!window.memoDesktop?.aiComplete){api.toast('AI 洞察仅在桌面版可用');return;}
-    const started=Date.now();
-    const notes=[m,...related.filter(note=>note&&note.id!==m.id&&!note.deleted)];const title=options.title||(notes.length>1?'相关笔记洞察':'笔记洞察');api.modal(title,`<section class="memo-insight-sheet" data-insight-memo="${esc(m.id)}">
-      <div class="insight-execution">
-        <div class="step-list insight-steps" id="insightSteps" aria-live="polite">
-          <div data-step="collect" class="step-item is_start is-active"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">正在收集笔记..</strong></div></div>
-          <div data-step="think" class="step-item is_start"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">洞察思考中...</strong></div></div>
-          <div data-step="report" class="step-item"><span class="step-dot" aria-hidden="true"></span><div class="step-content"><strong class="step-title">生成洞察报告</strong></div></div>
-        </div>
-        <div id="insightResult" class="insight-result" hidden></div>
-        <div id="insightError" class="insight-error" hidden><h3>获取笔记洞察时发生错误</h3><p>换一个笔记试试吧</p><p class="insight-error-detail"></p><button id="insightRetry" type="button">再试一次</button></div>
-      </div>
-    </section>`);
-    const dialog=$('#dialog');dialog.classList.add('memo-insight-dialog');
-    let closed=false,activeRequestId='';
-    const timers=[];
-    const finish=()=>{for(const timer of timers)clearTimeout(timer);dialog.classList.remove('memo-insight-dialog');};
-    const onClose=()=>{if(dialog.open)return;dialog.removeEventListener('close',onClose);closed=true;if(activeRequestId)window.memoDesktop.aiCancel?.(activeRequestId);finish();};
-    dialog.addEventListener('close',onClose);
-    const steps=[...document.querySelectorAll('#insightSteps [data-step]')];
-    let activeStep=0;
-    const setStep=(index,state)=>{if(state==='active')activeStep=index;steps.forEach((step,i)=>{step.classList.toggle('is-active',i===index&&state==='active');step.classList.toggle('is-complete',i<index||i===index&&state==='complete');step.classList.toggle('is-error',i===index&&state==='error');});};
-    setStep(0,'active');
-    timers.push(setTimeout(()=>{if(!closed&&activeStep===0)setStep(1,'active');},700));
-    const records=notes.map((note,index)=>{const content=String(note.content||'').trim().slice(0,20000),tags=MemoCore.tagsOf(content).map(tag=>'#'+tag).join(' ');return `笔记 ${index+1}\n日期：${note.created.slice(0,10)}\n标签：${tags||'无'}\n正文：\n${content}`;}).join('\n\n');
-    const memory=window.FomoAiMemory?.context?.()||'';
-    const prompt=`请基于下面 ${notes.length} 条相关笔记生成一份中文洞察报告。不要编造笔记里没有的事实。不要逐条复述，重点寻找它们之间的共同主题、矛盾与可继续追问的方向。${options.focus?`\n\n重点视角：${options.focus}`:''}${memory?`\n\n${memory}`:''}\n\n${records.slice(0,60000)}`;
-    const resultBox=$('#insightResult');let streamed='';
-    const paint=text=>{if(closed)return;const thinking=steps[1].querySelector('.step-title');if(thinking)thinking.textContent=`已完成洞察思考（${Math.max(1,Math.round((Date.now()-started)/1000))} 秒）`;setStep(2,'active');resultBox.hidden=false;resultBox.innerHTML=`<div class="insight-result-head"><div class="insight-title">洞察报告</div><span>正在生成…</span></div><div class="insight-content">${insightMarkdown(text)}</div><p class="insight-disclaimer">AI 生成内容仅供参考</p>`;};
-    const showInsightError=message=>{
-      for(const timer of timers)clearTimeout(timer);
-      setStep(activeStep,'error');
-      const errorBox=$('#insightError'),title=errorBox.querySelector('h3'),copy=errorBox.querySelector('p'),detail=errorBox.querySelector('.insight-error-detail'),retry=$('#insightRetry');
-      errorBox.hidden=false;
-      const configurationIssue=/API Key|AI 尚未启用|启用 AI 服务|加密保存/.test(message)&&typeof api.openSettings==='function';
-      title.textContent='获取笔记洞察时发生错误';
-      copy.textContent='换一个笔记试试吧';detail.textContent=message;detail.hidden=!configurationIssue;
-      retry.textContent=configurationIssue?'打开 Fomo AI 设置':'再试一次';
-      retry.onclick=async()=>{
-        if(configurationIssue){
-          dialog.close();
-          try{await api.openSettings();requestAnimationFrame(()=>{ $('#tabAi')?.click(); $('#aiTabSettings')?.click(); });}catch(error){api.toast(error.message);}
-          return;
-        }
-        dialog.close();openMemoInsight(m,related,options);
-      };
-    };
-    (async()=>{
-      try{
-        const status=await window.memoDesktop.aiSettings?.();
-        if(status&&status.enabled!==true)throw Error('Fomo AI 尚未启用。请在设置 → Fomo AI → 设置中开启服务。');
-        if(status&&(!status.hasKey||status.keyUsable===false))throw Error(status.hasKey?'已保存的 API Key 无法读取。请在设置 → Fomo AI → 设置中重新填写。':'尚未配置 DeepSeek API Key。请在设置 → Fomo AI → 设置中填写。');
-        setStep(1,'active');
-        const payload={temperature:0.4,maxTokens:1200,messages:[
-          {role:'system',content:'你是 Fomo 的笔记洞察助手。基于用户选中的笔记，写一份简洁、具体、可继续行动的中文洞察报告。使用 Markdown；包含主题、值得追问的问题、可执行的下一步，不要泛泛而谈。'},
-          {role:'user',content:prompt}
-        ]};
-        let result;
-        try{
-          if(window.memoDesktop.aiStreamRequest){const request=window.memoDesktop.aiStreamRequest(payload,delta=>{if(closed)return;streamed+=delta;paint(streamed);});activeRequestId=request.requestId;result=await request.result;}else if(window.memoDesktop.aiStream){activeRequestId='stream';result=await window.memoDesktop.aiStream(payload,delta=>{if(closed)return;streamed+=delta;paint(streamed);});}else result=await window.memoDesktop.aiComplete(payload);
-        }catch(error){
-          if(closed)throw error;
-          if(streamed||!window.memoDesktop.aiComplete)throw error;
-          setStep(1,'active');
-          if(window.memoDesktop.aiCompleteRequest){const request=window.memoDesktop.aiCompleteRequest(payload);activeRequestId=request.requestId;result=await request.result;}else result=await window.memoDesktop.aiComplete(payload);
-        }
-        if(closed)return;
-        steps[1].querySelector('.step-title').textContent=`已完成洞察思考（${Math.max(1,Math.round((Date.now()-started)/1000))} 秒）`;
-        steps[2].querySelector('.step-title').textContent='已经生成洞察报告';
-        setStep(2,'complete');
-        const seconds=Math.max(1,Math.round((Date.now()-started)/1000));
-        resultBox.hidden=false;
-        const report=String(result.content||'').replace(/^\s*#\s*(?:AI\s*)?洞察(?:报告)?\s*\n?/i,'').trim();saveInsightHistory({memoId:m.id,title,content:report,count:notes.length,focus:options.focus||''});resultBox.innerHTML=`<div class="insight-result-head"><div class="insight-title">洞察报告</div><span>完成洞察（${seconds} 秒）</span></div><div class="insight-content">${insightMarkdown(report)}</div><p class="insight-disclaimer">AI 生成内容仅供参考</p>`;
-      }catch(error){
-        if(closed)return;
-        showInsightError(String(error?.message||error));
-      }
-    })();
-  }
   function openDetail(id,tab='auto',back=false,restore=null){
     if(detailEditSession&&api.editingId()){api.toast('请先保存或取消当前编辑');return;}
     // Entering a note from "关联自" or an inline reference means the user is
@@ -372,7 +267,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
         ${m.deleted?'<p class="detail-source-status" id="detailTrashStatus">笔记位于回收站，恢复后可继续编辑。</p>':''}
         <div class="memo-content">${api.rich(m)}</div>
         <div class="detail-images">${m.images.map((src,i)=>`<button data-detail-image="${i}" aria-label="查看图片 ${i+1}"><img src="${src}" alt="笔记图片 ${i+1}"></button>`).join('')}</div>${m.audio?`<audio class="detail-audio" controls preload="metadata" src="${m.audio}" aria-label="笔记语音"></audio>`:""}${m.video?`<video class="detail-video" controls preload="metadata" src="${m.video}" aria-label="笔记视频"></video>`:""}
-        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="当前笔记操作" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>分享</button>${!m.deleted?'<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>编辑</button>':''}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>复制</button><hr>${window.memoDesktop?'<button id="detailWindow">新窗口打开</button>':''}${!m.deleted?'<button id="detailPin">'+(m.pinned?'取消置顶':'置顶')+'</button><button id="detailFloat">加入浮窗</button>':''}${window.memoDesktop?'<button id="detailInsight">AI 洞察</button>':''}<button id="detailRelated">相关笔记</button><button id="detailCopyLink">复制链接</button>${!m.deleted?'<button id="detailAnnotate">'+(api.legacyDraft(id)?'恢复批注草稿':'批注')+'</button>':''}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">更多 ${icon('next').replace('class="bi ','class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="更多笔记操作" hidden><button id="detailHistory">历史版本</button>${!m.deleted?'<button id="detailChangeDate">修改日期</button>':''}</div>${!m.deleted?'<button id="detailDelete" class="danger">删除</button>':''}<div class="menu-meta"><span>字数统计: ${api.wordCount(m)}</span><span>编辑于 ${esc(menuEditedDate(m.updated||m.created))}</span></div></div>
+        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="当前笔记操作" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>分享</button>${!m.deleted?'<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>编辑</button>':''}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>复制</button><hr>${window.memoDesktop?'<button id="detailWindow">新窗口打开</button>':''}${!m.deleted?'<button id="detailPin">'+(m.pinned?'取消置顶':'置顶')+'</button><button id="detailFloat">加入浮窗</button>':''}<button id="detailRelated">相关笔记</button><button id="detailCopyLink">复制链接</button>${!m.deleted?'<button id="detailAnnotate">'+(api.legacyDraft(id)?'恢复批注草稿':'批注')+'</button>':''}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">更多 ${icon('next').replace('class="bi ','class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="更多笔记操作" hidden><button id="detailHistory">历史版本</button>${!m.deleted?'<button id="detailChangeDate">修改日期</button>':''}</div>${!m.deleted?'<button id="detailDelete" class="danger">删除</button>':''}<div class="menu-meta"><span>字数统计: ${api.wordCount(m)}</span><span>编辑于 ${esc(menuEditedDate(m.updated||m.created))}</span></div></div>
         <div id="annotationList"></div>
         </article>
         </div>
@@ -416,7 +311,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
       panel.scrollTop=position?.scroll||0;
       if(innerWidth<760)$('#dialogBody').scrollTop=position?.body||0;
     };
-    const selectTab=(key,focus=false,force=false)=>{const selected=tabs.find(item=>item.key===key)||tabs[0];const current=selected?.key||'';if(relationSection.dataset.relationView===current&&!force){if(focus)$('#detailTabs [aria-selected="true"]')?.focus({preventScroll:true});return;}const relationMenu=$('#relationActions');if(relationMenu?.matches(':popover-open'))relationMenu.hidePopover();const previousRelatedMenu=$('#detailRelatedMenu');if(previousRelatedMenu?.matches(':popover-open'))previousRelatedMenu.hidePopover();relationSection.saveTabPosition();relationSection.dataset.relationView=current;const tabsRoot=$('#detailTabs');tabsRoot.replaceChildren();for(const item of tabs){const b=document.createElement('button');b.type='button';b.className='detail-tab';b.dataset.detailTab=item.key;b.id='detail-tab-'+item.key;b.setAttribute('role','menuitemradio');b.setAttribute('aria-controls','detailTabContent');b.setAttribute('aria-checked',String(item.key===current));b.setAttribute('aria-selected',String(item.key===current));b.tabIndex=0;b.textContent=item.label;b.onclick=()=>{tabsRoot.hidden=true;switchButton.setAttribute('aria-expanded','false');selectTab(item.key);switchButton.focus({preventScroll:true});};tabsRoot.append(b);}if(focus)tabsRoot.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});const content=$('#detailTabContent');content.replaceChildren();content.setAttribute('aria-label',selected?selected.label+'笔记':'笔记关系');if(!selected){$('#detailRelationHeader').replaceChildren();emptyNote(content,'还没有引用、被引用或相关笔记。');return;}const sourceTags=MemoCore.tagsOf(m.content),hideSharedTags=relationSection.dataset.hideSharedTags==='true',visibleNotes=current==='similar'&&hideSharedTags?selected.notes.filter(item=>!MemoCore.tagsOf(item.content).some(tag=>sourceTags.includes(tag))):selected.notes;const heading=current==='similar'?`${visibleNotes.length} 条相关笔记`:current==='quote'?`${selected.count} 条引用笔记`:`被 ${selected.count} 条笔记引用`;const relationHeader=$('#detailRelationHeader');relationHeader.innerHTML=current==='similar'?`<h3 class="relation-count">${heading}</h3><span class="relation-hint">当前笔记相关度由本地关联计算，仅供参考</span><div class="detail-relation-actions"><button id="detailRelatedShare" type="button" aria-label="分享相关笔记" title="生成分享图">${menuGlyph('share')}</button><button id="detailRelatedMore" type="button" aria-label="相关笔记更多操作" aria-haspopup="menu" aria-expanded="false" title="更多">${icon('ellipsis')}</button></div><div id="detailRelatedMenu" class="detail-related-menu" role="menu" popover="auto"><button id="hideRelatedSameTags" type="button" role="menuitemcheckbox" aria-checked="${hideSharedTags}"><span class="menu-check" aria-hidden="true">${hideSharedTags?'✓':''}</span><span>隐藏同标签笔记</span></button></div>`:`<h3 class="relation-count">${heading}</h3>`;if(current==='similar'){$('#detailRelatedShare').onclick=()=>shareFromDetail(m);const relatedMore=$('#detailRelatedMore'),relatedMenu=$('#detailRelatedMenu');relatedMore.onclick=event=>{if(relatedMenu.matches(':popover-open')){relatedMenu.hidePopover();return;}relatedMenu.showPopover();const a=relatedMore.getBoundingClientRect(),r=relatedMenu.getBoundingClientRect();relatedMenu.style.left=Math.max(8,Math.min(innerWidth-r.width-8,a.right-r.width))+'px';relatedMenu.style.top=Math.max(8,Math.min(innerHeight-r.height-8,a.bottom+4))+'px';relatedMenu.tabIndex=-1;(event.detail===0?relatedMenu.querySelector('button'):relatedMenu).focus({preventScroll:true});};relatedMenu.addEventListener('toggle',()=>relatedMore.setAttribute('aria-expanded',String(relatedMenu.matches(':popover-open'))));$('#hideRelatedSameTags').onclick=()=>{const checked=!$('#hideRelatedSameTags').getAttribute('aria-checked').startsWith('true');relationSection.dataset.hideSharedTags=String(checked);relatedMenu.hidePopover();selectTab(current,false,true);$('#detailRelatedMore')?.focus({preventScroll:true});};}if(current==='similar'&&visibleNotes.length&&window.memoDesktop){content.insertAdjacentHTML('beforeend','<div class="ai-related-action"><button id="aiRelatedInsight" type="button">AI 洞察</button><span>让 AI 把这组笔记放在一起看</span></div>');$('#aiRelatedInsight').onclick=()=>{const related=visibleNotes.filter(note=>note&&!note.deleted);$('#dialog').close();openMemoInsight(m,related);};}
+    const selectTab=(key,focus=false,force=false)=>{const selected=tabs.find(item=>item.key===key)||tabs[0];const current=selected?.key||'';if(relationSection.dataset.relationView===current&&!force){if(focus)$('#detailTabs [aria-selected="true"]')?.focus({preventScroll:true});return;}const relationMenu=$('#relationActions');if(relationMenu?.matches(':popover-open'))relationMenu.hidePopover();const previousRelatedMenu=$('#detailRelatedMenu');if(previousRelatedMenu?.matches(':popover-open'))previousRelatedMenu.hidePopover();relationSection.saveTabPosition();relationSection.dataset.relationView=current;const tabsRoot=$('#detailTabs');tabsRoot.replaceChildren();for(const item of tabs){const b=document.createElement('button');b.type='button';b.className='detail-tab';b.dataset.detailTab=item.key;b.id='detail-tab-'+item.key;b.setAttribute('role','menuitemradio');b.setAttribute('aria-controls','detailTabContent');b.setAttribute('aria-checked',String(item.key===current));b.setAttribute('aria-selected',String(item.key===current));b.tabIndex=0;b.textContent=item.label;b.onclick=()=>{tabsRoot.hidden=true;switchButton.setAttribute('aria-expanded','false');selectTab(item.key);switchButton.focus({preventScroll:true});};tabsRoot.append(b);}if(focus)tabsRoot.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});const content=$('#detailTabContent');content.replaceChildren();content.setAttribute('aria-label',selected?selected.label+'笔记':'笔记关系');if(!selected){$('#detailRelationHeader').replaceChildren();emptyNote(content,'还没有引用、被引用或相关笔记。');return;}const sourceTags=MemoCore.tagsOf(m.content),hideSharedTags=relationSection.dataset.hideSharedTags==='true',visibleNotes=current==='similar'&&hideSharedTags?selected.notes.filter(item=>!MemoCore.tagsOf(item.content).some(tag=>sourceTags.includes(tag))):selected.notes;const heading=current==='similar'?`${visibleNotes.length} 条相关笔记`:current==='quote'?`${selected.count} 条引用笔记`:`被 ${selected.count} 条笔记引用`;const relationHeader=$('#detailRelationHeader');relationHeader.innerHTML=current==='similar'?`<h3 class="relation-count">${heading}</h3><span class="relation-hint">当前笔记相关度由本地关联计算，仅供参考</span><div class="detail-relation-actions"><button id="detailRelatedShare" type="button" aria-label="分享相关笔记" title="生成分享图">${menuGlyph('share')}</button><button id="detailRelatedMore" type="button" aria-label="相关笔记更多操作" aria-haspopup="menu" aria-expanded="false" title="更多">${icon('ellipsis')}</button></div><div id="detailRelatedMenu" class="detail-related-menu" role="menu" popover="auto"><button id="hideRelatedSameTags" type="button" role="menuitemcheckbox" aria-checked="${hideSharedTags}"><span class="menu-check" aria-hidden="true">${hideSharedTags?'✓':''}</span><span>隐藏同标签笔记</span></button></div>`:`<h3 class="relation-count">${heading}</h3>`;if(current==='similar'){$('#detailRelatedShare').onclick=()=>shareFromDetail(m);const relatedMore=$('#detailRelatedMore'),relatedMenu=$('#detailRelatedMenu');relatedMore.onclick=event=>{if(relatedMenu.matches(':popover-open')){relatedMenu.hidePopover();return;}relatedMenu.showPopover();const a=relatedMore.getBoundingClientRect(),r=relatedMenu.getBoundingClientRect();relatedMenu.style.left=Math.max(8,Math.min(innerWidth-r.width-8,a.right-r.width))+'px';relatedMenu.style.top=Math.max(8,Math.min(innerHeight-r.height-8,a.bottom+4))+'px';relatedMenu.tabIndex=-1;(event.detail===0?relatedMenu.querySelector('button'):relatedMenu).focus({preventScroll:true});};relatedMenu.addEventListener('toggle',()=>relatedMore.setAttribute('aria-expanded',String(relatedMenu.matches(':popover-open'))));$('#hideRelatedSameTags').onclick=()=>{const checked=!$('#hideRelatedSameTags').getAttribute('aria-checked').startsWith('true');relationSection.dataset.hideSharedTags=String(checked);relatedMenu.hidePopover();selectTab(current,false,true);$('#detailRelatedMore')?.focus({preventScroll:true});};}
         if(!visibleNotes.length)emptyNote(content,'暂无符合条件的相关笔记。');for(const item of visibleNotes)content.insertAdjacentHTML('beforeend',relationCard(item));attachRelationLinks();restoreTabPosition(current);};selectTab(tab);
     const glyphMap={edit:'edit',copy:'copy'};document.querySelectorAll('#dialogBody .detail-tool-icon[data-icon]').forEach(el=>{el.innerHTML=menuGlyph(glyphMap[el.dataset.icon]||el.dataset.icon);});
     const actions=$('#detailActions'),actionsToggle=$('#detailActionsToggle');
@@ -429,7 +324,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     $('#detailEdit')?.addEventListener('click',()=>startDetailEditing(m));
     $('.detail-current-card .memo-content').ondblclick=event=>{if(!event.target.closest('a,button,[contenteditable]'))startDetailEditing(m);};
     $('#detailAnnotate')?.addEventListener('click',()=>api.annotate(id));
-    $('#detailChangeDate')?.addEventListener('click',()=>openDatePicker(m,actionsToggle));$('#detailDelete')?.addEventListener('click',async()=>{if(api.busy())return;if(api.editingId()===id){api.toast('请先保存或取消这条笔记的编辑');return;}const before=MemoCore.clone(api.state());if(await api.commit(MemoCore.batch(before,[id],'delete'))){const after=MemoCore.clone(api.state());$('#dialog').close();api.toast('已移入回收站',()=>api.undo(before,after));}});$('#detailShare').onclick=()=>shareFromDetail(m);$('#detailInsight')?.addEventListener('click',()=>{$('#dialog').close();openMemoInsight(m);});$('#detailHistory').onclick=()=>showHistory(id);$('#detailCopy').onclick=()=>copyValue(memoCopyText(m),memoCopyHTML(m));
+    $('#detailChangeDate')?.addEventListener('click',()=>openDatePicker(m,actionsToggle));$('#detailDelete')?.addEventListener('click',async()=>{if(api.busy())return;if(api.editingId()===id){api.toast('请先保存或取消这条笔记的编辑');return;}const before=MemoCore.clone(api.state());if(await api.commit(MemoCore.batch(before,[id],'delete'))){const after=MemoCore.clone(api.state());$('#dialog').close();api.toast('已移入回收站',()=>api.undo(before,after));}});$('#detailShare').onclick=()=>shareFromDetail(m);$('#detailHistory').onclick=()=>showHistory(id);$('#detailCopy').onclick=()=>copyValue(memoCopyText(m),memoCopyHTML(m));
     $('#detailWindow')?.addEventListener('click',()=>openWindow(id,false));
     $('#detailPin')?.addEventListener('click',async()=>{if(api.busy())return;const desired=MemoCore.clone(api.state()),target=desired.memos.find(item=>item.id===id);if(!target||target.deleted)return;target.pinned=!target.pinned;if(await api.commit(desired)){const saved=captureDetail();if(saved)openDetail(saved.id,saved.tab,true,saved);}});
     $('#detailFloat')?.addEventListener('click',()=>addFloat(id));$('#detailRelated').onclick=()=>openDetail(id);$('#detailCopyLink').onclick=()=>copyReference(m);
@@ -551,7 +446,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     selectionAnchor=id;drawSelection();
   }
   function drawSelection(){
-    const selectable=!['insight','stats','find'].includes(api.view());$('#multiSelect').hidden=!selectable;if(!selectable){selecting=false;selected.clear();}
+    const selectable=api.view()!=='find';$('#multiSelect').hidden=!selectable;if(!selectable){selecting=false;selected.clear();}
     document.body.classList.toggle('selecting-notes',selecting);$('#bulkBar').hidden=!selecting;$('#multiSelect').setAttribute('aria-pressed',String(selecting));
     $('#bulkCount').textContent='已选择 '+selected.size+' 条';const count=api.filtered().length;$('#bulkSelectAll').textContent=count&&selected.size===count?'取消全选':'全选当前结果（'+count+'）';
     const loaded=document.querySelectorAll('#memos>.memo').length;$('#bulkScope').textContent=`当前结果 ${count} 条${count>loaded?' · 已加载 '+loaded+' 条':''} · 全选包含未加载笔记`;
@@ -560,7 +455,7 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     $('#bulkTag').hidden=api.view()==='trash';$('#bulkDelete').textContent=api.view()==='trash'?'批量恢复':'移入回收站';
     document.querySelectorAll('.memo').forEach(article=>{const checked=selected.has(article.dataset.id);article.classList.toggle('is-selected',checked);const box=article.querySelector('.memo-selection');if(box){box.hidden=!selecting;box.querySelector('input').checked=checked;}});
   }
-  function beginSelection(id){if(['insight','stats'].includes(api.view()))return;context=api.context();selecting=true;if(id)selected.add(id);api.closeMenu();api.render();}
+  function beginSelection(id){context=api.context();selecting=true;if(id)selected.add(id);api.closeMenu();api.render();}
   function batchTagDialog(){
     api.modal('批量添加标签',`<p>为所选 ${selected.size} 条笔记添加标签。已有标签不会重复添加。</p><label for="bulkTagInput">标签名称</label><input id="bulkTagInput" list="bulkTagOptions" placeholder="例如：阅读/摘录 工作"><datalist id="bulkTagOptions"></datalist><p class="dialog-hint">多个标签用空格或逗号分隔。只添加所填标签，不替换原有标签。</p><div id="bulkTagPreview" class="bulk-tag-preview" role="status" aria-live="polite"></div><p id="bulkStatus" role="status"></p><div class="dialog-actions"><button id="cancelBulkOperation">取消</button><button id="confirmBulkTag" class="primary-button">添加标签</button></div>`);
     const parseTags=()=>[...new Set($('#bulkTagInput').value.split(/[\s,，]+/).filter(Boolean).map(MemoCore.normalizeTag))];
@@ -624,11 +519,10 @@ window.MemoDisplay={apply:applyDisplayPreferences};
         window.memoDesktop.onOpenMemoLinkError?.(()=>api.toast('笔记链接无效，请重新复制完整链接'));
       }
     },
-    finishDetailEdit,openDetail,openDatePicker,openMemoInsight,showRelated,showSimilar,chooseRelation,showHistory,positionMenu,positionMenuAt,toggleMore,isSelecting:()=>selecting,
+    finishDetailEdit,openDetail,openDatePicker,showRelated,showSimilar,chooseRelation,showHistory,positionMenu,positionMenuAt,toggleMore,isSelecting:()=>selecting,
     async menuAction(action,m){
       if(action==='share'){openShareImage(m,api);return true;}
       if(action==='copy-link'){await copyReference(m);return true;}
-      if(action==='insight'){openMemoInsight(m);return true;}
       if(action==='related'){showRelated(m.id);return true;}
       if(action==='similar'){api.modal('相关笔记','<div id="similarNotes"></div>');const list=MemoCore.related(api.state().memos,m.id),root=$('#similarNotes');for(const item of list)root.append(row(item.memo));if(!list.length)root.textContent='暂无相关笔记，可通过共同标签或引用关联记录。';return true;}
       return false;

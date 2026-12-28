@@ -577,7 +577,6 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell #dialog .settings-content p {line-height:1.8;color:var(--reading-meta,var(--muted));overflow-wrap:anywhere}
 .fomo-shell #dialog .settings-content .dialog-hint {padding:0;background:none;margin:12px 0 16px;font-size:12px;line-height:1.8}
 .fomo-shell #dialog .settings-content .settings-actions {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.fomo-shell #dialog .obsidian-comparison pre {max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--surface);font:inherit}
 .fomo-shell #dialog .settings-content :is(.settings-actions,.dialog-actions)>button {min-height:36px;padding:7px 12px;border-radius:6px;font-size:13px;line-height:20px}
 .fomo-shell #dialog .settings-content :is(.settings-actions,.dialog-actions)>button:focus-visible {outline:2px solid var(--green);outline-offset:2px}
 .fomo-shell #dialog .settings-content .storage-grid {gap:10px}
@@ -804,7 +803,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
 /* Preference value menus share the reference's compact, checked option presentation. */
 .fomo-shell .settings-select {display:inline-flex;flex:0 1 auto;min-width:0;max-width:60%}
 .fomo-shell #dialog #dialogBody select.settings-native-select {position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden;pointer-events:none}
-.fomo-shell #dialog .settings-select-trigger {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:32px;max-width:100%;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:14px;line-height:24px}
+.fomo-shell #dialog .settings-select-trigger {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:32px;max-width:100%;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:14px;line-height:24px}
 .fomo-shell .settings-select-trigger>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fomo-shell #dialog .settings-select-trigger:hover {background:var(--hover);color:var(--text)}
 .fomo-shell .settings-select-trigger svg {width:14px;height:14px;flex-shrink:0}
@@ -997,7 +996,7 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 .fomo-shell .memo-footer-actions>button[data-action=restore]:hover{background:var(--hover)}
 
 /* Shared visual grammar: keep theme colors and existing action hit areas. */
-body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
+body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-tool-stroke:1.8;--fomo-compose-tool-ink:#4a4a4a;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu,.format-popover,.selection-toolbar) button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
@@ -1022,3 +1021,17 @@ body.fomo-shell.dark{
 }
 body.fomo-shell :is(.topbar,.account-row,.tag-heading,.sidebar-bottom,.filter-popover) button:not(.profile):not(.tag-select) svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var(--fomo-radius-control)}
+
+/* Compact About page: version, relevant update actions and required attribution. */
+.fomo-shell #dialog #settingsAbout>h3:first-child{font-size:20px;font-weight:600;margin-bottom:2px}
+.fomo-shell #dialog #settingsAbout #buildIdentity{margin:0 0 8px;font-size:12px;line-height:20px}
+.fomo-shell #dialog #settingsAbout #updatesPanel{margin-top:20px;padding-top:16px}
+.fomo-shell #dialog #settingsAbout .about-update-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fomo-shell #dialog #settingsAbout .about-update-heading>div:first-child{min-width:0;flex:1}
+.fomo-shell #dialog #settingsAbout .about-update-heading h3{margin:0 0 3px;font-size:14px;line-height:22px}
+.fomo-shell #dialog #settingsAbout #updateStatus{margin:0;font-size:13px;line-height:20px}
+.fomo-shell #dialog #settingsAbout .about-update-heading .settings-actions{margin:0;flex:0 0 auto;max-width:100%}
+.fomo-shell #dialog #settingsAbout #autoUpdatesRow{margin:14px 0 0;font-size:13px}
+.fomo-shell #dialog #settingsAbout #autoUpdatesRow[hidden]{display:none!important}
+.fomo-shell #dialog #settingsAbout #updateProgress:not([hidden]){margin-top:12px}
+.fomo-shell #dialog #settingsAbout #updateSafety{margin:10px 0 0}

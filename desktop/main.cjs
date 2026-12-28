@@ -10,6 +10,8 @@ const { promisify } = require('node:util');
 const { atomicWrite } = require('./file-store.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const { StorageLocation } = require('./storage-location.cjs');
+const { developmentProfile, validateDevelopmentDirectory } = require('./development-profile.cjs');
+const { installationOrigin } = require('./install-origin.cjs');
 const { NoteWindows } = require('./note-windows.cjs');
 const { ComposeWindow } = require('./compose-window.cjs');
 const { migrateLegacyProfile, adoptLegacyCryptKey } = require('./profile-migration.cjs');
@@ -17,9 +19,6 @@ const { Updates, RELEASES } = require('./updates.cjs');
 const { AiSettings } = require('./ai-settings.cjs');
 const { runAgent } = require('./ai-agent.cjs');
 const { buildLibraryContext } = require('./ai-library-context.cjs');
-const obsidianSync = require('./obsidian-sync.cjs');
-const {createBridgeClient}=require('./obsidian-bridge-client.cjs');
-const {validateVaultFolder}=require('./obsidian-vault-scope.cjs');
 const MemoCore = require('../dist/core.js');
 require('./ai-conversations.cjs').installConversationStore(require('./file-store.cjs').FileStore);
 const { importBackup } = require('./source-import.cjs');
@@ -47,12 +46,26 @@ function updateClientPreferences(patch){
  preferencesWrites=pending.catch(()=>{});return pending;
 }
 
-let reviewTimer=null;
+let reviewTimer=null,installOrigin=null;
 // Set the profile before Chromium and its single-instance lock initialize.
 const appDataDirectory = app.getPath('appData');
-let userDirectory = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR
-  ? path.resolve(process.env.MEMOFLOW_DATA_DIR) : path.join(appDataDirectory, 'Fomo');
-if (!( !app.isPackaged && process.env.MEMOFLOW_DATA_DIR)) {
+let userDirectory;
+try {
+  if (app.isPackaged && (process.env.FOMO_ISOLATED_TEST === '1' || process.env.MEMOFLOW_DATA_DIR ||
+      process.env.WRITEOOM_DEV_PREVIEW === '1' || process.argv.includes('--self-test'))) {
+    throw Error('隔离开发与测试入口需要源码版 Electron。');
+  }
+  userDirectory = app.isPackaged ? path.join(appDataDirectory, 'Fomo') : developmentProfile({
+    appData: appDataDirectory,
+    project: app.getAppPath(),
+    configuredDirectory: process.env.MEMOFLOW_DATA_DIR
+  });
+} catch (error) {
+  console.error(error.message);
+  app.exit(1);
+  return;
+}
+if (app.isPackaged) {
   const migration = migrateLegacyProfile({ appData: appDataDirectory, target: userDirectory, legacyNames: ['WriteBoom', 'Memo Flow'] });
   userDirectory = migration.directory;
   if (migration.error) console.error('Fomo 数据迁移失败，继续使用旧目录：' + migration.error.message);
@@ -132,8 +145,11 @@ function handle(channel, callback) {
 async function start() {
   if(app.isPackaged)for(const scheme of NOTE_SCHEMES){try{app.setAsDefaultProtocolClient(scheme);}catch(error){console.error('注册笔记链接失败：'+error.message);}}
   await fs.mkdir(userDirectory, { recursive: true });
-  try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','agent','none'].includes(p.trayAction))trayAction=p.trayAction;newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
-  location = new StorageLocation(userDirectory);
+  installOrigin=await installationOrigin({directory:userDirectory,executablePath:app.isPackaged?process.execPath:null});
+  try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','none'].includes(p.trayAction))trayAction=p.trayAction;else if(p.trayAction==='agent')trayAction='main';newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
+  location = new StorageLocation(userDirectory, app.isPackaged ? {} : {
+    validateDirectory: directory => validateDevelopmentDirectory(appDataDirectory, directory)
+  });
   store = await location.open();
   if (!app.isPackaged && process.argv.includes('--self-test')) {
     dialog.showOpenDialog = async () => {
@@ -160,8 +176,8 @@ async function start() {
   // Clear the old renderer cache before loading the new app bundle.
   try { await session.defaultSession.clearCache(); } catch {}
   try { await session.defaultSession.clearCodeCaches({ urls: [] }); } catch {}
-  session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(contents === window?.webContents && contents.getURL() === HOME && (permission === 'clipboard-sanitized-write' || permission === 'media')));
-  session.defaultSession.setPermissionCheckHandler((contents, permission) => contents === window?.webContents && contents.getURL() === HOME && (permission === 'clipboard-sanitized-write' || permission === 'media'));
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(contents === window?.webContents && contents.getURL() === HOME && permission === 'clipboard-sanitized-write'));
+  session.defaultSession.setPermissionCheckHandler((contents, permission) => contents === window?.webContents && contents.getURL() === HOME && permission === 'clipboard-sanitized-write');
   session.defaultSession.webRequest.onHeadersReceived((details, done) => {
     const headers = {
       ...details.responseHeaders,
@@ -191,15 +207,12 @@ async function start() {
   } else {
     windowX = undefined; windowY = undefined;
   }
-  const isolatedSyncTest = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR &&
-    path.basename(userDirectory) === 'obsidian-fomo-isolated';
   window = new BrowserWindow({ width: windowWidth, height: windowHeight, ...(windowX !== undefined && windowY !== undefined ? { x: windowX, y: windowY } : {}),
-    minWidth: 400, minHeight: 600, title: isolatedSyncTest ? 'Fomo — Obsidian 隔离测试' : 'Fomo', backgroundColor: '#fafafa', show: false,
+    minWidth: 400, minHeight: 600, title: 'Fomo', backgroundColor: '#fafafa', show: false,
     ...(process.platform === 'win32' ? {titleBarStyle:'hidden',titleBarOverlay:{color:'#fcfbf6',symbolColor:'#353535',height:32}} : {}),
     autoHideMenuBar: true, icon: path.join(__dirname, 'assets/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: !(!app.isPackaged && process.argv.includes('--self-test')) }
   });
-  if (isolatedSyncTest) window.on('page-title-updated', event => event.preventDefault());
   installEditContextMenu(window);
   const windowFile = path.join(userDirectory, 'window.json');
   let windowSaveTimer;
@@ -370,11 +383,19 @@ async function start() {
     allowClose = true; window.close();
   });
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
+  handle('desktop:installation-origin',()=>installOrigin);
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
   handle('desktop:resume-local',id=>local.resume(id));
+  handle('desktop:discard-writing-draft',async(kind,id,token)=>{
+    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束');
+    if(kind==='local')return local.discardRecovery(id,token);
+    if(kind==='compose'&&(composeWindow.creating||composeWindow.recovering||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
+    if(kind==='note'&&[...noteWindows.windows.values()].some(entry=>entry.id===id&&!entry.window.isDestroyed()))throw Error('草稿正在编辑，请先关闭对应窗口');
+    return accessStore(current=>require('./writing-library.cjs').discardWritingDraft(current,kind,id,token));
+  });
   handle('desktop:writing-drafts',async(query,limit)=>{
     const result=await require('./writing-library.cjs').listWriting(store,'drafts',query,limit);
     if(query&&!limit)return result;
@@ -391,7 +412,7 @@ async function start() {
   handle('desktop:detach-composer',payload=>composeWindow.detachDraft(payload));
   handle('desktop:set-titlebar-theme',(dark,dimmed=false,imagePreview=false)=>{if(typeof dark!=='boolean'||typeof dimmed!=='boolean'||typeof imagePreview!=='boolean')throw Error('窗口主题参数无效');if(process.platform==='win32')window.setTitleBarOverlay({color:imagePreview?(dark?'#080808':'#6a6967'):dimmed?(dark?'#0b0b0b':'#979693'):(dark?'#121212':'#fcfbf6'),symbolColor:dimmed?(dark?'#777777':'#666562'):(dark?'#d4d4d4':'#353535'),height:32});});
   handle('desktop:set-close-to-tray',async value=>{return (await updateClientPreferences({closeToTray:value===true})).closeToTray;});
-  handle('desktop:set-tray-action',async value=>{if(!['compose','main','agent','none'].includes(value))throw Error('托盘操作无效');return (await updateClientPreferences({trayAction:value})).trayAction;});
+  handle('desktop:set-tray-action',async value=>{if(!['compose','main','none'].includes(value))throw Error('托盘操作无效');return (await updateClientPreferences({trayAction:value})).trayAction;});
   handle('desktop:set-new-note-close-after-publish',async value=>{if(typeof value!=='boolean')throw Error('新建笔记窗口行为无效');return (await updateClientPreferences({newNoteCloseAfterPublish:value})).newNoteCloseAfterPublish;});
   handle('desktop:set-auto-launch',enabled=>{if(!app.isPackaged||process.platform!=='win32')throw Error('开机自启仅安装版 Windows 应用可设置');if(typeof enabled!=='boolean')throw Error('开机自启参数无效');app.setLoginItemSettings({openAtLogin:enabled,path:process.execPath});const actual=app.getLoginItemSettings({path:process.execPath}).openAtLogin;if(actual!==enabled)throw Error('系统未接受开机自启设置');return actual;});
   handle('ai:get-settings',()=>aiSettings.publicSettings());
@@ -444,87 +465,6 @@ async function start() {
   handle('desktop:backup-restore', async request => { const result=await accessStore(current => current.restoreBackup(request));noteWindows.notify();composeWindow.notifyPreferences();return result; });
   handle('memo:purge', async ids => { const next=await accessStore(current => current.purge(ids));noteWindows.notify();return next; });
   handle('desktop:storage-info', () => accessStore(current => current.storageInfo()));
-  let obsidianPreview=null,obsidianBridge=null,obsidianGeneration=0;
-  handle('desktop:obsidian-connect', code=>{
-    if(changingLocation)throw Error('同步正在进行，请稍候');
-    obsidianGeneration++;obsidianPreview=null;obsidianBridge=null;
-    if(typeof code!=='string')throw Error('配对码无效');
-    const match=/^([0-9]{1,5}):([a-f0-9]{64})$/.exec(code.trim());if(!match)throw Error('配对码无效');
-    obsidianBridge=createBridgeClient({port:Number(match[1]),secret:match[2]});return true;
-  });
-  handle('desktop:obsidian-disconnect',()=>{if(changingLocation)throw Error('同步正在进行，请稍候');obsidianGeneration++;obsidianPreview=null;obsidianBridge=null;return true;});
-  handle('desktop:obsidian-preview', async () => {
-    const generation=++obsidianGeneration;obsidianPreview=null;
-    const selected=await dialog.showOpenDialog(window,{title:'选择 Obsidian 库中的 Fomo 专用文件夹',properties:['openDirectory','dontAddToRecent']});
-    if(generation!==obsidianGeneration)throw Error('连接状态已变化，请重新检查');
-    if(selected.canceled||!selected.filePaths?.length)return null;
-    obsidianPreview=null;
-    const scope=await validateVaultFolder(selected.filePaths[0]);
-    const bridge=obsidianBridge,capabilities=bridge?await bridge.check(scope.folder):null;
-    const enableObsidianTrash=!!capabilities?.trash&&!!capabilities?.deletions;
-    const result=await accessStore(current=>obsidianSync.preview(current,scope.folder,bridge?{replaceFile:bridge,registerFile:bridge.register,putAsset:bridge.putAsset,getAsset:bridge.getAsset,getDeletionReceipts:bridge.deletions,trashFile:bridge.trash,enableObsidianTrash}:{}));
-    if(bridge&&result.actions.some(action=>action.type==='trash_obsidian')&&(!capabilities.trash||!capabilities.deletions))result.blocker='当前 Obsidian 插件不支持受保护的删除同步，请更新插件后重新连接。';
-    if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');
-    if((result.pendingObsidianTrash?.canCancel||result.pendingObsidianTrash?.canFinalize)&&bridge)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:result.pendingObsidianTrash.canCancel?'cancel-trash':'finalize-trash',id:result.pendingObsidianTrash.id};
-    else if(result.canApply&&result.actions.length)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'sync',enableObsidianTrash};
-    else if(result.missingDeletion&&bridge)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'confirm-missing',id:result.missingDeletion.id};
-    else if(result.comparison)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'conflict',id:result.comparison.id};
-    return result;
-  });
-  handle('desktop:obsidian-confirm-missing',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;if(!pending||pending.kind!=='confirm-missing'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查缺失笔记');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');changingLocation=true;
-    try{await validateVaultFolder(pending.root);const bridge=pending.bridge;if(pending.store!==store||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');await bridge.check(pending.root);return await obsidianSync.confirmMissingDeletion(store,pending.root,pending.token,pending.id,{getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-preview-review',async()=>{
-    const generation=++obsidianGeneration;obsidianPreview=null;const bridge=obsidianBridge;if(!bridge)throw Error('请先连接 Obsidian 插件');
-    const selected=await dialog.showOpenDialog(window,{title:'选择 Obsidian 库中的 Fomo 专用文件夹',properties:['openDirectory','dontAddToRecent']});
-    if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');if(selected.canceled||!selected.filePaths?.length)return null;
-    const scope=await validateVaultFolder(selected.filePaths[0]),caps=await bridge.check(scope.folder);if(!caps.reviewRead||!caps.reviewMerge)throw Error('当前 Obsidian 插件不支持回顾进度同步，请更新插件');
-    const options={getReviews:bridge.reviews,mergeReviews:bridge.mergeReviews,getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register};
-    const result=await accessStore(current=>obsidianSync.previewReviewProgress(current,scope.folder,options));if(generation!==obsidianGeneration||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');
-    if(result.toFomo||result.toObsidian)obsidianPreview={root:result.root,token:result.token,store,bridge,kind:'review'};return result;
-  });
-  handle('desktop:obsidian-apply-review',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;if(!pending||pending.kind!=='review'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查回顾进度');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');changingLocation=true;
-    try{await validateVaultFolder(pending.root);const bridge=pending.bridge;if(pending.store!==store||bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');const caps=await bridge.check(pending.root);if(!caps.reviewRead||!caps.reviewMerge)throw Error('插件回顾同步能力已变化，请重新检查');return await obsidianSync.applyReviewProgress(store,pending.root,pending.token,{getReviews:bridge.reviews,mergeReviews:bridge.mergeReviews,getDeletionReceipts:bridge.deletions,putAsset:bridge.putAsset,getAsset:bridge.getAsset,registerFile:bridge.register});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-cancel-trash',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='cancel-trash'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.cancelObsidianTrash(store,pending.root,pending.id,{getDeletionReceipts:pending.bridge.deletions,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,registerFile:pending.bridge.register,previewToken:pending.token});}
-    finally{changingLocation=false;}
-  });
-  handle('desktop:obsidian-finalize-trash',async()=>{
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='finalize-trash'||pending.store!==store||pending.bridge!==obsidianBridge||!pending.bridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.finalizeObsidianTrash(store,pending.root,pending.id,pending.token,{getDeletionReceipts:pending.bridge.deletions,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,registerFile:pending.bridge.register});}
-    finally{changingLocation=false;}
-  });
-  handle('desktop:obsidian-apply', async () => {
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='sync'||pending.store!==store||pending.bridge!==obsidianBridge)throw Error('请先重新检查同步预览');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');if(pending.enableObsidianTrash){const capabilities=await pending.bridge.check(pending.root);if(!capabilities.trash||!capabilities.deletions)throw Error('插件删除能力已变化，请重新检查');}return await obsidianSync.apply(store,pending.root,pending.token,pending.bridge?{replaceFile:pending.bridge,registerFile:pending.bridge.register,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,getDeletionReceipts:pending.bridge.deletions,trashFile:pending.bridge.trash,enableObsidianTrash:pending.enableObsidianTrash}:{});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
-  handle('desktop:obsidian-resolve', async choice => {
-    const pending=obsidianPreview;obsidianPreview=null;
-    if(!pending||pending.kind!=='conflict'||pending.store!==store||pending.bridge!==obsidianBridge)throw Error('请先重新检查冲突预览');
-    if(!['fomo','obsidian'].includes(choice))throw Error('冲突处理选择无效');
-    if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束并重新检查');
-    changingLocation=true;
-    try{await validateVaultFolder(pending.root);if(pending.store!==store||pending.bridge!==obsidianBridge)throw Error('连接状态已变化，请重新检查');return await obsidianSync.resolveConflict(store,pending.root,pending.token,pending.id,choice,pending.bridge?{replaceFile:pending.bridge,putAsset:pending.bridge.putAsset,getAsset:pending.bridge.getAsset,getDeletionReceipts:pending.bridge.deletions}:{});}
-    finally{changingLocation=false;noteWindows.notify();window.webContents.send('desktop:note-saved','');}
-  });
   handle('desktop:cleanup-attachments', names => accessStore(current => current.cleanupAttachments(names)));
   handle('desktop:attachment-info', () => accessStore(current => current.attachmentInfo()));
   const backupTimer=setInterval(()=>{if(!changingLocation&&!updatePreparing&&!installApproved)store.autoBackup().catch(()=>{});},60000);
@@ -571,7 +511,6 @@ async function start() {
   tray.setToolTip('Fomo · Ctrl+Shift+N 新建笔记');
   const showMain=()=>showMainWindow();
   const openSettings=()=>{showMain();window.webContents.send('desktop:settings');};
-  const openInsight=()=>{showMain();window.webContents.send('desktop:open-insight');};
   const quitApp=()=>{explicitQuit=true;if(window&&!window.isDestroyed())window.close();else app.quit();};
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '本地 Markdown', click: () => local.open().catch(error=>dialog.showErrorBox('无法打开本地写作',error.message)) },
@@ -579,13 +518,12 @@ async function start() {
     { label: '新建文稿', click: () => composeWindow.newWindow(null,{}).catch(error=>dialog.showErrorBox('无法新建文稿',error.message)) },
     { label: '新建笔记', accelerator: 'Ctrl+Shift+N', click: () => composeWindow.open() },
     { label: '打开主界面', accelerator: 'Ctrl+Shift+O', click: showMain },
-    { label: '打开洞察', accelerator: 'Alt+Shift+A', click: openInsight },
     { label: '偏好设置', accelerator: 'Ctrl+,', click: openSettings },
     { type: 'separator' },
     { label: '退出', accelerator: 'Ctrl+Q', click: quitApp }
   ]));
-  tray.on('click', () => {if(trayAction==='compose')composeWindow.toggle();else if(trayAction==='main')showMain();else if(trayAction==='agent')openInsight();});
-  for (const [accelerator,action] of [['CommandOrControl+Shift+N',()=>composeWindow.open()],['CommandOrControl+Shift+O',showMain],['Alt+Shift+A',openInsight],['CommandOrControl+,',openSettings],['CommandOrControl+Q',quitApp],['CommandOrControl+Alt+N',focusEditor]]) {
+  tray.on('click', () => {if(trayAction==='compose')composeWindow.toggle();else if(trayAction==='main')showMain();});
+  for (const [accelerator,action] of [['CommandOrControl+Shift+N',()=>composeWindow.open()],['CommandOrControl+Shift+O',showMain],['CommandOrControl+,',openSettings],['CommandOrControl+Q',quitApp],['CommandOrControl+Alt+N',focusEditor]]) {
     try { globalShortcut.register(accelerator,action); } catch {}
   }
   window.once('ready-to-show', () => { window.show(); });

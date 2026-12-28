@@ -5,7 +5,7 @@
   const icon = key => window.memoIcons[key] || window.memoIcons.notes;
   const button = (id, label, glyph) => `<button id="${id}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
   const heat = $('.activity-panel');
-  $('.numbers').after(heat);
+  $('.account-row').after(heat);
   $('.section-label').hidden = true;
   $('.profile small').hidden = true;
   $('.profile .avatar').hidden = true;
@@ -22,14 +22,8 @@
   quick.querySelector('[data-quick=untagged] span').dataset.icon='sidebarNoTag';
   quick.querySelector('[data-view=starred]').hidden=true;
   quick.querySelector('[data-quick=lastYear]').hidden=true;
-  quick.insertAdjacentHTML('beforeend','<button data-quick="voice"><span data-icon="sidebarVoice"></span>有语音<span class="quick-count" data-count="voice"></span></button>');
   quick.querySelectorAll('[data-quick]').forEach(el=>{if(!el.querySelector('[data-count]'))el.insertAdjacentHTML('beforeend',`<span class="quick-count" data-count="${el.dataset.quick}"></span>`);});
-  $('[data-view=review]>span').dataset.icon='clock';
-  $('[data-view=review]').insertAdjacentHTML('afterend','<button id="aiInsight" class="nav-item"><span data-icon="sparkles"></span>AI 洞察</button>');
   document.body.insertAdjacentHTML('beforeend','<button id="aiFindFab" class="ai-find-fab" type="button" aria-label="打开 AI 对话" title="AI 对话">'+icon('sparkles')+'</button>');
-  $('[data-view=random]').innerHTML='<span data-icon="shuffle"></span>随机漫步';
-  quick.querySelector('[data-quick=voice]').hidden=false;
-  $('#aiInsight').hidden=false;
   $('#tagScroll').insertAdjacentHTML('beforebegin','<section id="pinnedTagSection" hidden><div class="tag-heading">置顶标签</div><nav id="pinnedTags" aria-label="置顶标签"></nav></section>');
     $('.title-row h1').insertAdjacentHTML('beforebegin','<button id="breadcrumbHome" aria-label="全部笔记" hidden>'+icon('home')+'</button><span id="breadcrumbDivider" hidden>/</span>');
   $('.topbar').insertAdjacentHTML('beforeend','<div class="compact-tools">'+button('compactOverview','记录概览','calendar')+button('compactSettings','设置','settings')+'</div>');
@@ -61,55 +55,6 @@
       close();html+=`<p>${inline(line)}</p>`;
     }
     close();return html;
-  }
-  function readInsightHistory(){
-    try{const list=JSON.parse(localStorage.getItem('fomo-ai-insight-history')||'[]');return Array.isArray(list)?list.filter(item=>item&&item.content):[];}catch{return[];}
-  }
-  function writeInsightHistory(list){try{localStorage.setItem('fomo-ai-insight-history',JSON.stringify(list.slice(0,20)));}catch{}}
-  function openInsightHistory(){
-    const list=readInsightHistory();
-    api.modal('历史洞察',`<section class="insight-history-sheet"><div class="insight-history-head"><div><p id="insightHistoryCount">${list.length} 条洞察</p></div><button id="clearInsightHistory" type="button"${list.length?'':' disabled'}>清空</button></div><div id="insightHistoryList"></div><p class="insight-history-tips">AI 洞察未必正确无误，请仔细核查，如有问题和建议，欢迎反馈。</p></section>`);
-    const dialog=$('#dialog');dialog.classList.add('insight-history-dialog');
-    dialog.addEventListener('close',()=>dialog.classList.remove('insight-history-dialog'),{once:true});
-    const root=$('#insightHistoryList');
-    const formatCreated=value=>{const date=new Date(value);return Number.isNaN(date.valueOf())?'创建时间未知':'创建于 '+date.toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});};
-    const draw=()=>{
-      const items=readInsightHistory();$('#insightHistoryCount').textContent=`${items.length} 条洞察`;$('#clearInsightHistory').disabled=!items.length;root.replaceChildren();
-      if(!items.length){const empty=document.createElement('p');empty.className='insight-history-empty';empty.textContent='暂无洞察记录';root.append(empty);return;}
-      items.forEach(item=>{
-        const row=document.createElement('div');row.className='insight-history-row';
-        const open=document.createElement('button');open.type='button';open.className='insight-history-open';
-        const title=document.createElement('strong');title.textContent=item.title||'洞察报告';
-        const meta=document.createElement('span');meta.textContent=`${formatCreated(item.created)} · ${item.count||0} 条笔记${item.focus?' · '+item.focus:''}`;
-        open.append(title,meta);open.onclick=()=>{dialog.close();api.modal(item.title||'洞察报告',`<section class="insight-history-detail"><div class="insight-result-head"><div class="insight-title">${item.title||'洞察报告'}</div><span>${formatCreated(item.created)}</span></div><div class="insight-content">${aiFindMarkdown(item.content)}</div><p class="insight-disclaimer">AI 生成内容仅供参考</p><div class="insight-history-actions"><button id="insightHistoryCopy" type="button">复制</button></div></section>`);$('#insightHistoryCopy').onclick=async()=>{try{await navigator.clipboard.writeText(item.content);api.toast('复制成功');}catch{api.toast('复制失败');}};};
-        const actions=document.createElement('div');actions.className='insight-history-item-actions';
-        const jump=document.createElement('button');jump.type='button';jump.className='insight-history-jump';jump.textContent='跳转';jump.disabled=!item.memoId||!api.state().memos.some(m=>m.id===item.memoId&&!m.deleted);jump.onclick=()=>{if(jump.disabled)return void api.toast('该笔记不存在');dialog.close();window.MemoInteractions?.openDetail?.(item.memoId);};
-        const copy=document.createElement('button');copy.type='button';copy.className='insight-history-copy';copy.textContent='复制';copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.content);api.toast('复制成功');}catch{api.toast('复制失败');}};
-        const remove=document.createElement('button');remove.type='button';remove.className='insight-history-delete';remove.textContent='删除';remove.onclick=()=>{if(!window.confirm('删除此洞察记录吗？'))return;writeInsightHistory(readInsightHistory().filter(value=>value.id!==item.id));draw();api.toast('删除成功');};
-        actions.append(jump,copy,remove);row.append(open,actions);root.append(row);
-      });
-    };
-    $('#clearInsightHistory').onclick=()=>{if(!readInsightHistory().length||!window.confirm('清空所有洞察记录吗？'))return;writeInsightHistory([]);draw();};
-    draw();
-  }
-  const AI_INSIGHT_TEMPLATES=[
-    {id:'free',name:'自由洞察',prompt:''},
-    {id:'themes',name:'主题与变化',prompt:'反复出现的主题与变化'},
-    {id:'actions',name:'行动建议',prompt:'可执行的下一步'},
-    {id:'tensions',name:'矛盾与问题',prompt:'矛盾与未解决的问题'},
-    {id:'monthly',name:'月度复盘',prompt:'这个月的节奏、收获与遗留问题'},
-    {id:'decisions',name:'决策检查',prompt:'正在做或需要做的决定，以及支持与反对的证据'}
-  ];
-  function readAiTemplates(){try{const value=JSON.parse(localStorage.getItem('fomo-ai-insight-templates')||'[]');return Array.isArray(value)?value.filter(item=>item&&item.name&&item.prompt):[];}catch{return[];}}
-  function writeAiTemplates(list){try{localStorage.setItem('fomo-ai-insight-templates',JSON.stringify(list.slice(0,20)));}catch{}}
-  function allAiTemplates(){return [...AI_INSIGHT_TEMPLATES,...readAiTemplates()];}
-  function openTemplateManager(){
-    api.modal('洞察视角',`<section class="ai-template-sheet"><header><h2>洞察视角</h2><p>内置视角和自定义视角会出现在 AI 洞察的选择框里。</p></header><div id="aiTemplateList"></div><div class="ai-template-add"><input id="aiTemplateName" type="text" maxlength="20" placeholder="视角名称"><textarea id="aiTemplatePrompt" rows="3" maxlength="200" placeholder="希望 AI 重点看什么？"></textarea><button id="aiTemplateAdd" type="button" class="primary-button">添加视角</button></div></section>`);
-    const dialog=$('#dialog');dialog.classList.add('ai-template-dialog');
-
-    const draw=()=>{const root=$('#aiTemplateList');root.replaceChildren();allAiTemplates().forEach(template=>{const row=document.createElement('div');row.className='ai-template-row';const name=document.createElement('span');name.textContent=template.name;const prompt=document.createElement('small');prompt.textContent=template.prompt;const remove=document.createElement('button');remove.type='button';remove.textContent=template.id.startsWith('custom-')?'删除':'内置';remove.disabled=!template.id.startsWith('custom-');remove.onclick=()=>{writeAiTemplates(readAiTemplates().filter(item=>item.id!==template.id));draw();};row.append(name,prompt,remove);root.append(row);});};
-    draw();
-    $('#aiTemplateAdd').onclick=()=>{const name=$('#aiTemplateName').value.trim(),prompt=$('#aiTemplatePrompt').value.trim();if(!name||!prompt)return void api.toast('请填写视角名称和重点');const list=readAiTemplates();list.unshift({id:'custom-'+Date.now().toString(36),name,prompt});writeAiTemplates(list);$('#aiTemplateName').value='';$('#aiTemplatePrompt').value='';draw();};
   }
   const COGNITIVE_MAP_KEY='fomo-cognitive-map';
   function readCognitiveMap(){try{const value=JSON.parse(localStorage.getItem(COGNITIVE_MAP_KEY)||'null');return value&&Array.isArray(value.nodes)?value:null;}catch{return null;}}
@@ -158,43 +103,6 @@
     };
     $('#cognitiveRegenerate').onclick=()=>{generate().catch(error=>{body.textContent='生成失败：'+String(error?.message||error);});};
     const cached=readCognitiveMap();if(cached)draw(cached);else generate();
-  }
-  function openAiInsights(){
-    const options=[['last7','最近 7 天'],['week','本周'],['month','本月'],['none','不限日期'],['custom','自定义日期']];
-    api.modal('AI 洞察',`<section class="ai-insights-sheet">
-      <header class="ai-insights-head"><h2>AI 洞察</h2><p>选择一个时间与标签范围，从多条笔记里提炼主题、矛盾与下一步。</p></header>
-      <div class="ai-insights-fields">
-        <label>时间范围<select id="aiInsightPeriod">${options.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>
-        <div id="aiInsightCustomDates" class="ai-insights-date-range" hidden><label>开始日期<input id="aiInsightStartDate" type="date"></label><label>结束日期<input id="aiInsightEndDate" type="date"></label></div>
-        <label>标签范围<select id="aiInsightTagMode"><option value="all">全部标签</option><option value="none">无标签</option><option value="contain">包含指定标签</option><option value="exclude">排除指定标签</option></select></label>
-        <label id="aiInsightTagField" hidden>标签名称<input id="aiInsightTag" type="text" list="aiInsightTags" placeholder="选择或输入标签" autocomplete="off"><datalist id="aiInsightTags"></datalist></label>
-        <label>洞察视角<select id="aiInsightFocus"></select></label>
-      </div>
-      <div class="ai-insights-foot"><span id="aiInsightCount">共 0 条笔记</span><div class="ai-insights-actions"><button id="aiInsightManage" type="button">管理视角</button><button id="aiInsightHistory" type="button">历史洞察</button><button id="aiInsightStart" type="button" class="primary-button">开始洞察</button></div></div>
-    </section>`);
-    const dialog=$('#dialog');dialog.classList.add('ai-insights-dialog');
-    const tagOptions=new Set();for(const memo of api.state().memos){if(memo.deleted)continue;for(const tag of MemoCore.tagsOf(memo.content||'')){const parts=tag.split('/');parts.forEach((_,i)=>tagOptions.add(parts.slice(0,i+1).join('/')));}}for(const tag of [...tagOptions].sort((a,b)=>a.localeCompare(b,'zh-CN'))){const option=document.createElement('option');option.value=tag;$('#aiInsightTags').append(option);}
-    dialog.addEventListener('close',()=>dialog.classList.remove('ai-insights-dialog'),{once:true});
-    const notes=()=>{
-      const period=$('#aiInsightPeriod').value,tagMode=$('#aiInsightTagMode').value,tag=MemoCore.normalizeTag($('#aiInsightTag').value.trim()),today=new Date(),startOfDay=value=>{const d=new Date(value);d.setHours(0,0,0,0);return d.getTime();};
-      let from=0,to=Infinity;
-      if(period==='last7')from=Date.now()-7*86400000;
-      else if(period==='week'){const d=new Date(today);const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);from=startOfDay(d);}
-      else if(period==='month')from=new Date(today.getFullYear(),today.getMonth(),1).getTime();
-      else if(period==='custom'){const a=$('#aiInsightStartDate').value,b=$('#aiInsightEndDate').value;if(a)from=startOfDay(a);if(b){const d=new Date(b);d.setHours(23,59,59,999);to=d.getTime();}}
-      if(['contain','exclude'].includes(tagMode)&&!tag)return [];
-      return api.state().memos.filter(m=>{const stamp=Date.parse(m.created);if(m.deleted||stamp<from||stamp>to)return false;const tags=MemoCore.tagsOf(m.content);const key=tag.toLocaleLowerCase(),hasTag=tags.some(value=>{const candidate=value.toLocaleLowerCase();return candidate===key||candidate.startsWith(key+'/');});return tagMode==='none'?tags.length===0:tagMode==='contain'?hasTag:tagMode==='exclude'?!hasTag:true;}).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created));
-    };
-    const update=()=>{const list=notes();$('#aiInsightCount').textContent=`共 ${list.length} 条笔记`;$('#aiInsightStart').disabled=!list.length;};
-    const syncFields=()=>{$('#aiInsightCustomDates').hidden=$('#aiInsightPeriod').value!=='custom';$('#aiInsightTagField').hidden=!['contain','exclude'].includes($('#aiInsightTagMode').value);update();};
-    for(const id of ['aiInsightPeriod','aiInsightTag','aiInsightStartDate','aiInsightEndDate']) $('#'+id).addEventListener('input',update);
-    $('#aiInsightTagMode').addEventListener('change',syncFields);$('#aiInsightPeriod').addEventListener('change',syncFields);
-    syncFields();
-    const fillFocus=()=>{const select=$('#aiInsightFocus');const current=select.value;select.replaceChildren();allAiTemplates().forEach(template=>{const option=document.createElement('option');option.value=template.prompt;option.textContent=template.name;select.append(option);});if([...select.options].some(option=>option.value===current))select.value=current;};
-    fillFocus();
-    $('#aiInsightManage').onclick=()=>openTemplateManager();
-    $('#aiInsightStart').onclick=()=>{const list=notes();if(!list.length)return void api.toast('当前范围没有笔记');const focus=$('#aiInsightFocus').value;dialog.close();window.MemoInteractions?.openMemoInsight(list[0],list.slice(1),{title:'AI 洞察',focus});};
-    $('#aiInsightHistory').onclick=()=>{dialog.close();openInsightHistory();};
   }
   function openAiFind(){
     if(document.body.dataset.aiRestoreInProgress){api.toast('正在恢复 AI 对话，请稍候');return;}
@@ -270,7 +178,7 @@
   window.MemoShell={
     init(handlers){
       api=handlers;
-      $('#profile').onclick=()=>{const menu=$('#accountMenu');menu.innerHTML=`<button data-account="settings">${icon('settings')}设置</button><button data-account="stats">${icon('notes')}记录统计</button><button data-account="starred">${icon('star')}收藏笔记</button><hr><button data-account="backup">${icon('download')}存储与备份</button><button data-account="help">${icon('help')}帮助与反馈</button>`;menu.querySelectorAll('button').forEach(b=>b.onclick=()=>{menu.hidePopover();if(b.dataset.account==='help')help();else if(b.dataset.account==='settings')api.settings();else if(b.dataset.account==='backup')api.settings().then(()=>$('#tabStorage')?.click());else api.setView(b.dataset.account);});showMenu(menu,$('#profile'));};
+      $('#profile').onclick=()=>{const menu=$('#accountMenu');menu.innerHTML=`<button data-account="settings">${icon('settings')}设置</button><button data-account="starred">${icon('star')}收藏笔记</button><hr><button data-account="backup">${icon('download')}存储与备份</button><button data-account="help">${icon('help')}帮助与反馈</button>`;menu.querySelectorAll('button').forEach(b=>b.onclick=()=>{menu.hidePopover();if(b.dataset.account==='help')help();else if(b.dataset.account==='settings')api.settings();else if(b.dataset.account==='backup')api.settings().then(()=>$('#tabStorage')?.click());else api.setView(b.dataset.account);});showMenu(menu,$('#profile'));};
       $('#profile').setAttribute('aria-haspopup','menu');
       $('#aiFindFab').onclick=()=>openAiFind();
       $('#sidebarRefresh').onclick=()=>$('#refresh').click();
@@ -286,22 +194,16 @@
       document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#formatPopover').hidden){event.preventDefault();event.stopImmediatePropagation();const inPopover=$('#formatPopover').contains(document.activeElement);closeFormats();if(inPopover)$('#formatToggle').focus({preventScroll:true});}});
       $('#linkMemo').onclick=()=>{const list=api.state().memos.filter(m=>!m.deleted);api.modal('关联笔记',list.length?'<p>选择一条原笔记，为当前新记录保留关联。不会修改原记录。</p><div id="relationChoices"></div>':'<p>先保存一条笔记，再建立关联。</p>');const root=$('#relationChoices');if(root)list.slice(0,50).forEach(m=>{const b=document.createElement('button');b.className='relation-choice';b.textContent=m.content.slice(0,90)||'图片笔记';b.onclick=()=>api.link(m.id);root.append(b);});};
 
-      $('#aiInsight').title='AI 洞察';
-      $('[data-quick="voice"]').disabled=false;
-      $('[data-quick="voice"]').title='有语音';
-      $('#dayCount').parentElement.title='从最早记录开始计算的使用天数';
-      $('#dayCount').parentElement.querySelector('span').textContent='天';
-      $('#aiInsight').onclick=()=>openAiInsights();$('#cognitiveMapNav')?.addEventListener('click',openCognitiveMap);
+      $('#cognitiveMapNav')?.addEventListener('click',openCognitiveMap);
       const menu=$('#sortMenu');
-      const glyph=paths=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-      const arrow=glyph('<path d="m9 5 7 7-7 7"/>');
+      const arrow=icon('next');
       const sources={all:'全部',direct:'直接记录',annotation:'批注',reflection:'关联记录'};
       let panel='';
       function drawMenu(focus=false){
         const options=api.listOptions();
         const summary=(options.sort==='created'?'创建时间':'编辑时间')+'，'+(options.ascending?'从旧到新':'从新到旧');
         menu.classList.add('note-list-menu');menu.setAttribute('role','menu');
-        menu.innerHTML=`<div class="list-menu-main"><button role="menuitem" data-panel="sort" aria-haspopup="menu" aria-expanded="${panel==='sort'}">${glyph('<path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/>')}<span>排序方式<small>${summary}</small></span>${arrow}</button><button role="menuitem" data-panel="source" aria-haspopup="menu" aria-expanded="${panel==='source'}">${glyph('<path d="M3 4h18l-7 8v7l-4 2v-9Z"/>')}<span>笔记来源<small>${sources[options.source]}</small></span>${arrow}</button><button role="menuitem" data-list-action="select">${glyph('<circle cx="11" cy="12" r="8"/><path d="m7 11 4 4L21 5"/>')}<span>多选笔记</span></button><button role="menuitem" data-list-action="export">${icon('download')}<span>导出</span></button></div><div class="list-menu-sub" role="menu" aria-label="${panel==='sort'?'排序方式':'笔记来源'}" ${panel?'':'hidden'}>${panel==='sort'?['created','updated'].map(value=>`<button role="menuitemradio" aria-checked="${options.sort===value}" data-order="${value}">${value==='created'?'创建时间':'编辑时间'}${options.sort===value?icon('check'):''}</button>`).join('')+'<hr>'+[false,true].map(value=>`<button role="menuitemradio" aria-checked="${options.ascending===value}" data-ascending="${value}">${value?'从旧到新':'从新到旧'}${options.ascending===value?icon('check'):''}</button>`).join(''):panel==='source'?Object.entries(sources).map(([value,label])=>`<button role="menuitemradio" aria-checked="${options.source===value}" data-source="${value}">${label}${options.source===value?icon('check'):''}</button>`).join(''):''}</div>`;
+        menu.innerHTML=`<div class="list-menu-main"><button role="menuitem" data-panel="sort" aria-haspopup="menu" aria-expanded="${panel==='sort'}">${icon('sortOrder')}<span>排序方式<small>${summary}</small></span>${arrow}</button><button role="menuitem" data-panel="source" aria-haspopup="menu" aria-expanded="${panel==='source'}">${icon('filter')}<span>笔记来源<small>${sources[options.source]}</small></span>${arrow}</button><button role="menuitem" data-list-action="select">${icon('multiSelect')}<span>多选笔记</span></button><button role="menuitem" data-list-action="export">${icon('download')}<span>导出</span></button></div><div class="list-menu-sub" role="menu" aria-label="${panel==='sort'?'排序方式':'笔记来源'}" ${panel?'':'hidden'}>${panel==='sort'?['created','updated'].map(value=>`<button role="menuitemradio" aria-checked="${options.sort===value}" data-order="${value}">${value==='created'?'创建时间':'编辑时间'}${options.sort===value?icon('check'):''}</button>`).join('')+'<hr>'+[false,true].map(value=>`<button role="menuitemradio" aria-checked="${options.ascending===value}" data-ascending="${value}">${value?'从旧到新':'从新到旧'}${options.ascending===value?icon('check'):''}</button>`).join(''):panel==='source'?Object.entries(sources).map(([value,label])=>`<button role="menuitemradio" aria-checked="${options.source===value}" data-source="${value}">${label}${options.source===value?icon('check'):''}</button>`).join(''):''}</div>`;
         menu.querySelectorAll('[data-panel]').forEach(b=>{b.onclick=()=>{panel=b.dataset.panel;drawMenu(true);};b.onpointerenter=()=>{if(panel!==b.dataset.panel){panel=b.dataset.panel;drawMenu();}};});
         menu.querySelectorAll('[data-order],[data-ascending],[data-source]').forEach(b=>b.onclick=()=>{api.listOptions(b.dataset);menu.hidePopover();$('#sortButton').focus();});
         menu.querySelector('[data-list-action="select"]').onclick=()=>{menu.hidePopover();if($('#multiSelect').getAttribute('aria-pressed')!=='true')$('#multiSelect').click();};
@@ -323,10 +225,10 @@
     pinned(tag){return pinnedTags.includes(tag);},
     remapTags(oldTag,name){window.MemoTagSidebar?.remap(oldTag,name);const remap=t=>t===oldTag||t.startsWith(oldTag+'/')?(name?name+t.slice(oldTag.length):''):t;pinnedTags=[...new Set(pinnedTags.map(remap).filter(Boolean))];persistPreferences();try{const recent=JSON.parse(localStorage.getItem('memo-flow-recent-tags')||'[]');localStorage.setItem('memo-flow-recent-tags',JSON.stringify([...new Set((Array.isArray(recent)?recent:[]).filter(t=>typeof t==='string').map(remap).filter(Boolean))]));}catch{}},
     togglePin(tag){if(!this.pinned(tag)&&pinnedTags.length>=10){api.toast('最多置顶 10 个标签，请先取消一个置顶');return;}pinnedTags=this.pinned(tag)?pinnedTags.filter(t=>t!==tag):[...pinnedTags,tag];persistPreferences();api.render();},
-    render(){if(!api)return;const s=api.state(),memos=s.memos.filter(m=>!m.deleted),counts={untagged:memos.filter(m=>!api.tags(m.content).length).length,images:memos.filter(m=>m.images.length).length,voice:memos.filter(m=>!!m.audio).length,links:memos.filter(m=>MemoCore.hasLinks(m)).length};for(const [key,value]of Object.entries(counts))$(`[data-count=${key}]`).textContent=value;
+    render(){if(!api)return;const s=api.state(),memos=s.memos.filter(m=>!m.deleted),counts={untagged:memos.filter(m=>!api.tags(m.content).length).length,images:memos.filter(m=>m.images.length).length,links:memos.filter(m=>MemoCore.hasLinks(m)).length};for(const [key,value]of Object.entries(counts))$(`[data-count=${key}]`).textContent=value;
       const root=$('#pinnedTags'),pinned=pinnedTags.filter(t=>api.allTags().includes(t)),current=api.currentView();root.replaceChildren();pinned.forEach(tag=>{const row=document.createElement('div'),b=document.createElement('button'),selected=current.view==='tag'&&current.tag===tag;row.className='tag-row pinned-tag-row'+(selected?' active':'');b.className='tag-select'+(selected?' active':'');b.dataset.pinnedTag=tag;b.title=tag;b.setAttribute('aria-current',selected?'page':'false');b.innerHTML='<span class="hash">'+icon('sidebarHash')+'</span>';const label=document.createElement('span');label.className='label';label.textContent=tag;b.append(label);b.onclick=()=>api.setView('tag',tag);const more=document.createElement('button');more.className='tag-more';more.dataset.manageTag=tag;more.innerHTML=icon('ellipsis');more.setAttribute('aria-label','管理置顶标签 '+tag);more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');row.append(b,more);root.append(row);});$('#pinnedTagSection').hidden=!pinned.length;if(!window.MemoTagSidebar&&tagOrder==='count'&&!$('#inlineTagForm')){const tags=$('#tags'),groups=new Map();for(const row of tags.querySelectorAll(':scope>.tag-row')){const name=row.querySelector('[data-tag]').dataset.tag,parent=name.includes('/')?name.slice(0,name.lastIndexOf('/')):'';if(!groups.has(parent))groups.set(parent,[]);groups.get(parent).push({name,row,count:Number(row.querySelector('.count')?.textContent||0)});}const append=parent=>{for(const entry of (groups.get(parent)||[]).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'zh-CN'))){tags.append(entry.row);append(entry.name);}};append('');}$('#tags').querySelectorAll('.hash').forEach(el=>el.innerHTML=icon('sidebarHash'));$('#tags').querySelectorAll('.tag-collapse').forEach(el=>{el.innerHTML=icon('sidebarCollapse');el.classList.toggle('is-collapsed',el.getAttribute('aria-expanded')==='false');});window.MemoTagSidebar?.render();
-      const isAll=['笔记','短笔记','文稿','全部内容','全部笔记'].includes($('#viewTitle').textContent);$('#breadcrumbHome').hidden=isAll;$('#breadcrumbDivider').hidden=isAll;
-      const type=Object.entries({images:'有图片',links:'有链接',voice:'有语音'}).find(([key])=>$(`[data-quick=${key}]`).classList.contains('active'));if(type){$('#viewTitle').textContent=type[1];$('#breadcrumbHome').hidden=false;$('#breadcrumbDivider').hidden=false;$('.nav-all-row .nav-item').classList.remove('active');$('.nav-all-row .nav-item').setAttribute('aria-current','false');if(type[0]==='voice'&&$('#memos .empty h3'))$('#memos .empty h3').textContent='暂无内容';}
+      const isAll=['笔记','短笔记','文稿','全部笔记'].includes($('#viewTitle').textContent);$('#breadcrumbHome').hidden=isAll;$('#breadcrumbDivider').hidden=isAll;
+      const type=Object.entries({images:'有图片',links:'有链接'}).find(([key])=>$(`[data-quick=${key}]`).classList.contains('active'));if(type){$('#viewTitle').textContent=type[1];$('#breadcrumbHome').hidden=false;$('#breadcrumbDivider').hidden=false;$('.nav-all-row .nav-item').classList.remove('active');$('.nav-all-row .nav-item').setAttribute('aria-current','false');}
       $('#viewTitle').style.fontWeight=isAll&&!type?'600':'400';
       $('.composer').classList.toggle('has-draft',!!api.draft());
       document.querySelectorAll('.memo').forEach(article=>{if(article.classList.contains('inline-edit-card'))return;const m=s.memos.find(n=>n.id===article.dataset.id);if(!m)return;const menu=article.querySelector('.memo-menu');if(menu&&!menu.querySelector('[data-action=pin]')&&!m.deleted){const pin=document.createElement('button');pin.dataset.action='pin';pin.innerHTML=icon('pin')+(m.pinned?'取消置顶':'置顶');menu.querySelector('[data-action=copy]').after(pin);const meta=document.createElement('div');meta.className='menu-meta';const metaCount=document.createElement('span');metaCount.textContent='字数统计: '+window.MemoCore.memoWordCount(m);const metaEdited=document.createElement('span');metaEdited.textContent='编辑于 '+window.MemoCore.memoUpdatedLabel(m.updated||m.created);meta.append(metaCount,metaEdited);menu.append(meta);}

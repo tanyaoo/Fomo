@@ -179,6 +179,12 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
   }
   ipcMain.handle('local:action',(event,op,p={})=>op==='drop'?{error:'请直接拖入本地文件'}:dispatch(event,op,p));
   ipcMain.handle('local:drop',(event,file)=>dispatch(event,'drop',{file}));
-  return {open,isOpen,search,openResult,recovery:async()=> (await library()).recovery(),resume:id=>open(id,true)};
+  async function discardRecovery(id,token){
+    if(!canOpen())throw Error('请等待当前操作完成');
+    const pending=queue.then(async()=>{const files=await library();return files.discardRecovery(id,token,{active:isOpen()});});
+    queue=pending.catch(()=>{});
+    return pending;
+  }
+  return {open,isOpen,search,openResult,recovery:async()=> (await library()).recovery(),resume:id=>open(id,true),discardRecovery};
 }
 module.exports={createLocalWorkspace};

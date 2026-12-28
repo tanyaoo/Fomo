@@ -89,7 +89,20 @@ if(typeof electron==='string'){
     // Identify the reopened current article without relying on window creation order.
     await wait(async()=>{for(const win of BrowserWindow.getAllWindows().filter(win=>win.webContents.getURL().endsWith('/note.html'))){if(await ev(win,'!!document.querySelector("#noteContent h1")')){note=win;return true;}}return false;});
     await wait(()=>ev(note,'document.body.classList.contains("long-writing")&&document.querySelector(".note-window-content").scrollTop>0'));
-    assert.ok(Math.abs(await ev(note,'document.querySelector(".note-window-content").scrollTop')-position.scrollTop)<5);
+    // Reopening enters the editable document, which can lay out blocks differently.
+    const reopened=await ev(note,`(()=>{
+      const top=document.querySelector('.note-window-content').getBoundingClientRect().top;
+      const root=document.body.classList.contains('note-editing')
+        ? (document.querySelector('#noteEditor .ProseMirror')||document.querySelector('#noteEditor'))
+        : document.querySelector('#noteContent');
+      const blocks=[...root.children]
+        .map(block=>block.getBoundingClientRect()).filter(bounds=>bounds.height>0);
+      const index=blocks.findIndex(bounds=>bounds.bottom>top+1);
+      const bounds=blocks[index];
+      return {index,offset:bounds?(top-bounds.top)/bounds.height:0};
+    })()`);
+    assert.equal(reopened.index,position.index,'reopen keeps the same paragraph at the viewport edge');
+    assert.ok(Math.abs(reopened.offset-position.offset)<0.1,JSON.stringify({position,reopened}));
     console.log('PASS: library pagination, current marker, remembered search, retry, draft protection before opening and reading position after reopen');
     console.log('Evidence: '+directory);app.exit(0);
   }).catch(error=>{console.error(error);app.exit(1);});
