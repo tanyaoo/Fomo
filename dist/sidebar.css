@@ -333,5 +333,5 @@ body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-vi
 .fomo-shell #sidebar .sidebar-statistics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:3px 0 13px;padding:0;min-width:0}
 .fomo-shell #sidebar .sidebar-statistics>div{display:flex;flex-direction:column-reverse;align-items:center;min-width:0;gap:4px;container-type:inline-size}
 .fomo-shell #sidebar .sidebar-statistics dt{color:var(--sidebar-muted);font-size:11px;line-height:15px;white-space:nowrap}
-.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal;white-space:normal;text-align:center;margin:0;color:#7d807c;font-family:inherit;font-variant-numeric:tabular-nums;font-size:clamp(11px,calc(100cqi / (var(--stat-chars,4) * .66)),18px);font-weight:400;line-height:23px}
+.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal;white-space:normal;text-align:center;margin:0;color:#969696;font-family:Bahnschrift,"Arial",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(11px,calc(100cqi / (var(--stat-chars,4) * .68)),26px);font-weight:600;line-height:29px}
 .fomo-shell.dark #sidebar .sidebar-statistics dd{color:#a9aca8}
