@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   attachmentInfo: () => ipcRenderer.invoke('desktop:attachment-info'),
   purge: ids => ipcRenderer.invoke('memo:purge', ids),
   info: () => ipcRenderer.invoke('desktop:info'),
+  installationOrigin: () => ipcRenderer.invoke('desktop:installation-origin'),
   fonts: () => ipcRenderer.invoke('desktop:fonts'),
   aiSettings: () => ipcRenderer.invoke('ai:get-settings'),
   readAiConversations: () => ipcRenderer.invoke('ai:read-conversations'),

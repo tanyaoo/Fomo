@@ -13,6 +13,16 @@ fillIcons();
 const KEY='fomo-replica-v1';
 const previousStorageValue=(storage,currentKey,suffix)=>{try{const current=storage.getItem(currentKey);if(current)return current;const oldKey=Object.keys(storage).find(key=>key!==currentKey&&key.endsWith(suffix));return oldKey?storage.getItem(oldKey)||'':'';}catch{return'';}};
 const desktop = window.memoDesktop;
+const installOrigin=desktop?.installationOrigin?await desktop.installationOrigin().catch(()=>null):null;
+function renderInstallDays(){
+ const value=MemoCore.installationDayCount(installOrigin?.date),label=$('#dayCount');
+ if(!label)return;
+ label.textContent=value===null?'—':value.toLocaleString('zh-CN');label.style.setProperty('--stat-chars',String(label.textContent.length));
+ const source=installOrigin?.source==='profile-created'?'（旧版本根据本机配置目录创建日期估算）':installOrigin?.source==='first-launch'?'（没有安装时间记录时，以首次启动日为准）':'';
+ label.title=value===null?'没有可用的本机安装日期，更新后重新启动桌面应用即可读取':('从 '+installOrigin.date+' 起算，安装当日为第 1 天'+source);
+ label.parentElement.title=label.title;
+}
+
 const AI_MEMORY_KEY='fomo-ai-memory';
 function readAiMemory(){try{const value=JSON.parse(localStorage.getItem(AI_MEMORY_KEY)||'{}');return value&&typeof value==='object'?value:{};}catch{return{};}}
 function writeAiMemory(value){try{localStorage.setItem(AI_MEMORY_KEY,JSON.stringify(value||{}));}catch{}return value;}
@@ -655,7 +665,7 @@ function toggleTagFold(tag){
 function renderSidebar(){
  const scroller=$('#tagScroll'),scrollTop=scroller.scrollTop;
  finishTagFold();
- const memos=active(),tags=allTags(),tagCounts=new Map();reconcileTagParents(tags);for(const m of memos){const ancestors=new Set(tagsOf(m.content).flatMap(t=>t.split('/').map((_,i)=>t.split('/').slice(0,i+1).join('/'))));for(const t of ancestors)tagCounts.set(t,(tagCounts.get(t)||0)+1);}$('#profileName').textContent=state.profile;const signature=$('#profileSignature');if(signature){signature.textContent=state.profile;signature.hidden=!state.display.showProfileSignature;}$('#profile .avatar').textContent=state.profile.slice(0,1);$('#navCount').textContent=memos.length;for(const [id,value] of [['memoCount',memos.length],['tagCount',tags.length],['dayCount',MemoCore.usedDayCount(state)]]){const label=$('#'+id);if(label){const formatted=value.toLocaleString('zh-CN');label.textContent=formatted;label.title=formatted;}}$('#untaggedCount').textContent=memos.filter(m=>!tagsOf(m.content).length).length;
+ const memos=active(),tags=allTags(),tagCounts=new Map();reconcileTagParents(tags);for(const m of memos){const ancestors=new Set(tagsOf(m.content).flatMap(t=>t.split('/').map((_,i)=>t.split('/').slice(0,i+1).join('/'))));for(const t of ancestors)tagCounts.set(t,(tagCounts.get(t)||0)+1);}$('#profileName').textContent=state.profile;const signature=$('#profileSignature');if(signature){signature.textContent=state.profile;signature.hidden=!state.display.showProfileSignature;}$('#profile .avatar').textContent=state.profile.slice(0,1);$('#navCount').textContent=memos.length;for(const [id,value] of [['memoCount',memos.length],['tagCount',tags.length]]){const label=$('#'+id);if(label){const formatted=value.toLocaleString('zh-CN');label.textContent=formatted;label.title=formatted;label.style.setProperty('--stat-chars',String(formatted.length));}}renderInstallDays();$('#untaggedCount').textContent=memos.filter(m=>!tagsOf(m.content).length).length;
  document.body.dataset.view=view;
 document.querySelectorAll('.main-nav [data-view],.sidebar-bottom [data-view],.sidebar-scroll [data-view]').forEach(btn=>{const selected=btn.dataset.view===view&&(view!=='all'||!searchFilters.media);btn.classList.toggle('active',selected);btn.setAttribute('aria-current',selected?'page':'false');});
  document.querySelectorAll('[data-quick]').forEach(btn=>{const selected=btn.dataset.quick==='untagged'?view==='untagged'||searchFilters.noTags:view==='all'&&searchFilters.media===btn.dataset.quick;btn.classList.toggle('active',selected);btn.setAttribute('aria-current',selected?'page':'false');});
@@ -1777,6 +1787,6 @@ $('#attachments').addEventListener('drop',event=>{const target=event.target.clos
 $('#attachments').addEventListener('dragend',()=>{attachmentDragIndex=-1;document.querySelectorAll('#attachments .is-dragging,#attachments .is-drop-target').forEach(item=>item.classList.remove('is-dragging','is-drop-target'));});
 $('#attachments').addEventListener('keydown',event=>{const item=event.target.closest?.('.attachment:not(.audio-attachment)');if(!item||!event.altKey||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const from=Number(item.dataset.imageIndex),to=from+(event.key==='ArrowLeft'?-1:1);reorderAttachment(from,to);});
 if(writingEnabled)setupWriting();
-render();updateEditor();syncSidebar();desktop?.scheduleReview?.({enabled:!!state.review.notify,at:state.review.at});desktop?.onOpenReview?.(()=>setView('review'));setTimeout(()=>purgeExpiredTrash(),1200);setInterval(()=>purgeExpiredTrash(),6*3600*1000);if(annotationOf&&!editing)openAnnotationDialog();
+render();updateEditor();syncSidebar();desktop?.scheduleReview?.({enabled:!!state.review.notify,at:state.review.at});desktop?.onOpenReview?.(()=>setView('review'));setTimeout(()=>purgeExpiredTrash(),1200);setInterval(()=>purgeExpiredTrash(),6*3600*1000);setInterval(renderInstallDays,60*1000);if(annotationOf&&!editing)openAnnotationDialog();
 })();
 

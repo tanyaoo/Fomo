@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const { atomicWrite } = require('./file-store.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const { StorageLocation } = require('./storage-location.cjs');
+const { installationOrigin } = require('./install-origin.cjs');
 const { NoteWindows } = require('./note-windows.cjs');
 const { ComposeWindow } = require('./compose-window.cjs');
 const { migrateLegacyProfile, adoptLegacyCryptKey } = require('./profile-migration.cjs');
@@ -47,7 +48,7 @@ function updateClientPreferences(patch){
  preferencesWrites=pending.catch(()=>{});return pending;
 }
 
-let reviewTimer=null;
+let reviewTimer=null,installOrigin=null;
 // Set the profile before Chromium and its single-instance lock initialize.
 const appDataDirectory = app.getPath('appData');
 let userDirectory = !app.isPackaged && process.env.MEMOFLOW_DATA_DIR
@@ -132,6 +133,7 @@ function handle(channel, callback) {
 async function start() {
   if(app.isPackaged)for(const scheme of NOTE_SCHEMES){try{app.setAsDefaultProtocolClient(scheme);}catch(error){console.error('注册笔记链接失败：'+error.message);}}
   await fs.mkdir(userDirectory, { recursive: true });
+  installOrigin=await installationOrigin({directory:userDirectory,executablePath:app.isPackaged?process.execPath:null});
   try{const p=JSON.parse(await fs.readFile(preferencesFile,'utf8'));closeToTray=p.closeToTray===true;if(['compose','main','none'].includes(p.trayAction))trayAction=p.trayAction;else if(p.trayAction==='agent')trayAction='main';newNoteCloseAfterPublish=p.newNoteCloseAfterPublish===true;}catch{}
   location = new StorageLocation(userDirectory);
   store = await location.open();
@@ -370,6 +372,7 @@ async function start() {
     allowClose = true; window.close();
   });
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
+  handle('desktop:installation-origin',()=>installOrigin);
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
