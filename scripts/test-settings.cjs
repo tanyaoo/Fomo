@@ -18,6 +18,7 @@ await ev("document.querySelector('#tabStorage').click()");await until("!!documen
  assert.equal(await ev("Object.keys(memoDesktop).some(k=>/obsidian/i.test(k))"),false,'retired sync bridge must not be exposed');
  assert.equal(await ev("!!document.querySelector('#obsidianPreview')||/Obsidian/i.test(document.querySelector('#settingsStorage').textContent)"),false,'settings must not expose the retired integration');
  assert.equal(await ev("/Obsidian/i.test(document.querySelector('#settingsAbout').textContent)"),false,'about page must not mention obsolete integration');
+ assert.equal(await ev("/HarmonyOS Sans|鸿蒙字体/i.test(document.querySelector('#settingsAbout').textContent)"),false,'about page omits the font description; distribution notices remain');
  await ev("document.querySelector('#tabAbout').click()");
  await until("document.querySelector('#updateStatus').textContent.includes('开发预览')");
  assert.ok(await ev("document.querySelector('#checkUpdates').hidden&&document.querySelector('#autoUpdatesRow').hidden&&!!document.querySelector('#openReleases').getClientRects().length&&!document.querySelector('#updateSafety').getClientRects().length"),'development preview shows only the meaningful release action');

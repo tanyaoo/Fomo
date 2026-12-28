@@ -1035,4 +1035,3 @@ body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var
 .fomo-shell #dialog #settingsAbout #autoUpdatesRow[hidden]{display:none!important}
 .fomo-shell #dialog #settingsAbout #updateProgress:not([hidden]){margin-top:12px}
 .fomo-shell #dialog #settingsAbout #updateSafety{margin:10px 0 0}
-.fomo-shell #dialog #settingsAbout .about-license{margin:20px 0 0;font-size:12px;line-height:20px;color:var(--reading-meta,var(--muted))}
