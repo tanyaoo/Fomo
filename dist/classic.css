@@ -226,7 +226,12 @@ body.writing-enabled #memos .memo:not(:hover,:focus-within) .expand-note:not(.is
 /* Keep capture, search and the library on the same reading-width grid. */
 body.writing-enabled[data-view=all] .app-shell > .main,
 body.writing-enabled[data-view=tag] .app-shell > .main{
- width:100%;max-width:880px;margin-inline:auto;
+ width:100%;max-width:720px;margin-inline:auto;
+}
+@media(min-width:781px){
+ body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
+  width:calc(100% - 40px);
+ }
 }
 
 body.writing-enabled #sidebar .nav-all-row > button[data-view=all]{display:none}
