@@ -239,6 +239,13 @@ class LocalFiles {
     return {name:doc.file?path.basename(doc.file):'未命名.md',path:doc.file,version:doc.version,
       encoding:doc.encoding.toUpperCase()+(doc.bom?' BOM':''),eol:doc.mixed?'混合换行':({'\n':'LF','\r':'CR','\r\n':'CRLF'})[doc.eol]};
   }
+  async discardChanges(){
+    const doc=this.current;
+    if(!doc)throw Error('请先打开文稿');
+    await fs.unlink(this.draftPath(doc.file)).catch(error=>{if(error.code!=='ENOENT')throw error;});
+    delete doc.originalVersion;delete doc.originalText;delete doc.unavailable;
+    return {...this.describe(),text:doc.text};
+  }
   async checkpoint({text,position,requiresCopy=false},leaving=false){
     const doc=this.current;
     if(!doc||typeof text!=='string')throw Error('请先打开文稿');

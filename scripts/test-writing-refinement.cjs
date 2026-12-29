@@ -91,7 +91,12 @@ if(!process.versions.electron){
   assert.equal(await ev(blank,'document.querySelector("#composeEditor").memoEditor.getText().trim()'),'');
   assert.match(await ev(opened,'document.querySelector("#composeEditor").memoEditor.getText()'),/独立打开/);
   for(const child of [blank,opened]){
-   await ev(child,'document.querySelector("#closeCompose").click()');await wait(()=>child.isDestroyed());
+   await ev(child,'document.querySelector("#closeCompose").click()');
+   if(child===opened){
+    await wait(()=>ev(child,'!!document.querySelector(".writing-unsaved-confirm[open]")'));
+    await ev(child,'document.querySelector(".writing-unsaved-confirm [value=discard]").click()');
+   }
+   await wait(()=>child.isDestroyed());
   }
   assert.ok(await ev(note,'document.body.classList.contains("note-editing")&&document.querySelector("#noteEditor").textContent.includes("正文保留")'));
   console.log('PASS: menu bounds, reading source and export, independent Markdown import, blank long document and original note');

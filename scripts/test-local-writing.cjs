@@ -69,7 +69,18 @@ if(typeof electron==='string'){
     if(selector==='#saveFile'&&!await ev(w,'document.querySelector(".writing-window-tools").open'))await click(w,'.writing-window-tools summary');
     await click(w,selector);await check("true");
   };
-  const closeFile=async()=>{await ev(w,'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"w",bubbles:true,cancelable:true}))');await check('!document.body.classList.contains("local-active")');};
+  const approveLeave=async(value='save')=>{
+    for(let i=0;i<16;i++){
+      if(await ev(w,'!!document.querySelector(".writing-unsaved-confirm[open]")')){
+        const selector='.writing-unsaved-confirm [value="'+value+'"]';
+        await ev(w,'document.querySelector('+JSON.stringify(selector)+').click()');
+        await wait(()=>ev(w,'!document.querySelector(".writing-unsaved-confirm")'),'leave decision');
+        await pause(250);return;
+      }
+      await pause(25);
+    }
+  };
+  const closeFile=async()=>{await ev(w,'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"w",bubbles:true,cancelable:true}))');await approveLeave();await check('!document.body.classList.contains("local-active")');};
   const pm='document.querySelector("#composeEditor,#noteEditor").memoEditor';
   const append=text=>ev(w,pm+'.focusEnd();'+pm+'.insertText('+JSON.stringify(text)+')');
   const row=(name,root='#tree')=>root+' .item[data-path$="'+name+'"]';
@@ -83,7 +94,7 @@ if(typeof electron==='string'){
   await until(main,'!!document.querySelector(".local-result button")');
   await shot(main,'local-search');
   const count=BrowserWindow.getAllWindows().length;
-  await click(main,'.local-result button');await loaded('春天的第一封信.md');
+  await click(main,'.local-result button');await approveLeave();await loaded('春天的第一封信.md');
   assert.equal(BrowserWindow.getAllWindows().length,count);
   await search('');
   assert.ok(await ev(w,'document.querySelector("#composeEditor h1").innerText.includes("春天")'));
@@ -95,11 +106,11 @@ if(typeof electron==='string'){
   await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
   await loaded('山野.markdown');
   await append('草稿保留');
-  await check('document.querySelector("#fileSaveStatus").textContent==="草稿已备份"||document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
+  await check('document.querySelector("#fileSaveStatus").dataset.state==="unsaved"||document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
   const previousSelection=await ev(w,pm+'.getSelection()');
   const broken=path.join(folder,'解析失败.md');
   open=broken;fs.writeFileSync(broken,'故意触发解析失败');
-  await action('#quickOpen');
+  await action('#quickOpen');await approveLeave();
   await loaded('山野.markdown');
   assert.deepEqual(await ev(w,pm+'.getSelection()'),previousSelection);
   assert.ok(await ev(w,pm+'.canUndo()'));
@@ -147,7 +158,7 @@ if(typeof electron==='string'){
   await action('#quickOpen');await append('改动');
   await ev(w,'window.confirm=()=>false;void 0');await action('#saveFile');
   assert.equal(fs.readFileSync(unsafe,'utf8'),special);
-  await action(row('山野.markdown','#recentFiles'));
+  await action(row('山野.markdown','#recentFiles'));await approveLeave('discard');
   assert.ok((await ev(w,pm+'.getText()')).includes('草稿保留'));
   w.close();await wait(()=>w.isDestroyed(),'close checkpoint');
   assert.match(fs.readFileSync(other,'utf8'),/草稿保留/);
@@ -181,20 +192,21 @@ if(typeof electron==='string'){
   await closeFile();await action('#create');await append('新文件');
   save=path.join(folder,'新文件.md');await action('#saveFile');assert.equal(fs.readFileSync(save,'utf8'),'新文件');
   await closeFile();await action('#create');await append('待删除的未命名草稿');
-  await check('document.querySelector("#fileSaveStatus").textContent==="草稿已备份"');
-  await writing(main,'docs');await writing(main,'tab:drafts');
+  await check('document.querySelector("#fileSaveStatus").dataset.state==="unsaved"');
+  await writing(main,'docs');await writing(main,'libraryMenu');await writing(main,'recover');
   await until(main,'!!document.querySelector("[data-writing=\\\"discardDraft:new\\\"]")');
   const deleteSelector='[data-writing="discardDraft:new"]';
   await ev(main,'window.__oldConfirm=window.confirm;window.confirm=()=>false;void 0');
   await click(main,deleteSelector);assert.ok(await ev(main,'!!document.querySelector('+JSON.stringify(deleteSelector)+')'),'cancel keeps the draft');
   await ev(main,'window.confirm=()=>true;void 0');await click(main,deleteSelector);
   await until(main,'document.querySelector("#toast").textContent.includes("正在编辑")');
-  await closeFile();await writing(main,'tab:drafts');await until(main,'!!document.querySelector('+JSON.stringify(deleteSelector)+')');
+  const interrupted=w;interrupted.destroy();await wait(()=>interrupted.isDestroyed(),'simulate unexpected exit');
+  await writing(main,'libraryMenu');await writing(main,'recover');await until(main,'!!document.querySelector('+JSON.stringify(deleteSelector)+')');
   await shot(main,'draft-delete-action');
-  await writing(main,'resumeLocal:new');await loaded('未命名.md');
+  await writing(main,'resumeLocal:new');w=await win('compose');await loaded('未命名.md');
   assert.match(await ev(w,pm+'.getText()'),/待删除的未命名草稿/);
-  await closeFile();await writing(main,'tab:drafts');await until(main,'!!document.querySelector('+JSON.stringify(deleteSelector)+')');
-  await click(main,deleteSelector);await until(main,'!document.querySelector('+JSON.stringify(deleteSelector)+')');
+  await ev(w,'document.querySelector("#returnToWriting").click()');await approveLeave('discard');await check('!document.body.classList.contains("local-active")');
+  await writing(main,'libraryMenu');await writing(main,'recover');await until(main,'!document.querySelector('+JSON.stringify(deleteSelector)+')');
   await ev(main,'window.confirm=window.__oldConfirm;delete window.__oldConfirm');
   assert.equal(fs.readFileSync(save,'utf8'),'新文件');
   console.log('PASS: library opens and safely discards an isolated local draft, with cancellation and active-editor protection');
@@ -207,6 +219,8 @@ if(typeof electron==='string'){
   await action('.writing-outline-toggle');
   assert.equal(await ev(w,'document.querySelector("#composeEditor").getBoundingClientRect().top'),editorTop);
   await shot(w,'narrow');
+  await ev(w,'document.querySelector("#fileQuery").value="换名";document.querySelector("#fileQuery").dispatchEvent(new Event("input"))');
+  await check('document.querySelector("#tree").innerText.includes("换名.md")');
   assert.equal(await ev(w,`[...document.querySelectorAll('#recentFiles .item')].filter(b=>b.dataset.path.endsWith('换名.md')&&b.getClientRects().length).length`),0,'mounted search result is not repeated in recent files');
   await action(row('换名.md','#tree'));
   await loaded('换名.md');
@@ -246,10 +260,10 @@ if(typeof electron==='string'){
   const savedSelection=await ev(w,pm+'.getSelection()');
   const savedTop=await ev(w,'document.querySelector(".note-window-content").scrollTop');
   await shot(w,'outline');
-  await action('.writing-local-files');open=other;await action('#quickOpen');
+  await action('.writing-local-files');open=other;await action('#quickOpen');await approveLeave();
   await loaded('山野.markdown');await append('另一份撤销记录');
   const otherSelection=await ev(w,pm+'.getSelection()');
-  await action(row('测试长文.md','#recentFiles'));
+  await action(row('测试长文.md','#recentFiles'));await approveLeave();
   await check('document.querySelector(".note-window-content").scrollTop>500');
   assert.deepEqual(await ev(w,pm+'.getSelection()'),savedSelection);
   assert.ok(Math.abs(await ev(w,'document.querySelector(".note-window-content").scrollTop')-savedTop)<=2);
@@ -265,7 +279,7 @@ if(typeof electron==='string'){
   assert.doesNotMatch(await ev(w,pm+'.getText()'),/另一份撤销记录/);
   const twin=path.join(folder,'山野.markdown');
   fs.writeFileSync(twin,'# 同名文件',{flag:'wx'});open=twin;
-  await action('#quickOpen');await loaded('山野.markdown');
+  await action('#quickOpen');await approveLeave('discard');await loaded('山野.markdown');
   assert.equal(await ev(w,'document.querySelectorAll("#recentFiles .file-origin").length>=2'),true);
   await action('#switchFile');
   for(const key of ['ArrowDown','ArrowDown','Enter']){
@@ -274,8 +288,8 @@ if(typeof electron==='string'){
   await check('document.querySelector("#fileTitle").title.includes('+JSON.stringify(other)+')');
   assert.equal(fs.readFileSync(twin,'utf8'),'# 同名文件');
   await action('#create');await append('未命名的第一篇');
-  save=path.join(folder,'另一篇.md');await action('#create');await loaded('另一篇.md');
-  await action('#recentFiles .item');assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
+  save=path.join(folder,'另一篇.md');await action('#create');await approveLeave();await loaded('未命名.md');
+  await action(row('另一篇.md','#recentFiles'));assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
   await closeFile();
   assert.ok(await ev(note,'!document.querySelector("#noteEditor").hidden'));
   await action('.writing-sidebar-tabs button:last-child');
@@ -312,7 +326,7 @@ if(typeof electron==='string'){
   const originalText=await ev(note,editor+'.getText()');
   await action('.writing-local-files');open=other;await action('#quickOpen');
   await loaded('山野.markdown');await append('仅本地内容');
-  await action('#returnToWriting');
+  await action('#returnToWriting');await approveLeave('discard');await check('!document.body.classList.contains("local-active")');
   assert.deepEqual(await ev(note,editor+'.getSelection()'),{...selection,anchor:selection.head-2});
   assert.equal(await ev(note,editor+'.getText()'),originalText);
   await action('.writing-sidebar-tabs button:last-child');

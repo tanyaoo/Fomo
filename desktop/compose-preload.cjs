@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('memoCompose',{
   readDraft:()=>ipcRenderer.invoke('compose:read-draft'),
   recentWriting:()=>ipcRenderer.invoke('compose:recent-writing'),
   openRecent:id=>ipcRenderer.invoke('compose:open-recent',id),
+  discardChanges:id=>ipcRenderer.invoke('compose:discard-changes',id),
   writeDraft:value=>ipcRenderer.invoke('compose:write-draft',value),
   close:hasDraft=>ipcRenderer.invoke('compose:close',hasDraft),
   onFocusEditor:callback=>ipcRenderer.on('compose:focus-editor',()=>callback()),

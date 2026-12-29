@@ -58,17 +58,6 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
       .sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
       .map(note=>({id:note.id,kind:'note',title:documentTitle(note),summary:note.content.replace(documentTitle(note),'').trim().slice(0,80),content:note.content,updated:note.updated||note.created,starred:!!note.starred}));
   }
-  if(filter==='recent'&&store.directory){
-    const drafts=await listWriting(store,'drafts',term,Number.MAX_SAFE_INTEGER,state);
-    const seen=new Set();
-    const active=drafts.rows.filter(d=>{
-      if(!d.longMode)return false;
-      const key=d.baseId||d.id;
-      if(seen.has(key))return false;
-      seen.add(key);return true;
-    });
-    rows=[...active,...rows.filter(r=>!seen.has(r.id))];
-  }
   if(filter==='recent'||filter==='drafts')rows.sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
   const matches=rows.filter(row=>!term||row.content===undefined||row.content.toLocaleLowerCase().includes(term));
   const requested=Number.isInteger(limit)?Math.max(60,limit):60;

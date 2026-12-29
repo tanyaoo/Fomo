@@ -8,6 +8,7 @@ const labels={
   error:'草稿备份失败',
   saveError:'保存失败',
   pending:'未保存',
+  unsaved:'未保存',
 };
 
 export function setWritingSaveStatus(button,state,{visible=true,action=''}={}){

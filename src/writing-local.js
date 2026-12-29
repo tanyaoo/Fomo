@@ -54,15 +54,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   }
   let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false;
   let previous,model,busy=false,timer,revision=0,requested;
-  let retrySaveAs=false,autoTimer,autoPending=null,autoBlocked=false;
-  function scheduleAutosave(){
-    clearTimeout(autoTimer);
-    if(!doc?.path||!dirty||warning||model?.raw||doc.requiresCopy||autoBlocked)return;
-    autoTimer=setTimeout(()=>{
-      if(busy||editor.isComposing()){scheduleAutosave();return;}
-      autoPending=save(false,true).finally(()=>{autoPending=null;if(dirty&&!autoBlocked)scheduleAutosave();});
-    },1200);
-  }
+  let retrySaveAs=false,savedText="";
   const fileSessions=new Map();
   const folderPreference='fomo-writing-expanded-folders';
   const folderSet=keys=>new Set(Array.isArray(keys)?keys.slice(-128).filter(id=>typeof id==='string'):[]);
@@ -95,7 +87,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     busy=true;side.setAttribute('aria-busy','true');if(!quiet)tools.open=false;
     if(lastNotice&&messageHost?.textContent===lastNotice)messageHost.textContent='';
     lastNotice='';
-    try{await fn();return true;}
+    try{return await fn()!==false;}
     catch(error){
       if(!panel.hidden&&!side.hidden&&side.contains(document.activeElement))problem.textContent=error.message;
       else notice(error.message);
@@ -128,7 +120,6 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!library)return;
     const root=$('#recentFiles'),q=$('#fileQuery').value.trim().toLowerCase();
     root.hidden=false;root.previousElementSibling.hidden=false;root.replaceChildren();
-    if(library.untitled&&!q)root.append(item({path:null,name:'未命名.md',draft:true}));
     const rows=library.recent.filter(r=>r.name.toLowerCase().includes(q)||(r.parent||'').toLowerCase().includes(q));
     function more(start){
       for(const row of rows.slice(start,start+12))root.append(item(row));
@@ -248,7 +239,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   function status(state){
     const current=warning&&!['error','saveError','savingDisk'].includes(state)?'conflict':state||(dirty?'pending':doc?.path?'disk':'');
     const copyNeeded=dirty&&(!doc?.path||model?.raw||doc?.requiresCopy);
-    const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':copyNeeded?'点击另存为':'';
+    const action=current==='conflict'?'查看冲突':['error','saveError'].includes(current)?'点击重试':copyNeeded?'点击另存为':dirty?'保存（Ctrl+S）':'';
     setWritingSaveStatus(fileStatus,current,{action});
   }
   function update(state){
@@ -289,7 +280,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     const text=serialize();
     try{
       const backedUp=await api('checkpoint',{text,requiresCopy:!!model.raw,position:{selection:editor.getSelection(),top:scroller.scrollTop,viewport:element.writingViewport.capture(),edit:editor.editContext()},leaving});
-      if(version===revision){dirty=backedUp;$('#moveFile').disabled=!doc.path||dirty;status(dirty?'saved':'');}
+      if(version===revision){dirty=backedUp;$('#moveFile').disabled=!doc.path||dirty;status(dirty?'unsaved':'');}
     }catch(error){
       if(version===revision)status('error');
       throw error;
@@ -300,7 +291,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     dirty=true;revision++;
     status('pending');
     $('#moveFile').disabled=true;
-    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>notice(e.message)),350);scheduleAutosave();
+    clearTimeout(timer);timer=setTimeout(()=>checkpoint().catch(e=>notice(e.message)),350);
   }
   const input=document.createElement('input');
   input.type='file';input.multiple=true;input.accept='image/png,image/jpeg,image/webp,image/gif';
@@ -349,7 +340,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(!previous)previous={state:{...state,editable},top,title:document.title,hidden:element.hidden,contentHidden:$('#noteContent')?.hidden};
     back.title='关闭本地文件，返回'+(title.textContent||'文稿');
     doc=next;parent=folderId??resumed?.parent??null;revision++;
-    clearTimeout(autoTimer);autoBlocked=false;dirty=!!doc.restored;warning=!!doc.conflict;
+    savedText=doc.restored?null:next.text;dirty=!!doc.restored;warning=!!doc.conflict;
     document.body.classList.add('local-active');
     element.hidden=false;
     if($('#noteContent'))$('#noteContent').hidden=true;
@@ -365,7 +356,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
       }else if(next.text.trim())data.raw=true;
     }
     if(!resumed&&next.restored)editor.restoreEdit(next.position?.edit);
-    update(dirty?'saved':'');
+    update(dirty?'unsaved':'');
     if(innerWidth<760&&!panel.hidden)close();
     if(resumed)editor.setSearch('');
     else if(next.position?.selection)editor.restoreSelection(next.position.selection);
@@ -401,7 +392,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     editor.setEditable(false);
     try{
       if(doc)rememberFile(await checkpoint(true));
-      else await beforeOpenWriting();
+      else if(await beforeOpenWriting()===false)return false;
       let result;
       if(op==='drop'){
         const opened=await window.localFiles.openDropped(data.file);
@@ -422,14 +413,23 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     }finally{if(doc)editor.setEditable(true);else if(!wasLocal)editor.setEditable(editable);}
   }
   async function switchTo(op,data,folderId){
-    if(autoPending)await autoPending;
-    if(op!=='reload'&&doc?.path&&dirty&&!warning&&!model?.raw&&!doc.requiresCopy&&!autoBlocked)await save(false,true);
+    if(doc&&dirty&&serialize()!==savedText&&op!=='reload'){
+      const action=await window.MemoEditor.chooseUnsavedAction();
+      if(action==='cancel')return false;
+      if(action==='save'){
+        if(!await save()||dirty)return false;
+      }else if(!await run(async()=>{
+        clearTimeout(timer);
+        const reset=await api('discard-changes');
+        load(reset,parent,editor.isEditable(),{reload:true});
+      }))return false;
+    }
     return run(()=>transition(op,data,folderId));
   }
-  function save(as=false,auto=false){
-    clearTimeout(autoTimer);if(!doc)return Promise.resolve();if(!auto)autoBlocked=false;
+  function save(as=false){
+    if(!doc)return Promise.resolve(false);
     return run(async()=>{
-      const version=revision,text=await checkpoint(true);if(auto&&(version!==revision||!dirty||warning||model.raw||doc.requiresCopy||!doc.path))return;
+      const version=revision,text=await checkpoint(true);
       if(!as&&doc.path&&model.raw&&(doc.requiresCopy||text!==model.source)){
         if(!confirm('包含可能无法完整转换的 HTML 或特殊结构。为保护原件，是否另存为新文件？'))return;
         as=true;
@@ -437,15 +437,15 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
       status('savingDisk');
       let result;
       try{result=await api('save',{as,text,parent});}
-      catch(error){autoBlocked=true;retrySaveAs=as||!doc.path;status('saveError');throw error;}
-      if(!result){status(dirty?'saved':'');return;}
-      if(result.conflict){autoBlocked=true;await compare();return;}
+      catch(error){retrySaveAs=as||!doc.path;status('saveError');throw error;}
+      if(!result){status(dirty?'unsaved':'');return;}
+      if(result.conflict){await compare();return;}
       Object.assign(doc,result);parent=null;warning=false;
       if(as){doc.requiresCopy=false;model.raw=false;}
-      dirty=revision!==version;
+      savedText=text;dirty=revision!==version;
       if(dirty)await checkpoint();
-      update(dirty?'saved':'');await refresh();
-    },{quiet:auto});
+      update(dirty?'unsaved':'');await refresh();
+    });
   }
   $('#quickOpen').onclick=()=>switchTo('open');
   function clearDrop(){side.classList.remove('is-file-drop');}
@@ -473,7 +473,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   fileStatus.onclick=()=>{
     if(fileStatus.dataset.state==='saveError')save(retrySaveAs);
     else if(fileStatus.dataset.state==='error')run(()=>checkpoint());
-    else if(warning)run(compare);else if(dirty&&(!doc?.path||model?.raw||doc?.requiresCopy))save(true);
+    else if(warning)run(compare);else if(dirty)save(!doc?.path||model?.raw||doc?.requiresCopy);
   };
   $('#reloadFile').onclick=()=>switchTo('reload');
   saveButton.onclick=()=>save();
@@ -541,7 +541,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     get active(){return !!doc;},
     get outlineKey(){return doc?doc.path||'untitled':null;},
     async leave(){
-      if(autoPending)await autoPending;if(busy){notice('正在处理文件，请稍后再试');return false;}
+      if(busy){notice('正在处理文件，请稍后再试');return false;}
       if(!doc)return true;
       return switchTo('close');
     }

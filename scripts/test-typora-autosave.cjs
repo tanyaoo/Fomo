@@ -34,16 +34,17 @@ if(!process.versions.electron){
   assert.ok(await checkHidden(note));assert.equal(state().memos[0].content,'Existing original');
   const area=screen.getDisplayMatching(note.getBounds()).workArea;assert.equal(note.getBounds().width,Math.min(1031,area.width));assert.equal(note.getBounds().height,Math.min(1300,area.height));
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusEnd();document.querySelector("#noteEditor").memoEditor.insertText(" AUTO")');
+  await pause(1400);assert.equal(state().memos[0].content,'Existing original');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>state().memos.find(m=>m.id===id).content.includes('AUTO'),'existing autosave persisted');
   assert.ok(await checkHidden(note));assert.ok(await ev(note,'document.body.classList.contains("note-editing")'));
   const originalSave=FileStore.prototype.save;
   let delayed=false;
   FileStore.prototype.save=async function(base,next,...args){if(!delayed&&next.memos.some(m=>m.id===id&&m.content.includes(' delayed'))){delayed=true;await pause(500);}return originalSave.call(this,base,next,...args);};
   await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" delayed")');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>delayed,'note save in flight');
-  assert.ok(await ev(note,'document.querySelector("#noteEditor").getAttribute("contenteditable")==="true"'));
-  await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" typed during save")');
-  await wait(()=>state().memos.find(m=>m.id===id).content.includes("delayed typed during save"),'concurrent typing survives save');
+  await wait(()=>state().memos.find(m=>m.id===id).content.includes("delayed"),'delayed manual save completes');
   FileStore.prototype.save=originalSave;
   // Header controls must receive native mouse input.
   await click(note,'.writing-window-tools summary');await wait(()=>ev(note,'document.querySelector(".writing-window-tools").open'),'More click');await click(note,'.writing-window-tools summary');
@@ -75,20 +76,20 @@ if(!process.versions.electron){
   await click(compose,'#writingMode');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'tray native layout toggle');
   assert.ok(await checkHidden(compose));await pause(1500);assert.equal(state().memos.length,1,'blank does not create record');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("First auto document")');
+  await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>state().memos.some(m=>m.content.includes("First auto document")),'new autosave');
   const saved=state().memos.find(m=>m.id!==id);assert.equal(saved.form,'document');
   delayed=false;FileStore.prototype.save=async function(base,next,...args){if(!delayed&&next.memos.some(m=>m.id===saved.id&&m.content.includes(' second'))){delayed=true;await pause(500);}return originalSave.call(this,base,next,...args);};
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText(" second")');
+  await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>delayed,'compose save in flight');
-  assert.ok(await ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'));
-  await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText(" while saving")');
-  await wait(()=>state().memos.find(m=>m.id===saved.id).content.includes("second while saving"),'compose concurrent typing');
+  await wait(()=>ev(compose,'document.querySelector("#writingSaveStatus").dataset.state==="committed"'),'compose manual save completed');
   FileStore.prototype.save=originalSave;
 
   await wait(()=>state().memos.find(m=>m.id===saved.id).content.includes("second"),'same document updated');
   assert.equal(state().memos.length,2);
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText(" close flush")');
-  await click(compose,'#closeCompose');await wait(()=>compose.isDestroyed(),'close flush');
+  await click(compose,'#closeCompose');await wait(()=>ev(compose,'!!document.querySelector(".writing-unsaved-confirm[open]")'),'close confirmation');await click(compose,'.writing-unsaved-confirm [value=save]');await wait(()=>compose.isDestroyed(),'close flush');
   assert.ok(state().memos.find(m=>m.id===saved.id).content.includes('close flush'));
   // Test local Markdown through the actual native file-dialog bridge; opening alone must never rewrite it.
   const file=path.join(dir,'fixture.md'),original='# Local original\n\nUntouched line.\n';
@@ -98,20 +99,25 @@ if(!process.versions.electron){
   await pause(1500);assert.equal(fs.readFileSync(file,'utf8'),original);
   assert.ok(await ev(note,'!document.querySelector("#saveFile").getClientRects().length'));
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusEnd();document.querySelector("#noteEditor").memoEditor.insertText(" Local autosave")');
+  await pause(1400);assert.equal(fs.readFileSync(file,'utf8'),original);
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>fs.readFileSync(file,'utf8').includes('Local autosave'),'safe Markdown autosave');
   fs.writeFileSync(file,'# External version\n');
   await ev(note,'document.querySelector("#noteEditor").memoEditor.insertText(" local conflict")');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>ev(note,'document.querySelector("#fileSaveStatus").dataset.state==="conflict"'),'local conflict');
   assert.equal(fs.readFileSync(file,'utf8'),'# External version\n');assert.ok(await ev(note,'document.querySelector("#noteEditor").textContent.includes("local conflict")'));
   await ev(note,'document.querySelector("#later").click();document.querySelector("#returnToWriting").click()');
+  await wait(()=>ev(note,'!!document.querySelector(".writing-unsaved-confirm[open]")'),'local leave prompt');await click(note,'.writing-unsaved-confirm [value=discard]');
   await wait(()=>ev(note,'!document.body.classList.contains("local-active")'),'return after preserved file conflict');
   const changed=state();changed.memos.find(m=>m.id===id).content='External note version';changed.memos.find(m=>m.id===id).html='<p>External note version</p>';changed.memos.find(m=>m.id===id).updated=new Date().toISOString();fs.writeFileSync(statePath,JSON.stringify(changed));
   await ev(note,'document.querySelector("#noteEditor").memoEditor.focusEnd();document.querySelector("#noteEditor").memoEditor.insertText(" note conflict")');
+  await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>ev(note,'document.querySelector("#noteWindowStatus").textContent.includes("其他窗口")'),'note conflict');
   assert.equal(state().memos.find(m=>m.id===id).content,'External note version');
   assert.ok((await ev(note,'window.memoNote.read()')).draft.content.includes('note conflict'));
   fs.writeFileSync(path.join(dir,'note.png'),(await note.webContents.capturePage()).toPNG());
-  dialog.showMessageBox=async(_owner,options)=>({response:options.buttons.indexOf('保留草稿并关闭')});await click(note,'#closeNote');await wait(()=>note.isDestroyed(),'close conflicted note with retained draft');
-  console.log('PASS existing/new autosave, stable identity, blank safety, close flush, tray focus, native controls, layout, local Markdown and conflicts');console.log('Evidence: '+dir);app.exit(0);
+  dialog.showMessageBox=async(_owner,options)=>({response:options.buttons.indexOf('保留草稿并关闭')});await click(note,'#closeNote');await wait(()=>ev(note,'!!document.querySelector(".writing-unsaved-confirm[open]")'),'note leave prompt');await click(note,'.writing-unsaved-confirm [value=cancel]');assert.ok(!note.isDestroyed());
+  console.log('PASS existing/new manual save, stable identity, blank safety, close flush, tray focus, native controls, layout, local Markdown and conflicts');console.log('Evidence: '+dir);app.exit(0);
  }).catch(e=>{console.error(e);app.exit(1);});
 }

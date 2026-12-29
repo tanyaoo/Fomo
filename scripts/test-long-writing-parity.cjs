@@ -34,11 +34,12 @@ assert.ok(await ev(note,'document.body.classList.contains("note-editing")&&!docu
 const visibleParagraph=root=>`(()=>{const top=document.querySelector(".note-window-content").getBoundingClientRect().top;return [...document.querySelectorAll("${root} p")].find(p=>p.getBoundingClientRect().bottom>top+1)?.textContent;})()`;
 await ev(note,`document.querySelector('#noteEditor').memoEditor.setHTML(Array.from({length:160},(_,i)=>'<p>第 '+i+' 段正文</p>').join(''));document.querySelector('.note-window-content').scrollTop=1600`);
 const beforeSave=await ev(note,visibleParagraph('#noteEditor'));
+await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
 await wait(()=>ev(note,'window.memoNote.read().then(x=>x.memo.html.includes("第 159 段正文"))'));
-assert.equal(await ev(note,visibleParagraph('#noteEditor')),beforeSave,'autosave preserves scroll');
+assert.equal(await ev(note,visibleParagraph('#noteEditor')),beforeSave,'manual save preserves scroll');
 await ev(note,`document.querySelector('#noteEditor').memoEditor.insertText('撤销检查');document.querySelector('#noteEditor').memoEditor.command('undo')`);
 assert.ok(await ev(note,`!document.querySelector('#noteEditor').textContent.includes('撤销检查')`));
-console.log('PASS: autosave keeps editing, position and undo history');
+console.log('PASS: manual save keeps editing, position and undo history');
 for(const width of [380,760,960,1100,1400])for(const theme of ['light','dark'])for(const w of [note,compose]){
  w.setContentSize(width,900);
  await ev(w,`document.body.classList.toggle('dark',${theme==='dark'});if(document.querySelector('.writing-outline').hidden)document.querySelector('.writing-outline-toggle').click()`);await pause(30);

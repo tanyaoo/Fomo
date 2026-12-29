@@ -30,7 +30,7 @@ if(typeof electron==='string'){
    fs.writeFileSync(path.join(directory,selector.slice(1)+'.png'),(await win.webContents.capturePage()).toPNG());
   }
   await ev(note,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
-  await wait(()=>ev(note,'!!document.querySelector("#noteEditor .writing-structure-math math")'));
+  await wait(()=>ev(note,'document.querySelector("#noteSaveStatus").dataset.state==="committed"&&!!document.querySelector("#noteEditor .writing-structure-math math")'));
   note.close();await wait(()=>note.isDestroyed());
   await ev(main,`memoDesktop.openNote('${id}')`);
   await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;});

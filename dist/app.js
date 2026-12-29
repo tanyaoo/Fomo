@@ -84,6 +84,7 @@ function setupWriting(){
   const [action,id]=button.dataset.writing.split(':');
   try{
    if(['all','short','docs'].includes(action)){setView('all','',{writingScope:action});return;}
+   if(action==='recover'){dismissWritingMenu();libraryTab='drafts';render();return;}
    if(action==='libraryMenu'){showWritingMenu(button);return;}
    if(action==='rowMenu'){showWritingMenu(button,id);return;}
    if(button.closest('#writingActions'))dismissWritingMenu(true);
@@ -164,7 +165,7 @@ function showWritingMenu(anchor,id){
  const actions=id?[
   ['renameDoc:'+id,'重命名','menuEdit'],['exportDoc:'+id,'导出 Markdown','fileText'],
   ['demote:'+id,'移回短笔记','compactWriting'],['trashDoc:'+id,'移到回收站','trash']
- ]:[['files','打开本地 Markdown','fileText'],['organize','整理历史文稿','notes']];
+ ]:[['files','打开本地 Markdown','fileText'],['organize','整理历史文稿','notes'],['recover','找回异常退出的内容','fileText']];
  popover.innerHTML=actions.map(([key,label,glyph])=>writingButton(escape(key),label,glyph,key.startsWith('trashDoc:')?'danger':'')).join('');
  for(const button of popover.querySelectorAll('button'))button.setAttribute('role','menuitem');
  popover.anchor=anchor;
@@ -239,7 +240,7 @@ function writingRow(m,draft,lead=false,base=null){
  const summary=draft?m.summary:m.content.slice(0,260).replace(title,'').trim();
  const stamp=cardStamp(m.updated||m.created);
  const hint=draft?stamp.slice(5):stamp.slice(0,10);
- const label=draft?(m.kind==='local'?'本地文件 · 草稿':m.baseId?'文稿 · 草稿':'新建草稿'):'';
+ const label=draft?(m.kind==='local'?'本地文件 · 恢复记录':m.baseId?'文稿 · 恢复记录':'未保存的内容'):'';
  const action=draft&&m.kind==='local'?'resumeLocal:':draft&&m.kind==='compose'?'resume:':'open:';
  const source=base||m,sourceId=escape(source.id);
  const favorite=source.starred?'取消收藏':'收藏';
@@ -277,7 +278,7 @@ function renderWriting(list){
   b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
  }
  bar.hidden=!(inTag||lib);bar.classList.toggle('content-scope',!!inTag);
- bar.innerHTML=lib?['all','star','drafts'].map((t,i)=>writingButton('tab:'+t,['全部','收藏','草稿'][i],'',libraryTab===t?'on':'')).join('')+writingButton('new','新建文稿','plus','createDoc')+'<button type="button" class="docmore" data-writing="libraryMenu" aria-label="文稿区操作" title="文稿区操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>':inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
+ bar.innerHTML=lib?['all','star'].map((t,i)=>writingButton('tab:'+t,['全部','收藏'][i],'',libraryTab===t?'on':'')).join('')+writingButton('new','新建文稿','plus','createDoc')+'<button type="button" class="docmore" data-writing="libraryMenu" aria-label="文稿区操作" title="文稿区操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>':inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
  const offerLocal=lib&&libraryTab==='all'&&!!query&&!!desktop.searchLocal;
  if(!offerLocal&&desktop.searchLocal)desktop.searchLocal('').catch(()=>{});
@@ -286,7 +287,7 @@ function renderWriting(list){
  const items=drafts?[]:list.filter(m=>!star||m.starred).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
  const rootList=$('#memos');
  const show=(rows,total,failures=0)=>{
-  rootList.innerHTML=(failures?'<p>有 '+failures+' 份草稿无法读取，原文件已保留。</p>':'')+(rows||'<div class="empty"><h3>'+(query?'没有匹配的内容':drafts?'暂无草稿':star?'还没有收藏的文稿':'暂无文稿')+'</h3></div>')+(total>pageSize?'<button id="loadMore" class="load-more">加载更多</button>':'');
+  rootList.innerHTML=(failures?'<p>有 '+failures+' 份草稿无法读取，原文件已保留。</p>':'')+(rows||'<div class="empty"><h3>'+(query?'没有匹配的内容':drafts?'没有可恢复的内容':star?'还没有收藏的文稿':'暂无文稿')+'</h3></div>')+(total>pageSize?'<button id="loadMore" class="load-more">加载更多</button>':'');
   if(offerLocal){
     const heading=$('#filterBar .querybar-left');
     heading.classList.add('writing-sources');
@@ -301,27 +302,15 @@ function renderWriting(list){
     if(includeLocal)localMatches(rootList,revision);
   }
   if($('#loadMore'))$('#loadMore').onclick=()=>{pageSize+=50;render(true);};
-  $('#listSubtitle').textContent='共 '+total+' 篇'+(drafts?'草稿':'文稿');
+  $('#listSubtitle').textContent='共 '+total+(drafts?' 份恢复记录':' 篇文稿');
  };
  const ordinary=()=>show(items.slice(0,pageSize).map(m=>writingRow(m,false)).join(''),items.length);
  if(offerLocal)rootList.querySelector('.local-matches')?.remove();
- if(!rootList.querySelector('.docline'))rootList.innerHTML='<div class="empty">正在读取文稿…</div>';
- desktop.writingDrafts(drafts||offerLocal?query:'',drafts?Math.max(60,pageSize):0).then(result=>{
-  if(revision!==libraryRevision)return;
-  if(drafts)show(result.rows.slice(0,pageSize).map(m=>writingRow(m,true)).join(''),result.total,result.failed);
-  else{
-   const byId=new Map(items.map(m=>[m.id,m])),seen=new Set(),recent=[];
-   for(const row of result.rows||[]){
-     if(row.kind==='local'?!!query:!row.longMode)continue;
-     const key=row.baseId||row.id;
-     if(seen.has(key)||((!lib||star)&&!byId.has(key)))continue;
-     seen.add(key);recent.push({row,base:byId.get(key),draft:true});
-   }
-   for(const row of items)if(!seen.has(row.id))recent.push({row});
-   recent.sort((a,b)=>Date.parse(b.row.updated||b.row.created)-Date.parse(a.row.updated||a.row.created));
-   show(recent.slice(0,pageSize).map(({row,draft,base},i)=>writingRow(row,draft,draft&&i===0&&lib&&!star,base)).join(''),recent.length,result.failed);
-  }
- }).catch(error=>{if(revision!==libraryRevision)return;if(drafts)rootList.textContent='无法读取草稿：'+error.message;else ordinary();});
+ if(!drafts){ordinary();return;}
+ rootList.innerHTML='<div class="empty">正在读取恢复记录…</div>';
+ desktop.writingDrafts(query,Math.max(60,pageSize)).then(result=>{
+  if(revision===libraryRevision)show(result.rows.slice(0,pageSize).map(m=>writingRow(m,true)).join(''),result.total,result.failed);
+ }).catch(error=>{if(revision===libraryRevision)rootList.textContent='无法读取恢复记录：'+error.message;});
 }
 
 let view='all',activeTag='',query='',dateFilter='',anniversaryFilter=false,appliedFilterPreset='',sortMode='created',sortAscending=false,noteSource='all',editing='',editingBase=null,draftImages=[],draftAudio='',newDraft={content:'',html:'',images:[],audio:''},searchFilters={starred:false,noTags:false,from:'',to:'',media:'',include:'',exclude:''};
