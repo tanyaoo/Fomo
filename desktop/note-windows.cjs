@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path');
-const {BrowserWindow,ipcMain,shell,dialog,screen}=require('electron');
+const {BrowserWindow,ipcMain,dialog,screen}=require('electron');
+const {installExternalLinks}=require('./external-links.cjs');
 const Core=require('../dist/core.js');
 const {FloatTray}=require('./float-tray.cjs');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
@@ -111,7 +112,7 @@ class NoteWindows {
       dialog.showMessageBox(view,{type:'question',title:'保留未保存的修改',message:'这条笔记还有未保存的修改。',detail:'继续编辑可保留当前文字和附件；放弃后不会修改已保存的笔记。',buttons:['继续编辑','放弃修改并关闭','保留草稿并关闭'],defaultId:0,cancelId:0,noLink:true}).then(async result=>{if(view.isDestroyed())return;if(result.response===2&&entry.lastDraft){entry.allowClose=true;view.close();return;}if(result.response===1){const cleared=await this.getStore().clearNoteDraftIfMatches(entry.id,entry.lastDraft);if(!cleared)throw Error('恢复草稿已变化，请重新打开后确认');entry.allowClose=true;view.close();}}).catch(error=>{if(!view.isDestroyed())dialog.showMessageBox(view,{type:'error',message:'未能放弃恢复草稿',detail:error.message}).catch(()=>{});}).finally(()=>{entry.confirming=false;entry.closeReady=false;});
     });
     view.setMenu(null);
-    view.webContents.setWindowOpenHandler(({url})=>{if(/^https?:\/\//.test(url))shell.openExternal(url).catch(()=>{});return {action:'deny'};});
+    installExternalLinks(view.webContents);
     view.webContents.on('will-navigate',(event,url)=>{if(url!==VIEW)event.preventDefault();});
     view.webContents.on('will-attach-webview',event=>event.preventDefault());
     const contentsId=view.webContents.id;

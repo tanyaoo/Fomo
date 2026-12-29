@@ -464,6 +464,7 @@ function create(element,options={}){
     Enter:chainCommands(clearBoldAndUnderlineOnEnter),Tab:chainCommands(goToNextCell(1),indentCode(1),sinkListItem(schema.nodes.task_item),sinkListItem(schema.nodes.list_item)),'Shift-Tab':chainCommands(goToNextCell(-1),indentCode(-1),liftListItem(schema.nodes.task_item),liftListItem(schema.nodes.list_item)),Backspace:chainCommands(deleteEmptyLineNearImage(-1),deleteTextAroundImages(-1),selectImageWhenNothingDeletable(-1)),Delete:chainCommands(deleteEmptyLineNearImage(1),deleteTextAroundImages(1),selectImageWhenNothingDeletable(1)),
   };
   const edits=new WeakMap();
+  let linkPress=null;
   view=new EditorView({mount:element},{
     state:EditorState.create({schema,plugins:[history(),keymap(bindings),inputRules({rules:[highlightInputRule,new InputRule(/\*\*([^*\s][^*]*)\*\*$/,inlineMark('strong')),new InputRule(/~~([^~]+)~~$/,inlineMark('strike')),new InputRule(/(?<!\*)\*([^*\s][^*\n]*)\*$/,inlineMark('em')),new InputRule(/`([^`\n]+)`$/,inlineMark('code')),ruleInput,textblockTypeInputRule(/^(#{1,6})\s$/,schema.nodes.heading,match=>({level:match[1].length})),wrappingInputRule(/^\s*([-+*])\s$/,schema.nodes.bullet_list),wrappingInputRule(/^(\d+)\.\s$/,schema.nodes.ordered_list,match=>({order:+match[1]})),wrappingInputRule(/^>\s$/,schema.nodes.blockquote),tableInput,textblockTypeInputRule(/^```([a-zA-Z0-9_+-]{0,40})\s$/,schema.nodes.code_block,match=>({language:match[1]}))]}),keymap(baseKeymap),decorations,imageParagraphs,hintPlugin,searchPlugin,tableEditing()]}),
     attributes:{role:'textbox','aria-label':'记录想法','aria-multiline':'true',spellcheck:'false'},
@@ -515,6 +516,28 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     },
     handleKeyDown:(_view,event)=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==='v')plainPaste=true;else plainPaste=false;if(event.isComposing||event.keyCode===229||view.composing)return false;return options.onKeyDown?.(event)===true;},
     handleDOMEvents:{
+      mousedown:(_view,event)=>{
+        const anchor=event.target.closest?.('a[href]:not([data-memo-id])');
+        linkPress=anchor&&event.button===0?{anchor,x:event.clientX,y:event.clientY,dragged:false}:null;
+        return false;
+      },
+      mousemove:(_view,event)=>{
+        if(linkPress&&Math.hypot(event.clientX-linkPress.x,event.clientY-linkPress.y)>4)linkPress.dragged=true;
+        return false;
+      },
+      click:(_view,event)=>{
+        // A simple click can select an entire link in contenteditable.
+        // Detect a drag by movement, not the DOM selection's collapsed flag.
+        const press=linkPress;linkPress=null;
+        if(!document.body.classList.contains('long-writing')||event.button!==0)return false;
+        const anchor=event.target.closest?.('a[href]:not([data-memo-id])');
+        const href=anchor&&safeLink(anchor.getAttribute('href'));
+        if(!href)return false;
+        if(event.altKey||event.shiftKey||event.detail>1||press&&(press.anchor!==anchor||press.dragged||Math.hypot(event.clientX-press.x,event.clientY-press.y)>4))return false;
+        event.preventDefault();
+        window.open(href,'_blank','noopener,noreferrer');
+        return true;
+      },
       copy:(_view,event)=>{
         if(_view.state.selection.empty||!event.clipboardData)return false;
         const holder=document.createElement('div');
@@ -713,6 +736,14 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
     canInsertHTML(html){return pasteFits(insertHTMLTransaction(html));},
     insertHTML(html){if(!editable)return false;view.dispatch(closeHistory(insertHTMLTransaction(html)).scrollIntoView());view.focus();return true;},
     insertText(text,range){if(!editable)return;view.focus();const tr=view.state.tr;if(range)tr.insertText(text,range.from,range.to);else tr.insertText(text);view.dispatch(tr.scrollIntoView());},
+    clearFormatting(){
+      if(!editable)return false;
+      const {state}=view,{from,to,empty}=state.selection,tr=state.tr;
+      tr.setBlockType(from,to,schema.nodes.paragraph);
+      if(!empty)tr.removeMark(tr.mapping.map(from),tr.mapping.map(to));
+      tr.setStoredMarks([]);
+      view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;
+    },
     command(name){if(!editable)return false;const mark={bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike',inlineCode:'code'}[name];if(mark)return run(toggleMark(schema.marks[mark]));const heading=/^heading([1-6])$/.exec(name);if(heading)return runHeading(Number(heading[1]));if(name==='quote'){const quote=schema.nodes.blockquote;const {$from}=view.state.selection;let active=false;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===quote){active=true;break;}}return run(active?lift:wrapIn(quote));}if(name==='list'||name==='number'){view.focus();const type=schema.nodes[name==='list'?'bullet_list':'ordered_list'],active=listAncestor();if(active?.node.type===type)return run(liftListItem(schema.nodes.list_item));if(active){view.dispatch(view.state.tr.setNodeMarkup(active.pos,type).scrollIntoView());return true;}return run(wrapInList(type));}if(name==='table')return api.insertTable(3,3);if(name==='taskList')return api.taskList();if(name?.startsWith('table'))return api.tableCommand(name.slice(5));if(name==='codeblock'){const {$from,from,to}=view.state.selection;let atom=false;view.state.doc.nodesBetween(from,to,node=>{if(['memo_image','memo_reference'].includes(node.type.name))atom=true;});if(atom){options.onMessage?.('请选择不含图片或笔记引用的文字段落');return false;}return run(setBlockType($from.parent.type===schema.nodes.code_block?schema.nodes.paragraph:schema.nodes.code_block));}if(name==='rule')return api.insertHTML('<hr><p></p>');if(name==='undo')return run(undo);if(name==='redo')return run(redo);if(name==='paragraph')return run(setBlockType(schema.nodes.paragraph));return false;},
     isActive(name){const mark=schema.marks[{bold:'strong',underline:'underline',highlight:'highlight',italic:'em',strike:'strike',inlineCode:'code'}[name]];if(mark){const {empty,from,to,$from}=view.state.selection;return empty?!!mark.isInSet(view.state.storedMarks||$from.marks()):view.state.doc.rangeHasMark(from,to,mark);}const heading=/^heading([1-6])$/.exec(name);if(heading||name==='paragraph'){const parent=view.state.selection.$from.parent;return heading?parent.type===schema.nodes.heading&&parent.attrs.level===Number(heading[1]):parent.type===schema.nodes.paragraph;}if(name==='quote'){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--){if($from.node(depth).type===schema.nodes.blockquote)return true;}return false;}if(name==='taskList'){const {$from}=view.state.selection;for(let depth=$from.depth;depth>0;depth--)if($from.node(depth).type===schema.nodes.task_list)return true;return false;}if(name==='codeblock')return view.state.selection.$from.parent.type===schema.nodes.code_block;if(name==='list'||name==='number')return listAncestor()?.node.type===schema.nodes[name==='list'?'bullet_list':'ordered_list'];return false;},
     isEditable:()=>editable,
@@ -903,7 +934,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     menuScrollPosition=menuScrollers.map(scroller=>[scroller.scrollLeft,scroller.scrollTop]);
   };
   menu.addEventListener('contextmenu',e=>e.preventDefault());menu.addEventListener('pointerdown',e=>e.preventDefault());
-  menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear'){editor.command('paragraph');for(const key of ['bold','italic','underline','strike','highlight','inlineCode'])if(editor.isActive(key))editor.command(key);}else editor.command(name);hide();onFormat();editor.focus();};
+  menu.onclick=e=>{const b=e.target.closest('[data-format]');if(!b||!enabled())return;const name=b.dataset.format;if(name==='link'){openLink();return;}if(name==='clear')editor.clearFormatting();else editor.command(name);hide();onFormat();editor.focus();};
   async function clipboardAction(action){
     const selection=editor.getSelection();
     hide();

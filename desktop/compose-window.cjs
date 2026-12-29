@@ -5,6 +5,7 @@ const fsSync=require('node:fs');
 const {BrowserWindow,ipcMain,screen,dialog}=require('electron');
 const Core=require('../dist/core.js');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
+const {installExternalLinks}=require('./external-links.cjs');
 const {randomUUID}=require('node:crypto');
 const {createMemoId,memoIdCreated}=require('./memo-id.cjs');
 const {FileStore}=require('./file-store.cjs');
@@ -173,7 +174,9 @@ class ComposeWindow {
     try{
     let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
     const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);installExternalLinks(window.webContents);
+    window.webContents.on('will-navigate',(event,url)=>{if(url!==window.webContents.getURL())event.preventDefault();});
+    window.webContents.on('will-attach-webview',event=>event.preventDefault());
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
     window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});

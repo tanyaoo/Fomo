@@ -428,7 +428,12 @@ body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre{overflow-x:au
 body.long-writing :is(#composeEditor,#noteEditor,#noteContent) pre code{white-space:pre}
 body.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-image-caption{color:var(--writing-muted);line-height:1.5}
 body.long-writing :is(#composeEditor,#noteEditor,#noteContent) th{background:var(--writing-tint)}
-body.long-writing.dark :is(#composeEditor,#noteEditor,#noteContent) a{color:#91c3aa}
+/* External links stay recognizable in both themes, including while editing. */
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) a[href]:not([data-memo-id]){
+  color:#17649b;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;
+}
+body.long-writing.dark :is(#composeEditor,#noteEditor,#noteContent) a[href]:not([data-memo-id]){color:#91c9fa}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) a[href]:not([data-memo-id]):hover{text-decoration-thickness:2px}
 
 body.long-writing.writing-library-open .writing-outline{display:flex;flex-direction:column;overflow:hidden}
 body.long-writing.writing-library-open .writing-outline>div{flex:none}
