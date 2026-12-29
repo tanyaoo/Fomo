@@ -1,3 +1,16 @@
+export function chooseUnsavedAction(){
+  if(document.querySelector('.writing-unsaved-confirm[open]'))return Promise.resolve('cancel');
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='writing-link-dialog writing-unsaved-confirm';
+    dialog.setAttribute('aria-label','未保存的更改');
+    dialog.innerHTML='<form method="dialog"><strong>是否保存更改？</strong><p>如果不保存，本次更改将丢失。</p><div><button value="save" class="primary">保存</button><button value="discard">放弃更改</button><button value="cancel" autofocus>取消</button></div></form>';
+    dialog.addEventListener('keydown',event=>event.stopPropagation());
+    dialog.onclose=()=>{const action=dialog.returnValue||'cancel';dialog.remove();resolve(action);};
+    document.body.append(dialog);dialog.showModal();
+  });
+}
+
 export function confirmDiscard(){
   return new Promise(resolve=>{
     const dialog=document.createElement('dialog');

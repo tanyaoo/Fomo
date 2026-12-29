@@ -40,7 +40,7 @@ if(typeof electron==='string'){
   console.log('PASS: Ctrl+K edits the whole link without changing its label, supports undo/redo, rejects unsafe URLs and preserves memo references');console.log('Evidence: '+directory);
   electron.dialog.showMessageBox=async(_win,{buttons})=>({response:buttons.indexOf('保留草稿并关闭')});
   await ev(note,'document.querySelector("#noteEditor").memoEditor.command("undo")');
-  note.close();await wait(()=>note.isDestroyed());
+  note.close();await wait(()=>ev(note,'!!document.querySelector(".writing-unsaved-confirm[open]")'));await ev(note,'document.querySelector(".writing-unsaved-confirm [value=discard]").click()');await wait(()=>note.isDestroyed());
   app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});
  require('../desktop/main.cjs');

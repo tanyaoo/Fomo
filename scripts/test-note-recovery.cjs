@@ -23,10 +23,10 @@ if(!process.versions.electron){
  await ev(notes.a,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(notes.a,'!document.body.classList.contains("long-writing")'));
  await ev(notes.a,'document.querySelector("#cancelNote").click();document.querySelector(".writing-discard-dialog [data-confirm-discard]")?.click()');await wait(()=>ev(notes.a,'!document.body.classList.contains("note-editing")'));
  await ev(notes.a,'document.querySelector("#noteWritingMode").click()');await wait(()=>ev(notes.a,'document.body.classList.contains("note-editing")'));
- await ev(notes.a,'document.querySelector("#noteEditor").memoEditor.insertText("正式保存")');
+ await ev(notes.a,'document.querySelector("#noteEditor").memoEditor.insertText("正式保存");document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
  await wait(()=>JSON.parse(fs.readFileSync(path.join(dir,'data/state.json'))).memos.find(m=>m.id===ids.a).content.includes('正式保存'));
  await wait(()=>!fs.existsSync(path.join(dir,'data/note-drafts/'+ids.a+'.json')));
- console.log('PASS: successful autosave clears exactly its matching recovery draft');app.exit(0);
+ console.log('PASS: successful manual save clears exactly its matching recovery draft');app.exit(0);
  }
  require('../desktop/main.cjs');app.whenReady().then(run).catch(e=>{console.error(e);app.exit(1);});
 }

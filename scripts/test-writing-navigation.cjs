@@ -166,7 +166,7 @@ if(typeof electron==='string'){
   console.log('PASS: direct edit, hidden read/save controls and find/replace in both themes and window sizes');
   console.log('PASS: both writing windows search literals and formatted runs, navigate matches, replace once/all with one undo, preserve image/reference atoms and respect IME; outline updates headings and navigates without changing undo or overflowing at minimum width, 759/760 and 1360px in both themes');console.log('Evidence: '+directory);
   electron.dialog.showMessageBox=async(_win,{buttons})=>({response:buttons.indexOf('保留草稿并关闭')});
-  note.close();await wait(()=>note.isDestroyed());
+  note.close();await wait(()=>ev(note,'!!document.querySelector(".writing-unsaved-confirm[open]")'));await ev(note,'document.querySelector(".writing-unsaved-confirm [value=discard]").click()');await wait(()=>note.isDestroyed());
   app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1);});require('../desktop/main.cjs');
 }

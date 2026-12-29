@@ -94,6 +94,7 @@ if(typeof electron==='string'){
   const {root:tree}=await debuggerApi.sendCommand('DOM.getDocument');const {nodeId}=await debuggerApi.sendCommand('DOM.querySelector',{nodeId:tree.nodeId,selector:'#dropFixture'});
   await debuggerApi.sendCommand('DOM.setFileInputFiles',{nodeId,files:[file]});debuggerApi.detach();
   await ev(note,"const files=document.querySelector('#dropFixture').files;const dt=new DataTransfer();dt.items.add(files[0]);document.querySelector('#noteEditor').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));");
+  await wait(()=>ev(note,'!!document.querySelector(".writing-unsaved-confirm[open]")'),'drop confirmation');await click(note,'.writing-unsaved-confirm [value=save]');
   await wait(()=>ev(note,'document.body.classList.contains("local-active")&&document.querySelector("#noteEditor").textContent.includes("原生拖入 Markdown")'),'native file drop');await ev(note,'document.querySelector("#dropFixture").remove()');assert.equal(fs.readFileSync(file,'utf8'),original);await measure(note,'local-markdown',true);
   await click(note,'#returnToWriting');await wait(()=>ev(note,'!document.body.classList.contains("local-active")'),'return without losing document');assert.equal(fs.readFileSync(file,'utf8'),original);
   // New compose editor has the same geometry and uses its own draft.

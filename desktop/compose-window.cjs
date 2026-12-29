@@ -41,6 +41,12 @@ class ComposeWindow {
     handle('compose:export-markdown',(event,payload)=>{authorize(event);return require('./writing-files.cjs').exportMarkdown(this.window,payload);});
     handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
     handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
+    handle('compose:discard-changes',async(event,id)=>{
+      authorize(event);
+      const store=this.getStore(),draft=await store.readComposeDraft();
+      if(!draft?.submissionId)return;
+      if(draft.submissionId!==id||!await store.clearComposeDraftIfMatches(draft))throw Error('恢复记录已变化，当前内容已保留');
+    });
     handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
     handle('compose:writing-library',async(event,filter,query,limit)=>{
       authorize(event);

@@ -85,9 +85,8 @@ if(typeof electron==='string'){
  await ev(note,'document.querySelector(".writing-library input").value="不存在的文稿";document.querySelector(".writing-library input").dispatchEvent(new Event("input"))');
  await wait(()=>ev(note,'document.querySelector(".writing-library small").textContent==="没有匹配的文稿"'));
  await wait(async()=>JSON.stringify(await ev(compose,'window.memoCompose.readDraft()')).includes("待续草稿样本"));
- await ev(note,'document.querySelector(".writing-library input").value="";document.querySelector(".writing-library-filters button:nth-child(2)").click()');
- await wait(()=>ev(note,'document.querySelector(".writing-library-rows").textContent.includes("待续草稿样本")'));
- await ev(note,'document.querySelector(".writing-library-rows button").click()');
+ await ev(main,'document.querySelector("[data-writing=docs]").click();document.querySelector("[data-writing=libraryMenu]").click();document.querySelector("[data-writing=recover]").click()');
+ await wait(()=>ev(main,'document.querySelector("#memos").textContent.includes("待续草稿样本")'));
  assert.ok(await ev(compose,'document.querySelector("#composeEditor").textContent.includes("待续草稿样本")'));
  await ev(note,'document.querySelector(".writing-sidebar-tabs button:first-child").click()');
  assert.ok(await ev(note,'!document.querySelector(".writing-outline nav").hidden&&document.querySelector(".writing-library").hidden'));
@@ -97,11 +96,11 @@ if(typeof electron==='string'){
  assert.equal(compose.isDestroyed(),false);assert.ok(await ev(compose,'document.querySelector("#composeEditor").textContent.includes("第一段")'));
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.focusEnd();document.querySelector("#composeEditor").memoEditor.insertText("继续写");document.querySelector("#send").click()');await wait(()=>state().memos.find(m=>m.id===savedId)?.content.includes('继续写'));
  await wait(()=>ev(compose,'!document.querySelector("#send").disabled'));assert.equal(state().memos.length,2);assert.equal(state().memos.find(m=>m.id===id).content,'原有文稿');
- await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("关闭前自动保存");document.querySelector("#closeCompose").click()');await wait(()=>compose.isDestroyed());
- assert.ok(state().memos.find(m=>m.id===savedId).content.includes('关闭前自动保存'));assert.equal(state().memos.length,2);
+ await ev(compose,'document.querySelector("#composeEditor").memoEditor.insertText("关闭前确认保存");document.querySelector("#closeCompose").click()');await wait(()=>ev(compose,'!!document.querySelector(".writing-unsaved-confirm[open]")'));await ev(compose,'document.querySelector(".writing-unsaved-confirm [value=save]").click()');await wait(()=>compose.isDestroyed());
+ assert.ok(state().memos.find(m=>m.id===savedId).content.includes('关闭前确认保存'));assert.equal(state().memos.length,2);
  await ev(main,`memoDesktop.openNote('${savedId}')`);
  let resumed;await wait(()=>resumed=BrowserWindow.getAllWindows().find(w=>w!==note&&w.webContents.getURL().endsWith('/note.html')));
- await wait(()=>ev(resumed,'document.querySelector("#noteEditor").textContent.includes("关闭前自动保存")'));
+ await wait(()=>ev(resumed,'document.querySelector("#noteEditor").textContent.includes("关闭前确认保存")'));
  assert.ok(await ev(resumed,'document.body.classList.contains("note-editing")'));
  await reopen();await wait(()=>compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html')));
  await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.getAttribute("contenteditable")==="true"'));
@@ -134,6 +133,6 @@ if(typeof electron==='string'){
    fs.writeFileSync(path.join(dir,'performance.json'),JSON.stringify(measured,null,2));
    console.log('PERF: '+JSON.stringify(measured));
  }
- console.log('PASS: existing long-form opens directly editable; automatic first and repeat saves retain one document; closing commits and reopening resumes saved text. Evidence: '+dir);app.exit(0);
+ console.log('PASS: existing long-form opens directly editable; manual first and repeat saves retain one document; confirming save on close commits and reopening resumes saved text. Evidence: '+dir);app.exit(0);
  }).catch(e=>{console.error(e);app.exit(1);});require('../desktop/main.cjs');
 }

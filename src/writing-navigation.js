@@ -159,7 +159,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  let savedSidebar={};
  try{const value=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');if(value&&typeof value==='object')savedSidebar=value;}catch{}
  let materialQuery='';
- let filter=['recent','drafts','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
+ let filter=['recent','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
  query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
  let documentQuery=query.value;
  const scrollPreference='fomo-writing-library-scroll';
@@ -306,7 +306,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
          if(editable)element.memoEditor?.setEditable(false);
          button.disabled=true;status.textContent='正在打开…';
          try{
-           await beforeOpenWriting();
+           if(!event.shiftKey&&await beforeOpenWriting()===false)return;
            if(!event.shiftKey)clearPlacement();
            if(!await bridge.openWriting(row.kind,row.id,event.shiftKey))throw Error('当前无法打开文稿');
            status.textContent='';
@@ -369,7 +369,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  fileTab.className='writing-local-files';
  fileTab.onclick=()=>showTab(false,true);
  const filters=library.querySelector('.writing-library-filters');
- for(const [value,label] of [['recent','最近'],['drafts','草稿'],['materials','素材'],['favorites','收藏']]){
+ for(const [value,label] of [['recent','最近'],['materials','素材'],['favorites','收藏']]){
    const button=document.createElement('button');
    button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(value===filter));
    button.dataset.filter=value;

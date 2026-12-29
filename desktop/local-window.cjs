@@ -128,6 +128,7 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
         return linked;
       }
       case 'image':return files.relative(p.url,true);
+      case 'discard-changes':return files.discardChanges();
       case 'checkpoint':return files.checkpoint(p,p.leaving);
       case 'compare':return files.compare();
       case 'save':{
