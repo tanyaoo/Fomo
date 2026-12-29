@@ -44,7 +44,7 @@ if(typeof electron==='string'){
       }
     }
 
-    await ev(note,'document.querySelector(".writing-library input").value="额外文稿67";document.querySelector(".writing-library input").dispatchEvent(new Event("input"))');
+    const rowsBeforeIme=await ev(note,'document.querySelector(".writing-library-rows").textContent');await ev(note,`(()=>{const q=document.querySelector('.writing-library input');q.focus();q.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));q.value='ewwg';q.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true}));})()`);await pause(250);assert.equal(await ev(note,'document.querySelector(".writing-library-rows").textContent'),rowsBeforeIme,'document search does not filter uncommitted IME text');await ev(note,`(()=>{const q=document.querySelector('.writing-library input');q.value='额外文稿67';q.dispatchEvent(new CompositionEvent('compositionend',{data:'额外文稿67',bubbles:true}));})()`);
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===1'));
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows").textContent.includes("额外文稿67")'));
     const reloaded=new Promise(resolve=>note.webContents.once('did-finish-load',resolve));note.webContents.reload();await reloaded;

@@ -1,9 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),root=path.resolve(__dirname,'..');
 if(!process.versions.electron){
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
- const child=require('node:child_process').spawn(require('electron'),['--no-sandbox','--disable-gpu',__filename,'--fomo-dev-preview'],{env,stdio:'inherit',windowsHide:true});
- child.on('exit',code=>process.exitCode=code??1);
+ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;env.MEMOFLOW_ALLOW_MULTI_INSTANCE='1';
+ const args=['--no-sandbox','--disable-gpu',__filename,'--fomo-dev-preview'];
+ if(env.FOMO_ISOLATED_TEST==='1'&&env.FOMO_REFINEMENT_VISIBLE!=='1')args.unshift('--headless');
+ const child=require('node:child_process').spawn(require('electron'),args,{env,stdio:'inherit',windowsHide:true});
+ let timedOut=false;const timer=setTimeout(()=>{timedOut=true;console.error('Writing refinement timed out');child.kill();},120000);
+ child.on('exit',code=>{clearTimeout(timer);process.exitCode=timedOut?1:code??1;});
 }else{
  const {app,BrowserWindow}=require('electron'),Core=require('../dist/core.js'),{FileStore}=require('../desktop/file-store.cjs');
  const directory=fs.mkdtempSync(path.join(root,'work/writing-refinement-'));process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);fs.mkdirSync(path.join(directory,'data'));

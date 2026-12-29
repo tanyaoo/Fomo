@@ -156,6 +156,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  sources.append(noteSource,fileTab);panel.insertBefore(sources,library);
  const bridge=window.memoCompose||window.memoNote;
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
+ let libraryComposing=false;
  let savedSidebar={};
  try{const value=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');if(value&&typeof value==='object')savedSidebar=value;}catch{}
  let materialQuery='';
@@ -331,6 +332,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  more.onclick=()=>{rememberScroll();limit+=60;void loadLibrary();};
  retry.onclick=()=>void loadLibrary();
  rows.onkeydown=event=>{
+   if(event.isComposing||event.keyCode===229||libraryComposing)return;
    if(event.key==='Enter'&&event.shiftKey&&document.activeElement?.dataset.writingKey){event.preventDefault();document.activeElement.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));return;}
    const actions=document.activeElement?.closest('.writing-material');
    if(actions&&event.key==='Enter'&&!event.isComposing&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
@@ -348,7 +350,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    buttons[next]?.focus();
  };
  query.onkeydown=async event=>{
-   if(event.isComposing||event.keyCode===229||event.repeat)return;
+   if(libraryComposing||event.isComposing||event.keyCode===229||event.repeat)return;
    if(event.key==='ArrowDown'||event.key==='Enter'){
      event.preventDefault();
      if(rows.getAttribute('aria-busy')==='true'){
@@ -382,7 +384,10 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
- query.oninput=()=>{clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ const queueLibrarySearch=()=>{clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ query.oninput=event=>{if(!libraryComposing&&!event?.isComposing)queueLibrarySearch();};
+ query.addEventListener('compositionstart',()=>{libraryComposing=true;clearTimeout(searchTimer);});
+ query.addEventListener('compositionend',()=>{libraryComposing=false;queueLibrarySearch();});
  let idle;
  function endTyping(){
    clearTimeout(idle);
@@ -449,7 +454,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  tools.innerHTML='<input type="search" placeholder="搜索章节" aria-label="搜索章节"><button type="button"></button><small hidden>没有匹配的章节</small>';
  nav.before(tools);
  const filterHeading=tools.firstChild,foldAll=tools.children[1];
- let match=null;
+ let match=null,headingComposing=false,headingCommitted='';
  function selectMatch(button){
    match?.classList.remove('outline-match');
    match=button||null;
@@ -459,9 +464,12 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  }
  filterHeading.setAttribute('aria-controls','outlineChapters');
  nav.id='outlineChapters';
- filterHeading.oninput=()=>{nav.scrollTop=0;fold();};
+ const filterOutline=()=>{nav.scrollTop=0;fold();};
+ filterHeading.oninput=e=>{if(!headingComposing&&!e?.isComposing)filterOutline();};
+ filterHeading.addEventListener('compositionstart',()=>{headingComposing=true;headingCommitted=filterHeading.value;});
+ filterHeading.addEventListener('compositionend',()=>{headingComposing=false;filterOutline();});
  filterHeading.onkeydown=e=>{
-   if(e.isComposing||e.keyCode===229)return;
+   if(headingComposing||e.isComposing||e.keyCode===229)return;
    if(!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
    e.preventDefault();
    const results=[...nav.querySelectorAll('button:not([hidden])')];
@@ -514,7 +522,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  panel.addEventListener('pointerdown',()=>{browsingUntil=Date.now()+2500;});
  function fold(){
    tools.hidden=nav.hidden||headings.length<10;
-   const term=tools.hidden?'':filterHeading.value.trim().toLocaleLowerCase();
+   const term=tools.hidden?'':(headingComposing?headingCommitted:filterHeading.value).trim().toLocaleLowerCase();
    const someFolded=[...nav.querySelectorAll('[aria-expanded]')].some(b=>collapsed.has(b.dataset.key));
    foldAll.textContent=someFolded?'展开':'折叠';
    foldAll.title=foldAll.textContent+'全部章节';
@@ -695,7 +703,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    rememberFolds();fold();return;
  }if(e.key==='ArrowDown')next=Math.min(index+1,buttons.length-1);if(e.key==='ArrowUp')next=Math.max(index-1,0);if(e.key==='Home')next=0;if(e.key==='End')next=buttons.length-1;if(next!==undefined){e.preventDefault();buttons[next]?.focus();}};
  document.addEventListener('keydown',event=>{
-   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||panel.hidden)return;
+   if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||libraryComposing||headingComposing||files?.composing||panel.hidden)return;
    if(docked()&&!panel.contains(event.target))return;
    if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
    if(!tools.hidden&&filterHeading.value&&(event.target===filterHeading||nav.contains(event.target))){

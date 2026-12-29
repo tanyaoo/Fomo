@@ -52,7 +52,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
   for(const el of side.querySelectorAll('[data-icon]')){
     el.innerHTML=icons[el.dataset.icon];el.setAttribute('aria-label',el.title);
   }
-  let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false;
+  let doc=null,parent=null,library,searchTimer,seq=0,dirty=false,warning=false,queryComposing=false;
   let previous,model,busy=false,timer,revision=0,requested;
   let retrySaveAs=false,savedText="";
   const fileSessions=new Map();
@@ -203,9 +203,12 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     library=await api('library');updateTitle();
     if(!side.hidden){recent();tree();}
   }
-  query.oninput=()=>{problem.textContent='';clearTimeout(searchTimer);recent();$('#tree').replaceChildren();seq++;searchTimer=setTimeout(tree,150);};
+  const queueFileSearch=()=>{problem.textContent='';clearTimeout(searchTimer);recent();$('#tree').replaceChildren();seq++;searchTimer=setTimeout(tree,150);};
+  query.oninput=event=>{if(!queryComposing&&!event?.isComposing)queueFileSearch();};
+  query.addEventListener('compositionstart',()=>{queryComposing=true;clearTimeout(searchTimer);});
+  query.addEventListener('compositionend',()=>{queryComposing=false;queueFileSearch();});
   side.addEventListener('keydown',event=>{
-    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(queryComposing||event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key==='Escape'&&event.target===query&&query.value){
       event.preventDefault();event.stopPropagation();query.value='';query.oninput();return;
     }
@@ -514,7 +517,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(event.ctrlKey||event.metaKey)switchTo('link',{url});
   },true);
   window.addEventListener('keydown',event=>{
-    if(!enabled()||event.isComposing||event.altKey||!(event.ctrlKey||event.metaKey)||$('dialog[open]'))return;
+    if(!enabled()||queryComposing||event.isComposing||event.keyCode===229||editor.isComposing()||event.altKey||!(event.ctrlKey||event.metaKey)||$('dialog[open]'))return;
     const key=event.key.toLowerCase();
     if(key==='p'&&doc&&!event.shiftKey){event.preventDefault();event.stopImmediatePropagation();pickRecent();return;}
     if(key==='o'&&event.shiftKey||!doc&&key!=='o')return;
@@ -539,6 +542,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     get images(){return model?.images;},
     side,refresh:()=>refresh().catch(e=>notice(e.message)),
     get active(){return !!doc;},
+    get composing(){return queryComposing;},
     get outlineKey(){return doc?doc.path||'untitled':null;},
     async leave(){
       if(busy){notice('正在处理文件，请稍后再试');return false;}

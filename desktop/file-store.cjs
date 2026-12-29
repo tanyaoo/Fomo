@@ -26,7 +26,19 @@ async function atomicWrite(file, value, io = fs) {
     await handle.writeFile(value);
     await handle.sync();
     await handle.close(); handle = null;
-    await io.rename(temp, file);
+    // Windows may briefly deny an atomic replacement while another reader or
+    // antivirus holds the destination. Keep the old file intact and retry only
+    // the rename, never remove the destination or overwrite a changed file.
+    const identity=async()=>{try{const stat=await io.stat(file,{bigint:true});return [stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join(':');}catch(error){return error.code==='ENOENT'?null:undefined;}};
+    const before=await identity(),delays=[25,50,100,200,400];
+    for(let attempt=0;;attempt++){
+      try{await io.rename(temp,file);break;}
+      catch(error){
+        if(attempt>=delays.length||before===undefined||!['EPERM','EBUSY','EACCES'].includes(error.code))throw error;
+        await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
+        if(await identity()!==before)throw error;
+      }
+    }
   } catch (error) {
     await handle?.close().catch(() => {});
     await io.unlink(temp).catch(() => {});

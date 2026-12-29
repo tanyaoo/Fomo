@@ -85,8 +85,15 @@ function setupWriting(){
   try{
    if(['all','short','docs'].includes(action)){setView('all','',{writingScope:action});return;}
    if(action==='recover'){dismissWritingMenu();libraryTab='drafts';render();return;}
-   if(action==='libraryMenu'){showWritingMenu(button);return;}
-   if(action==='rowMenu'){showWritingMenu(button,id);return;}
+   if(action==='libraryMenu'||action==='rowMenu'){
+     // Finish a pending search before anchoring a menu to a list row that
+     // the trailing search render would otherwise replace and dismiss.
+     if(searchTimer!==null&&!searchComposing&&$('#search').value!==lastSearchRender){
+       const key=button.dataset.writing;clearTimeout(searchTimer);applySearchInput();const revision=libraryRevision;
+       requestAnimationFrame(()=>{if(revision!==libraryRevision)return;const fresh=[...document.querySelectorAll('[data-writing]')].find(item=>item.dataset.writing===key);if(fresh&&fresh.getClientRects().length)showWritingMenu(fresh,id);else if(action==='rowMenu')toast('筛选结果已更新');});
+     }else showWritingMenu(button,id);
+     return;
+   }
    if(button.closest('#writingActions'))dismissWritingMenu(true);
    if(action==='scope'){if(!['all','short','docs'].includes(id))return;writingScope=id;try{localStorage.setItem('fomo.writingScope',writingScope);}catch{}libraryTab='all';pageSize=50;render();$('#memos').scrollTop=0;return;}
    if(action==='tab'){libraryTab=id;pageSize=50;render();$('#memos').scrollTop=0;return;}
@@ -115,7 +122,7 @@ function setupWriting(){
    if(action==='exportDoc'){const name=MemoCore.documentTitle(m).replace(/[<>:"/\\|?*]/g,'_');download(name+'.md',MemoMarkdown.toMarkdown(m.html,{content:m.content,images:m.images||[]}),'text/markdown');}
   }catch(error){toast(error.message);}
  },true);
- desktop.onShowDocuments?.(()=>setView('all','',{writingScope:'docs'}));
+ desktop.onShowDocuments?.(()=>{if(!preserveWorkspaceModal())setView('all','',{writingScope:'docs'});});
  window.addEventListener('focus',()=>{if(isWritingList()&&!query)renderWriting(filtered());});
 }
 function isWritingList(){return writingEnabled&&writingScope==='docs'&&['tag','all'].includes(view);}

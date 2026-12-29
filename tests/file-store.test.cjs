@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const C = require('../dist/core.js');
-const { FileStore } = require('../desktop/file-store.cjs');
+const { FileStore, atomicWrite } = require('../desktop/file-store.cjs');
 async function fixture(t, io) {
   const parent = path.resolve(__dirname, '../work/file-store-tests');
   await fs.mkdir(parent, { recursive: true });
@@ -265,4 +265,17 @@ test('corrupt and malformed drafts are never overwritten by a fresh empty editor
  }
  await fs.writeFile(file,JSON.stringify({current:{content:'修复的原草稿',images:[]}}));assert.equal((await store.readDraft()).current.content,'修复的原草稿');
  await store.draft({current:{content:'可继续保存',images:[]}});assert.equal((await store.readDraft()).current.content,'可继续保存');
+});
+
+// Transient denial is reproducible with Windows file sharing locks. Do not
+// turn recovery into a destructive remove/replace or overwrite a new writer.
+test('atomic write retries transient rename denial without removing the old file',async t=>{
+  const {dir}=await fixture(t),file=path.join(dir,'retry.json');await fs.writeFile(file,'old');let calls=0;
+  const io={...fs,rename:async(from,to)=>{calls++;if(calls<=2){assert.equal(await fs.readFile(to,'utf8'),'old');throw Object.assign(Error('temporary lock'),{code:'EPERM'});}return fs.rename(from,to);}};
+  await atomicWrite(file,'new',io);assert.equal(calls,3);assert.equal(await fs.readFile(file,'utf8'),'new');assert.equal((await fs.readdir(dir)).some(name=>name.endsWith('.tmp')),false);
+});
+test('atomic write never retries over a destination changed by another writer',async t=>{
+  const {dir}=await fixture(t),file=path.join(dir,'retry-conflict.json');await fs.writeFile(file,'old');let calls=0;
+  const io={...fs,rename:async(_from,to)=>{calls++;await fs.writeFile(to,'other writer');throw Object.assign(Error('temporary lock'),{code:'EPERM'});}};
+  await assert.rejects(atomicWrite(file,'new',io),/temporary lock/);assert.equal(calls,1);assert.equal(await fs.readFile(file,'utf8'),'other writer');assert.equal((await fs.readdir(dir)).some(name=>name.endsWith('.tmp')),false);
 });
