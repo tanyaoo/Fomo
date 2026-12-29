@@ -1245,3 +1245,7 @@ body.fomo-shell #dialogBody .fomo-help-copy p{color:var(--fomo-meta-ink);line-he
    for dark-mode destructive actions, where the base red is unreadable. */
 body.fomo-shell.dark :is(.memo-menu,.native-tag-menu,.writing-actions,.detail-actions-menu,.relation-actions-menu) button.danger,
 body.fomo-shell.dark :is(#detailDelete,.backup-delete,.storage-warning){color:var(--fomo-status-error)!important}
+
+/* The review pager is a primary action; on narrow windows its next button
+   must not sit underneath the floating AI entry. The entry remains in Notes. */
+@media(max-width:780px){body.fomo-shell[data-view=review] #aiFindFab{display:none}}
