@@ -58,11 +58,18 @@ body.fomo-shell.note-window.long-writing .note-window-content,body.fomo-shell.no
 body.fomo-shell.note-window #noteWritingMode svg,body.fomo-shell.compose-window #writingMode svg{display:block;width:12px;height:12px}
 
 body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h4{font-size:1em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h5{font-size:1.04em}body:is(.compose-window.long-writing,.note-window) :is(#composeEditor,#noteEditor,#noteContent) h6{font-size:1em}body:is(.compose-window.long-writing,.note-window) pre[data-language]::before{content:attr(data-language);display:block;font:11px/1.4 var(--fl-font-ui);color:var(--muted,#888);margin-bottom:6px}
-body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status{box-sizing:border-box;flex:none;width:max-content;min-width:0;height:24px;padding:0 5px;font-size:11px;line-height:24px;color:var(--writing-muted,var(--muted));white-space:nowrap;border:0;border-radius:5px;background:transparent}
+body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status{
+ box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;width:max-content;min-width:0;height:26px;padding:0 7px;font-size:12px;line-height:1.2;color:var(--fomo-meta-ink);white-space:nowrap;border:0;border-radius:var(--fomo-radius-control);background:transparent
+}
 body.fomo-shell.long-writing header .writing-save-status:disabled{opacity:1;cursor:default}
-body.fomo-shell.long-writing header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:var(--danger,#b8453e);background:color-mix(in srgb,currentColor 9%,transparent)}
-body.fomo-shell.long-writing.dark header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:#f1a39c}
-body.fomo-shell.long-writing header .writing-save-status:not(:disabled):hover{background:var(--writing-tint)}
+body.fomo-shell.long-writing header .writing-save-status:not(:disabled){cursor:pointer}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=unsaved],[data-state=pending]){color:var(--fomo-status-warning);background:color-mix(in srgb,currentColor 8%,transparent);font-weight:500}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=committed],[data-state=disk]){color:var(--fomo-status-success)}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict]){color:var(--fomo-status-error);background:color-mix(in srgb,currentColor 10%,transparent);font-weight:500}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=unsaved],[data-state=pending])::before{content:"●";font-size:8px}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=committed],[data-state=disk])::before{content:"✓";font-size:13px}
+body.fomo-shell.long-writing header .writing-save-status:is([data-state=error],[data-state=saveError],[data-state=conflict])::before{content:"!";font-weight:700}
+body.fomo-shell.long-writing header .writing-save-status:not(:disabled):is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 15%,transparent)}
 body.fomo-shell header .writing-save-status[hidden],body.compose-window header #recentWriting[hidden]{display:none!important}
 body.compose-window #recentWritingMenu{position:fixed;right:88px;top:40px;z-index:70;width:min(320px,calc(100vw - 24px));max-height:min(430px,calc(100vh - 64px));overflow:auto;padding:6px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px #0002}
 body.compose-window #recentWritingMenu[hidden]{display:none}
@@ -370,14 +377,12 @@ body.fomo-shell.long-writing #writingReadEdit{order:35;width:30px;min-width:30px
 body.fomo-shell #writingReadEdit[hidden]{display:none!important}
 /* The status is text, not a fixed-size toolbar button. Compact only in narrow windows. */
 @media(max-width:560px){
- body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:not(:is([data-state=error],[data-state=saveError],[data-state=conflict])){
-   width:24px;padding:0;font-size:0;
+ body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:not(:is([data-state=error],[data-state=saveError],[data-state=conflict],[data-state=unsaved],[data-state=pending])){
+   width:26px;padding:0;font-size:0;gap:0;
  }
- body.fomo-shell.long-writing .writing-save-status::before{font-size:14px}
- .writing-save-status:is([data-state=committed],[data-state=disk])::before{content:"✓"}
- .writing-save-status[data-state=saved]::before{content:"✎"}
- .writing-save-status:is([data-state=saving],[data-state=savingDisk])::before{content:"…"}
- .writing-save-status[data-state=pending]::before{content:"●"}
+ body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:is([data-state=unsaved],[data-state=pending]){font-size:11px;padding:0 5px;gap:3px}
+ body.fomo-shell.long-writing header .writing-save-status[data-state=saved]::before{content:"✎";font-size:14px}
+ body.fomo-shell.long-writing header .writing-save-status:is([data-state=saving],[data-state=savingDisk])::before{content:"…";font-size:14px}
 }
 body.fomo-shell.long-writing .writing-search-bar{animation:none}
 body.fomo-shell.long-writing.writing-search-open #trayComposer{top:calc(54px + var(--writing-search-height,0px))}
@@ -795,4 +800,15 @@ body.fomo-shell.long-writing .writing-document-sources button{
 }
 body.fomo-shell.long-writing .writing-document-sources button[aria-pressed=true]{
  color:var(--writing-accent);background:var(--writing-selected)
+}
+
+body.fomo-shell.long-writing{--writing-title-glyph:var(--fomo-icon-tool);--writing-native-glyph:var(--fomo-icon-window)}
+body.fomo-shell header svg.writing-chrome-icon{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
+body.fomo-shell header :is(.writing-window-control,.writing-close-button) svg.writing-chrome-icon{width:var(--fomo-icon-window);height:var(--fomo-icon-window)}
+@media(max-width:300px){
+ body.fomo-shell.long-writing header .writing-header-actions>.writing-save-status:is([data-state=unsaved],[data-state=pending]){width:26px;padding:0;font-size:0;gap:0}
+ body.fomo-shell.long-writing header .writing-save-status:is([data-state=unsaved],[data-state=pending])::before{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.fomo-shell.long-writing header :is(.writing-save-status,.writing-window-tools summary,.writing-window-control,.writing-close-button,.writing-mode-button),body.fomo-shell.long-writing :is(.writing-outline,.writing-context-menu,.writing-search-bar){transition:none!important;animation:none!important}
 }

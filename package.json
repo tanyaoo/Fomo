@@ -93,6 +93,7 @@
     "test:compose-editor": "node scripts/test-compose-editor.cjs",
     "test:typora-autosave": "node scripts/test-typora-autosave.cjs",
     "test:manual-writing": "node scripts/test-manual-writing-save.cjs",
+    "test:ux-polish": "node scripts/test-ux-polish.cjs",
     "test:release": "node scripts/test-release.cjs",
     "check:generated": "node scripts/check-generated.cjs",
     "verify:installed": "node scripts/verify-installed-build.cjs"

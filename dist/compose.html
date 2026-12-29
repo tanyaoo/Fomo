@@ -30,20 +30,20 @@ body.compose-window.dark #composeEditor :is(code,pre){background:#2b2b2b}
 #composeEditor a{color:var(--tag,#5783f7);text-decoration:none}#composeEditor a:hover{text-decoration:underline;text-underline-offset:2px}
 #composeEditor .memo-reference{display:inline;max-width:none;margin:0;padding:0;white-space:normal;overflow-wrap:anywhere;color:inherit;text-decoration:none;background:none;font:inherit;cursor:pointer}#composeEditor .memo-reference::before,#composeEditor .memo-reference::after{content:none}
 footer{background:var(--surface,#fff);gap:5px;padding:0 16px}
-body.compose-window .tools{flex:1 1 auto;min-width:0;width:auto;height:32px;gap:2px;overflow:visible;color:#666}
+body.compose-window .tools{flex:1 1 auto;min-width:0;width:auto;height:32px;gap:2px;overflow:visible;color:var(--fomo-compose-tool-ink)}
 body.compose-window .tools button{width:30px;min-width:30px;height:30px;min-height:30px;padding:3px;font-size:14px;font-weight:400;line-height:1}
-body.compose-window .tools button svg{display:block;width:16px;height:16px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8}
-body.compose-window .tools #tagCompose{font-size:21px;font-weight:400}
+body.compose-window .tools button svg{display:block;width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);margin:0;fill:none;stroke:currentColor;stroke-width:var(--fomo-icon-tool-stroke)}
+body.compose-window .tools #tagCompose{font-size:16px;font-weight:400}
 body.compose-window .tools #boldCompose{width:37px;min-width:37px;margin-left:3px;border-left:1px solid var(--line);border-radius:0;padding-left:9px;font-size:16px;font-weight:500}
 body.compose-window #boldCompose:before{display:none}
 body.compose-window .tools #linkCompose{width:37px;min-width:37px;margin-left:5px;border-left:1px solid var(--line);border-radius:0;padding-left:9px}
-body.compose-window .tools #linkCompose svg{width:21px;height:21px}
+body.compose-window .tools #linkCompose svg{width:var(--fomo-icon-reference);height:var(--fomo-icon-reference)}
 body.compose-window .send-wrap{display:flex;align-items:center;gap:8px;flex:0 0 auto;height:32px}
 body.compose-window #charCount{color:var(--muted);font-size:12px;line-height:16px;font-weight:400;white-space:nowrap}
 body.compose-window #cancelCompose{padding:4px 7px;background:none;border:0;font-size:14px;line-height:20px;color:var(--muted);cursor:pointer}
 body.compose-window #send{width:44px;min-width:44px;height:28px;min-height:28px;padding:4px 10px;margin:0;border-radius:6px;background:var(--green,#30cf79)}
 body.compose-window #send svg{display:block;width:16px;height:16px;fill:currentColor;stroke:none;transform:none}
-body.compose-window #send:disabled{background:#d2d2d2}
+body.compose-window #send:disabled{background:var(--fomo-disabled-fill);color:var(--fomo-disabled-ink)}
 body.compose-window #composeFormatPopover{position:fixed;bottom:58px;left:82px;display:flex;align-items:center;gap:2px;padding:4px;z-index:40;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);box-shadow:0 6px 22px #0002}
 #composeFormatPopover[hidden]{display:none!important}#composeFormatPopover button{display:grid;place-items:center;width:30px;height:30px;padding:3px;border:0;border-radius:4px;background:none;color:inherit;font-size:15px;cursor:pointer}#composeFormatPopover svg{width:16px;height:16px}#composeFormatPopover button:hover,#composeFormatPopover button[aria-pressed=true]{background:var(--hover)}
 body.compose-window button[aria-pressed=true]{background:var(--hover);color:var(--text)}
