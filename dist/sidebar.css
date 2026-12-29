@@ -333,5 +333,26 @@ body.fomo-shell #sidebar .sidebar-bottom>button:not(.active):is(:hover,:focus-vi
 .fomo-shell #sidebar .sidebar-statistics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:3px 0 13px;padding:0;min-width:0}
 .fomo-shell #sidebar .sidebar-statistics>div{display:flex;flex-direction:column-reverse;align-items:center;min-width:0;gap:4px;container-type:inline-size}
 .fomo-shell #sidebar .sidebar-statistics dt{color:var(--sidebar-muted);font-size:11px;line-height:15px;white-space:nowrap}
-.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal;white-space:normal;text-align:center;margin:0;color:#969696;font-family:Bahnschrift,"Arial",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(11px,calc(100cqi / (var(--stat-chars,4) * .68)),26px);font-weight:600;line-height:29px}
+.fomo-shell #sidebar .sidebar-statistics dd{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal;white-space:normal;text-align:center;margin:0;color:#898e89;font-family:Bahnschrift,"Arial",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(11px,calc(100cqi / (var(--stat-chars,4) * .68)),26px);font-weight:600;line-height:29px}
 .fomo-shell.dark #sidebar .sidebar-statistics dd{color:#a9aca8}
+
+/* Preserve the quiet DIN numbers while improving small label legibility. */
+.fomo-shell:not(.dark) #sidebar :is(.sidebar-statistics dt,.heat-month,.tag-heading,.tag-search-empty,#tagSearchCount){color:#6d756d}
+@container (max-width:45px){.fomo-shell:not(.dark) #sidebar .sidebar-statistics dd{color:#6d756d}}
+
+/* Tag sorting is a task dialog, not a nearly full-height blank screen. */
+.fomo-shell #tagSortSheet{width:min(460px,calc(100vw - 32px));height:fit-content;min-height:0;max-height:calc(100dvh - 32px);overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--fomo-radius-dialog)}
+.fomo-shell .tag-sort-content{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 34px);padding:0 16px 14px}
+.fomo-shell .tag-sort-content>header{flex:0 0 54px;height:54px;position:relative;gap:8px;background:var(--surface);justify-content:flex-end;border-bottom:1px solid var(--line);margin-bottom:6px}
+.fomo-shell #tagSortTitle{left:0;transform:none;font-size:15px}
+.fomo-shell #tagSortList{flex:0 1 auto;min-height:0;max-height:calc(100dvh - 180px);padding:0;overflow:auto;scrollbar-width:thin}
+.fomo-shell .tag-sort-row{margin-left:min(calc(var(--depth)*20px),55%);min-width:0}
+.fomo-shell .tag-sort-row .sort-hash,.fomo-shell .sort-drag{flex:none}
+.fomo-shell .tag-sort-row .sort-label{min-width:0}
+.fomo-shell :is(#resetTagSort,#closeTagSort,.tag-sort-row .sort-fold,.sort-drag){color:var(--fomo-meta-ink)}
+.fomo-shell .tag-sort-content>footer{flex:none;justify-content:flex-end;gap:8px;padding-top:12px;margin-top:8px;border-top:1px solid var(--line)}
+.fomo-shell .tag-sort-content>footer button{flex:0 0 auto;min-width:76px;height:34px;padding:0 14px;border-color:var(--line);color:var(--text)}
+.fomo-shell .tag-sort-content>footer .primary-button,.fomo-shell .tag-sort-confirm .primary-button{background:#39754e;border-color:#39754e;color:#fff}
+.fomo-shell #tagSortError:empty{display:none}
+.fomo-shell .tag-sort-confirm{position:absolute}
+.fomo-shell:not(.dark) #sidebar :is(.tag-heading>span,.quick-count,#tagSort,.tag-row .count){color:#6d756d}

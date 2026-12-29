@@ -1212,3 +1212,36 @@ body.fomo-shell #composer .send:disabled{background:var(--fomo-disabled-fill);co
 body.fomo-shell.dark .ai-find-fab{color:var(--fomo-status-success)}
 body.fomo-shell.dark .ai-find-fab:is(:hover,:focus-visible){color:var(--text)}
 @media(prefers-reduced-motion:reduce){.fomo-shell .ai-find-fab{transition:none!important}.fomo-shell .ai-find-fab:hover{transform:none}}
+
+/* Actual secondary actions and data disclosures must stay readable. */
+body.fomo-shell:not(.dark) .filter-popover :is(.filter-label,.filter-label svg,.filter-reset,.filter-date-row,.filter-date-button:not(.has-value)){color:var(--fomo-meta-ink)}
+body.fomo-shell.dark .filter-popover :is(.filter-label,.filter-label svg,.filter-reset,.filter-date-row,.filter-date-button:not(.has-value)){color:var(--fomo-meta-ink)}
+body.fomo-shell .filter-bar :is(.querybar-count,.querybar-chip-label,.querybar-chip-close,.querybar-filter-btn),body.fomo-shell.dark .filter-bar :is(.querybar-count,.querybar-chip-label,.querybar-chip-close,.querybar-filter-btn),
+body.fomo-shell :is(.search-results-status,.empty:not(.discovery-empty) p,.related-memo-text,.note-list-menu small,.agent-empty p,.agent-disclaimer,.agent-history){color:var(--fomo-meta-ink)}
+body.fomo-shell .agent-head-actions button:not(:disabled),body.fomo-shell .agent-tools button:not(:disabled){color:var(--fomo-meta-ink)}
+body.fomo-shell .agent-head-actions button:disabled{opacity:.4;cursor:default}
+body.fomo-shell .agent-head-actions button:disabled:hover{background:none}
+body.fomo-shell .agent-tools #agentSend:not(:disabled){color:#fff;background:#39754e}
+body.fomo-shell .agent-tools #agentSend:not(:disabled):hover{background:#306646}
+body.fomo-shell .agent-tools #agentSend:disabled{background:var(--fomo-disabled-fill);color:var(--fomo-disabled-ink);opacity:1}
+body.fomo-shell .agent-disclaimer{font-size:12px;line-height:1.5}
+body.fomo-shell.dark :is(.memo-menu,.writing-actions) button.danger,body.fomo-shell.dark .note-detail #detailDelete{color:var(--fomo-status-error)}
+body.fomo-shell.dark #dialog.note-detail-dialog .tag-link{background:var(--reading-tag-bg);color:var(--reading-tag)}
+body.fomo-shell #scopebar .createDoc{background:#39754e;color:#fff}
+body.fomo-shell #scopebar .createDoc:hover{background:#306646}
+
+/* Readable instructional copy, counts and metadata on secondary workflow screens. */
+body.fomo-shell #dialogBody :is(.dialog-hint,.settings-row-note,#buildIdentity,#updateStatus,#autoBackupStatus,.ai-section-label,#aiMemoryCount,.ai-chevron),
+body.fomo-shell #dialogBody .settings-content :is(p,small,label):not(.danger,.primary-button),
+body.fomo-shell #dialogBody .settings-content :is(#aiTabMcp,#aiTabSettings,#transferExportTab):not([aria-selected=true]),
+body.fomo-shell #dialogBody :is(.detail-section-label,.relation-count,.detail-meta,.detail-switcher,.detail-switcher button,.detail-switcher span,.relation-body time),
+body.fomo-shell :is(#reviewProgress,#reviewPage,.trash-expiry){color:var(--fomo-meta-ink)}
+body.fomo-shell:not(.dark) #dialogBody :is(#downloadCsvSample,#importBackupFolder,#importData){color:#306646}
+body.fomo-shell.dark #dialogBody :is(#downloadCsvSample,#importBackupFolder,#importData){color:#a2d4b4}
+
+body.fomo-shell #dialogBody .fomo-help-copy p{color:var(--fomo-meta-ink);line-height:1.75}
+
+/* The base stylesheet marks danger text !important. Match its priority only
+   for dark-mode destructive actions, where the base red is unreadable. */
+body.fomo-shell.dark :is(.memo-menu,.native-tag-menu,.writing-actions,.detail-actions-menu,.relation-actions-menu) button.danger,
+body.fomo-shell.dark :is(#detailDelete,.backup-delete,.storage-warning){color:var(--fomo-status-error)!important}
