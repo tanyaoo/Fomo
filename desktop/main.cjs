@@ -492,11 +492,17 @@ async function start() {
   handle('desktop:releases', () => shell.openExternal(RELEASES));
   handle('desktop:share-image', request => require('./share-images.cjs').shareImage(window,request));
   handle('desktop:export', async (name, content) => {
-    if (typeof name !== 'string' || !/^[a-zA-Z0-9-]+\.(json|md|html|csv)$/.test(name) || typeof content !== 'string') throw Error('导出参数无效');
-    const selected = await dialog.showSaveDialog(window, { title: '导出笔记备份', defaultPath: path.join(app.getPath('documents'), name) });
+    // Accept Unicode document titles while keeping the suggested name a
+    // single safe Windows filename. The destination is always user-chosen.
+    const match=typeof name==='string'&&name.length<=300&&!/[\x00-\x1f\x7f<>:"/\\|?*]/.test(name)&&/^(.+)\.(json|md|html|csv)$/iu.exec(name);
+    if(!match||typeof content!=='string')throw Error('导出参数无效');
+    let stem=[...match[1]].slice(0,120).join('').trim().replace(/[. ]+$/u,'')||'Fomo';
+    if(/^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu.test(stem))stem='_'+stem;
+    const extension=match[2].toLowerCase(),filename=stem+'.'+extension;
+    const selected = await dialog.showSaveDialog(window, { title: extension==='json'?'导出笔记备份':'导出文件', defaultPath: path.join(app.getPath('documents'), filename) });
     if (selected.canceled) return false;
     await atomicWrite(selected.filePath, content);
-    if (name.endsWith('.json')) await atomicWrite(path.join(userDirectory, 'backup-history.json'), JSON.stringify({ lastBackup: new Date().toISOString() })).catch(() => {});
+    if (extension==='json') await atomicWrite(path.join(userDirectory, 'backup-history.json'), JSON.stringify({ lastBackup: new Date().toISOString() })).catch(() => {});
     return true;
   });
   const menu = Menu.buildFromTemplate([

@@ -119,7 +119,7 @@ function setupWriting(){
    if(action==='demote')await changeForms([id],'note');
    if(action==='trashDoc')await trashMemo(m);
    if(action==='renameDoc')renameWriting(m);
-   if(action==='exportDoc'){const name=MemoCore.documentTitle(m).replace(/[<>:"/\\|?*]/g,'_');download(name+'.md',MemoMarkdown.toMarkdown(m.html,{content:m.content,images:m.images||[]}),'text/markdown');}
+   if(action==='exportDoc'){const name=MemoCore.documentTitle(m).replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_');download(name+'.md',MemoMarkdown.toMarkdown(m.html,{content:m.content,images:m.images||[]}),'text/markdown','文稿已导出');}
   }catch(error){toast(error.message);}
  },true);
  desktop.onShowDocuments?.(()=>{if(!preserveWorkspaceModal())setView('all','',{writingScope:'docs'});});
@@ -1174,7 +1174,7 @@ async function bindBackups(){
  async function refresh(){const info=await desktop.backupInfo();if(!panel.isConnected)return;panel.innerHTML=`<h3>自动备份</h3><p>最近成功写入：${info.lastSaved?escape(stamp(info.lastSaved)):'尚无记录'}</p><label class="update-auto"><input id="enableBackups" type="checkbox" ${info.policy.enabled?'checked':''}>启用自动备份</label><div class="backup-options"><label>备份间隔<select id="backupMinutes">${[[15,'15 分钟'],[60,'1 小时'],[360,'6 小时'],[1440,'每天']].map(([v,t])=>`<option value="${v}" ${v===info.policy.minutes?'selected':''}>${t}</option>`).join('')}</select></label><label>保留快照<select id="backupKeep">${[10,30,60,100].map(v=>`<option value="${v}" ${v===info.policy.keep?'selected':''}>最近 ${v} 份</option>`).join('')}</select></label></div><div class="settings-actions"><button id="saveBackupOptions">保存备份设置</button><button id="createBackup">立即创建快照</button></div><p class="dialog-hint">应用运行时定期备份有变化的数据，快照随数据目录保存；恢复前保护副本单独保留。删除快照不会影响当前笔记。同一磁盘损坏时仍需依靠导出的外部备份。</p><p id="autoBackupStatus" role="status">${escape(info.warning||(info.lastBackup?'最近快照：'+stamp(info.lastBackup):'尚无快照，首次保存后自动创建'))}</p><div class="backup-list">${info.snapshots.length?info.snapshots.map(row=>`<div class="backup-row"><button class="backup-open" data-preview-backup="${row.id}"><span>${escape(label(row.kind))}</span><time>${escape(stamp(row.created))}</time><span>预览恢复 →</span></button><button class="backup-delete" type="button" data-delete-backup="${row.id}" aria-label="删除 ${escape(label(row.kind))} ${escape(stamp(row.created))}">删除</button></div>`).join(''):'<p>暂无可恢复快照</p>'}</div>`;
   $('#saveBackupOptions').onclick=async()=>{try{await desktop.configureBackups({enabled:$('#enableBackups').checked,minutes:Number($('#backupMinutes').value),keep:Number($('#backupKeep').value)});await refresh();toast('自动备份设置已保存');}catch(e){toast(e.message);}};
   $('#createBackup').onclick=async()=>{if(busy||uploads)return;try{checkpointDraft();queueDraft();await draftWrites;if(draftFailed)throw Error('草稿保存失败，请先重试');await desktop.backupNow();await refresh();toast('备份快照已保存');}catch(e){toast('备份未完成：'+e.message);}};
-  panel.querySelectorAll('[data-preview-backup]').forEach(button=>button.onclick=()=>previewBackup(button.dataset.previewBackup));
+  panel.querySelectorAll('[data-preview-backup]').forEach(button=>button.onclick=()=>previewBackup(button.dataset.previewBackup,button));
   panel.querySelectorAll('[data-delete-backup]').forEach(button=>button.onclick=async()=>{if(busy)return;const row=info.snapshots.find(item=>item.id===button.dataset.deleteBackup);if(!row)return;if(!window.confirm(`删除 ${label(row.kind)}（${stamp(row.created)}）？\n\n删除后无法再用这份快照恢复，当前笔记不会受影响。`))return;button.disabled=true;button.textContent='删除中…';try{await desktop.deleteBackup(row.id);await refresh();const usage=$('#storageUsage');if(usage){usage.remove();await bindStorageUsage();}toast('备份快照已删除');}catch(error){button.disabled=false;button.textContent='删除';toast('删除备份失败：'+error.message);}});
  }
  try{await refresh();}catch(e){panel.textContent='备份列表暂不可用：'+e.message;}
@@ -1190,14 +1190,19 @@ async function bindStorageUsage(){
   if(!panel.isConnected)return;
   const orphaned=Number(info.attachments.orphanedFiles)||0, orphanedBytes=Number(info.attachments.orphanedBytes)||0;
   panel.innerHTML=`<h3>占用空间</h3><div class="storage-grid"><div><span>笔记库</span><strong>${formatBytes(info.state.bytes)}</strong></div><div><span>图片附件</span><strong>${formatBytes(info.attachments.bytes)}</strong><small>${info.attachments.files} 个文件 · 已引用 ${info.attachments.referencedFiles||0} 个</small></div><div><span>自动备份</span><strong>${formatBytes(info.backups.bytes)}</strong><small>${info.backups.files} 个快照</small></div><div><span>Markdown</span><strong>${formatBytes(info.memos.bytes+info.trash.bytes)}</strong><small>有效笔记与回收站副本</small></div><div><span>配置与草稿</span><strong>${formatBytes(info.misc?.bytes||0)}</strong><small>${info.misc?.files||0} 个文件</small></div><div><span>合计</span><strong>${formatBytes(info.total)}</strong></div></div><div class="storage-cleanup"><div><strong>${orphaned?'可清理 '+orphaned+' 个未引用附件':'没有未引用附件'}</strong><small>${orphaned?`预计释放 ${formatBytes(orphanedBytes)}，仅处理应用生成的附件文件`:'当前附件均仍被笔记引用，或不属于应用管理范围'}</small></div><div class="storage-actions"><button id="attachmentDetails" type="button">查看附件明细</button><button id="cleanupAttachments" ${orphaned?'':'disabled'}>${orphaned?'选择附件清理':'无需清理'}</button></div></div><p class="dialog-hint">清理时可逐项勾选；执行前会保留保护快照，并再次检查附件是否仍被引用。</p>`;
-  $('#attachmentDetails').onclick=()=>showAttachmentDetails();
-  $('#cleanupAttachments').onclick=()=>showAttachmentDetails({filter:'orphan'});
+  $('#attachmentDetails').onclick=event=>showAttachmentDetails(event.currentTarget);
+  $('#cleanupAttachments').onclick=event=>showAttachmentDetails(event.currentTarget,{filter:'orphan'});
  };
  try{await refresh();}catch(error){panel.innerHTML='<h3>占用空间</h3><p class="dialog-hint">'+escape(error.message)+'</p>';}
 }
-async function showAttachmentDetails(options={}){
+let attachmentDetailsRequest=0;
+async function showAttachmentDetails(anchor,options={}){
+ const request=++attachmentDetailsRequest,revision=dialogRevision;
+ const active=()=>request===attachmentDetailsRequest&&revision===dialogRevision&&$('#dialog').open&&anchor.isConnected&&!$('#settingsStorage')?.hidden;
  try{
-  let rows=await desktop.attachmentInfo();const selected=new Set();
+  let rows=await desktop.attachmentInfo();
+  if(!active())return;
+  const selected=new Set();
   const initialFilter=options.filter==='orphan'?'orphan':'all';
   modal('附件明细',`<p class="dialog-hint">仅显示 Fomo 管理的图片附件；未引用附件会先列出供你勾选。删除前会创建保护快照并重新核实引用状态。</p><div class="attachment-detail-toolbar"><input id="attachmentDetailSearch" type="search" placeholder="搜索文件名或笔记摘要" aria-label="搜索附件"><div id="attachmentDetailFilters" class="attachment-detail-filters" role="tablist" aria-label="附件筛选"><button type="button" role="tab" aria-selected="${initialFilter==='all'}" data-attachment-filter="all">全部</button><button type="button" role="tab" aria-selected="${initialFilter==='orphan'}" data-attachment-filter="orphan">仅未引用</button><button type="button" role="tab" aria-selected="false" data-attachment-filter="trash">回收站</button></div></div><div class="attachment-detail-select"><label><input id="selectVisibleAttachments" type="checkbox">选择当前可清理附件</label><span id="attachmentSelectionSummary" aria-live="polite">已选择 0 个</span></div><div id="attachmentDetailList" class="attachment-detail-list"></div><div class="dialog-actions"><button id="cleanupSelectedAttachments" type="button" disabled>清理所选附件</button><button id="closeAttachmentDetails">返回设置</button></div>`);
   const list=$('#attachmentDetailList'),search=$('#attachmentDetailSearch'),selectVisible=$('#selectVisibleAttachments'),summary=$('#attachmentSelectionSummary'),cleanup=$('#cleanupSelectedAttachments');let filter=initialFilter;
@@ -1209,10 +1214,15 @@ async function showAttachmentDetails(options={}){
   cleanup.onclick=async()=>{if(busy||!selected.size)return;const names=[...selected].filter(name=>rows.some(row=>row.name===name&&!row.referenced&&!row.deleted));if(!names.length){selected.clear();draw();return;}busy=true;cleanup.disabled=true;cleanup.textContent='正在备份并清理…';try{if(desktop?.backupNow){checkpointDraft();queueDraft();await draftWrites;if(draftFailed)throw Error('草稿保存失败，请先重试');await desktop.backupNow();}const result=await desktop.cleanupAttachments(names);selected.clear();rows=await desktop.attachmentInfo();draw();toast(result.removed?`已清理 ${result.removed} 个附件（${formatBytes(result.bytes)}）${result.skipped?'；'+result.skipped+' 个已跳过':''}`:'附件已被引用状态保护，未删除任何文件');}catch(error){toast('附件清理失败：'+error.message);}finally{busy=false;draw();}};
   draw();
   $('#closeAttachmentDetails').onclick=()=>settings().then(()=>$('#tabStorage')?.click());
- }catch(error){toast('无法读取附件明细：'+error.message);}
+ }catch(error){if(active())toast('无法读取附件明细：'+error.message);}
 }
-async function previewBackup(id){
- try{const [preview,composePreview]=await Promise.all([desktop.previewBackup(id),desktop.previewComposeDraftBackup(id)]);modal('恢复前预览',`<p>${escape(stamp(preview.created))} · ${preview.active} 条有效笔记 · ${preview.total-preview.active} 条回收站笔记 · ${preview.images} 张图片</p><div class="restore-summary"><span>恢复 ${preview.added} 条</span><span>更改 ${preview.changed} 条</span><span>从当前列表移除 ${preview.removed} 条</span></div><p class="dialog-hint">确认后将笔记库恢复到此时的状态。先自动保存一份当前笔记库，当前编辑草稿和 AI 对话保留；快照创建失败时不会恢复。</p>${preview.conversationCount===null?'<p class="dialog-hint">此快照未包含 AI 对话记录。</p>':`<p class="dialog-hint">此快照包含 ${preview.conversationCount} 个 AI 对话。对话可单独恢复。</p><button id="restoreAiConversations" type="button">恢复 AI 对话</button>`}<div class="backup-preview">${preview.samples.map(m=>`<article><time>${escape(stamp(m.created))}</time><p>${escape(m.content)}</p></article>`).join('')||'<p>此快照中没有有效笔记。</p>'}</div>${preview.draftText?`<details><summary>查看快照中的草稿文字</summary><p class="backup-draft-preview">${escape(preview.draftText.slice(0,800))}</p><button id="copyBackupDraft">复制当时草稿文字</button></details>`:''}<p id="restoreBackupStatus" role="status"></p><div class="dialog-actions"><button id="cancelBackupRestore">返回设置</button><button id="confirmBackupRestore" class="primary-button">确认恢复笔记库</button></div>`);
+let backupPreviewRequest=0;
+async function previewBackup(id,anchor){
+ const request=++backupPreviewRequest,revision=dialogRevision,caption=anchor?.lastElementChild,previous=caption?.textContent;
+ const active=()=>request===backupPreviewRequest&&revision===dialogRevision&&$('#dialog').open&&anchor?.isConnected&&!$('#settingsStorage')?.hidden;
+ if(!active())return;
+ anchor.disabled=true;anchor.setAttribute('aria-busy','true');if(caption)caption.textContent='读取中…';
+ try{const [preview,composePreview]=await Promise.all([desktop.previewBackup(id),desktop.previewComposeDraftBackup(id)]);if(!active())return;modal('恢复前预览',`<p>${escape(stamp(preview.created))} · ${preview.active} 条有效笔记 · ${preview.total-preview.active} 条回收站笔记 · ${preview.images} 张图片</p><div class="restore-summary"><span>恢复 ${preview.added} 条</span><span>更改 ${preview.changed} 条</span><span>从当前列表移除 ${preview.removed} 条</span></div><p class="dialog-hint">确认后将笔记库恢复到此时的状态。先自动保存一份当前笔记库，当前编辑草稿和 AI 对话保留；快照创建失败时不会恢复。</p>${preview.conversationCount===null?'<p class="dialog-hint">此快照未包含 AI 对话记录。</p>':`<p class="dialog-hint">此快照包含 ${preview.conversationCount} 个 AI 对话。对话可单独恢复。</p><button id="restoreAiConversations" type="button">恢复 AI 对话</button>`}<div class="backup-preview">${preview.samples.map(m=>`<article><time>${escape(stamp(m.created))}</time><p>${escape(m.content)}</p></article>`).join('')||'<p>此快照中没有有效笔记。</p>'}</div>${preview.draftText?`<details><summary>查看快照中的草稿文字</summary><p class="backup-draft-preview">${escape(preview.draftText.slice(0,800))}</p><button id="copyBackupDraft">复制当时草稿文字</button></details>`:''}<p id="restoreBackupStatus" role="status"></p><div class="dialog-actions"><button id="cancelBackupRestore">返回设置</button><button id="confirmBackupRestore" class="primary-button">确认恢复笔记库</button></div>`);
   const composeSection=document.createElement('div');composeSection.className='dialog-hint';
   composeSection.textContent=!composePreview.recorded?'此快照未记录新建窗口草稿。':!composePreview.available?'此快照没有新建窗口草稿。':`此快照包含新建窗口草稿（${composePreview.images} 张图片）：${composePreview.content||'图片草稿'}`;
   if(composePreview.available){const button=document.createElement('button');button.id='restoreComposeDraft';button.type='button';button.textContent='恢复新建窗口草稿';button.onclick=async()=>{if(busy)return;if(!window.confirm('恢复将替换当前新建窗口草稿。系统会先保存恢复前保护快照。确定继续吗？'))return;button.disabled=true;try{await desktop.restoreComposeDraftBackup(composePreview);toast('新建窗口草稿已恢复，恢复前副本已保留');await settings();$('#tabStorage')?.click();}catch(error){$('#restoreBackupStatus').textContent='未恢复新建窗口草稿：'+error.message;button.disabled=false;}};composeSection.append(document.createElement('br'),button);}
@@ -1221,7 +1231,8 @@ async function previewBackup(id){
   if($('#restoreAiConversations'))$('#restoreAiConversations').onclick=async()=>{if(busy)return;if(document.querySelector('#agentPanel')){toast('请重启 Fomo，并在打开 Agent 前恢复对话，避免覆盖当前会话');return;}if(!window.confirm('恢复 AI 对话将替换当前对话记录。系统会先保存恢复前保护快照，笔记和草稿保持不变。确定继续吗？'))return;const button=$('#restoreAiConversations');button.disabled=true;document.body.dataset.aiRestoreInProgress='1';try{const count=await desktop.restoreAiConversationBackup(preview);toast('已恢复 '+count+' 个 AI 对话；恢复前副本已保留');await settings();$('#tabStorage')?.click();}catch(error){$('#restoreBackupStatus').textContent='未恢复 AI 对话：'+error.message;button.disabled=false;}finally{delete document.body.dataset.aiRestoreInProgress;}};
   $('#cancelBackupRestore').onclick=()=>settings().then(()=>$('#tabStorage')?.click());
   $('#confirmBackupRestore').onclick=async()=>{if(busy||uploads)return;busy=true;richEditor.setEditable(false);const buttons=[...$('#dialog').querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);const prevent=e=>e.preventDefault();$('#dialog').addEventListener('cancel',prevent);try{checkpointDraft();queueDraft();await draftWrites;if(draftFailed)throw Error('当前草稿未能保存，恢复已暂停');state=MemoCore.validate(await desktop.restoreBackup(preview));base=MemoCore.clone(state);render();$('#dialog').close();toast('笔记库已恢复；恢复前副本与当前草稿均已保留');}catch(e){$('#restoreBackupStatus').textContent='未恢复：'+e.message;}finally{busy=false;richEditor.setEditable(true);updateEditor();buttons.forEach(b=>b.disabled=false);$('#dialog').removeEventListener('cancel',prevent);}};
- }catch(e){toast('无法预览备份：'+e.message);}
+ }catch(e){if(active())toast('无法预览备份：'+e.message);}
+ finally{if(anchor?.isConnected){anchor.disabled=false;anchor.removeAttribute('aria-busy');if(caption)caption.textContent=previous;}}
 }
 let updateState=null, updatePreparingUI=false, updateFrozen=false,updateAttempt=0;
 function renderUpdates(value){
@@ -1265,7 +1276,7 @@ if(desktop?.onUpdateState){
  });
  desktop.updateStatus().then(renderUpdates).catch(()=>{});
 }
-async function download(name,content,type){if(desktop){try{if(await desktop.exportFile(name,content)){toast('备份已导出');return true;}}catch(e){toast('导出失败：'+e.message);}return;}const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已发起备份下载');return true;}
+async function download(name,content,type,successMessage='备份已导出'){if(desktop){try{if(await desktop.exportFile(name,content)){toast(successMessage);return true;}}catch(e){toast('导出失败：'+e.message);}return;}const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已发起备份下载');return true;}
 async function renameTag(oldTag, rawName, merging=false){
  if(busy)return false;const name=MemoCore.normalizeTag(rawName.trim());
  if(!MemoCore.validTag(name)){toast('请使用文字、数字、emoji、下划线或 / 命名');$('#inlineTagName')?.focus();return false;}
