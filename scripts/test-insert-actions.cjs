@@ -87,11 +87,11 @@ if(typeof electron==='string'){
           languageDialog.requestSubmit();
           if(!editor.getHTML().includes('data-language="javascript"'))throw Error('代码语言未保存');
           editor.setHTML('<p><img data-image-index="0"></p><p>图后正文</p>');
-          mount.querySelector('.editor-inline-image').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-          const captionDialog=document.querySelector('.writing-inline-field');
-          if(!captionDialog)throw Error('图片说明编辑未打开');
-          captionDialog.querySelector('input,textarea').value='湖边的清晨';
-          captionDialog.requestSubmit();
+          mount.querySelector('.writing-caption-edit').click();
+          const captionField=mount.querySelector('.writing-caption-input');
+          if(!captionField||document.querySelector('.writing-inline-field'))throw Error('图片说明未直接编辑');
+          captionField.value='湖边的清晨';
+          captionField.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
           const captionHTML=editor.getHTML();
           const source='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
           const exported=MemoMarkdown.toMarkdown(captionHTML,{images:[source]});

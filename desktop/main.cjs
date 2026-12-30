@@ -260,6 +260,7 @@ async function start() {
     const host=writingHosts().find(win=>win.webContents===event.sender);
     if(!host||event.senderFrame!==host.webContents.mainFrame)throw Error('拒绝非文稿窗口请求');
   };
+  ipcMain.handle('writing:clipboard-image',(event,url)=>{if(!(event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame))authorizeWritingDisplay(event);return require('./clipboard-image.cjs').download(url);});
   ipcMain.handle('writing:display-get',(event,legacy)=>{authorizeWritingDisplay(event);return writingDisplay.get(legacy);});
   ipcMain.handle('writing:display-update',(event,patch)=>{authorizeWritingDisplay(event);return writingDisplay.update(patch);});
   const local=require('./local-window.cjs').createLocalWorkspace({

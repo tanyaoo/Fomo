@@ -339,7 +339,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     if(parsed)data.images=parsed.images;
     const top=scroller.scrollTop;
     model=data;
-    const state=editor.enterFile(parsed?.html,{onChange:changed,onFiles,image},resumed?.state);
+    const state=editor.enterFile(parsed?.html,{onChange:changed,onFiles,image,imageCollection:()=>model.images,canPasteImages:()=>!busy&&!!doc},resumed?.state);
     if(!previous)previous={state:{...state,editable},top,title:document.title,hidden:element.hidden,contentHidden:$('#noteContent')?.hidden};
     back.title='关闭本地文件，返回'+(title.textContent||'文稿');
     doc=next;parent=folderId??resumed?.parent??null;revision++;
@@ -416,6 +416,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     }finally{if(doc)editor.setEditable(true);else if(!wasLocal)editor.setEditable(editable);}
   }
   async function switchTo(op,data,folderId){
+    if(document.activeElement?.matches('.writing-caption-input'))document.activeElement.blur();
     if(doc&&dirty&&serialize()!==savedText&&op!=='reload'){
       const action=await window.MemoEditor.chooseUnsavedAction();
       if(action==='cancel')return false;
@@ -430,6 +431,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     return run(()=>transition(op,data,folderId));
   }
   function save(as=false){
+    if(document.activeElement?.matches('.writing-caption-input'))document.activeElement.blur();
     if(!doc)return Promise.resolve(false);
     return run(async()=>{
       const version=revision,text=await checkpoint(true);

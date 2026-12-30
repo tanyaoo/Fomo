@@ -1058,3 +1058,14 @@ body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var
 
 .fomo-shell #dialog .settings-row :is(input,select):focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.fomo-shell #dialog .settings-row input[type=checkbox],.fomo-shell #dialog .settings-row input[type=checkbox]::after{transition:none!important}}
+
+/* Shared image preview for editing and independent note windows. */
+.writing-image-preview{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:none;background:#161718;color:#eee;overflow:hidden;z-index:1000}
+.writing-image-preview::backdrop{background:#161718}
+.writing-image-preview-stage{position:absolute;inset:0;overflow:auto;display:grid;align-content:safe center;justify-content:safe center;box-sizing:border-box;padding:24px 24px 70px}
+.writing-image-preview-stage>img{display:block;max-width:none!important;max-height:none!important;height:auto;object-fit:contain;cursor:zoom-in;user-select:none}
+.writing-image-preview-controls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 24px);padding:6px;border:1px solid #ffffff26;border-radius:10px;background:#252628f2;box-shadow:0 4px 16px #0004}
+.writing-image-preview-controls button{min-width:32px;min-height:32px;padding:4px 10px;border:0;border-radius:6px;background:transparent;color:#eee;font:12px/1.4 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.writing-image-preview-controls button:hover,.writing-image-preview-controls button:focus-visible{background:#ffffff20;outline:none}
+.writing-image-preview-controls button[data-close]{font-size:19px}
+.structured-editor .editor-inline-image{cursor:zoom-in}

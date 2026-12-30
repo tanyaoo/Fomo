@@ -9,6 +9,7 @@ import {installFiles} from './writing-local.js';
 import {createSearchBar,createOutline} from './writing-navigation.js';
 import {createCodeTools} from './writing-code-tools.js';
 import WritingMarkdown from './writing-markdown.cjs';
+import {imageBytes,hasClipboardImages,prepareClipboardImages,previewWritingImage} from './writing-images.js';
 import {Schema,Slice,Fragment,DOMParser as Parser,DOMSerializer} from 'prosemirror-model';
 import {EditorState,Plugin,TextSelection,NodeSelection} from 'prosemirror-state';
 import {EditorView,Decoration,DecorationSet} from 'prosemirror-view';
@@ -254,12 +255,35 @@ function create(element,options={}){
       items.push(Decoration.node(pos,pos+node.nodeSize,{class:'image-paragraph'}));
       const caption=node.firstChild.attrs.caption;
       items.push(Decoration.widget(pos+node.nodeSize,(view,getPosition)=>{
-        const button=document.createElement('button');
+        const slot=document.createElement('div'),button=document.createElement('button');
+        slot.className='writing-caption-slot';
         button.type='button';button.className='writing-image-caption writing-caption-edit';
         button.textContent=caption||'添加图片说明';button.dataset.empty=String(!caption);
         button.setAttribute('aria-label',caption?'编辑图片说明':'添加图片说明');
-        button.onclick=()=>view.nodeDOM(getPosition()-2)?.dispatchEvent(new Event('writing-edit-caption'));
-        return button;
+        button.onclick=()=>{
+          if(!editable||!document.body.classList.contains('long-writing'))return;
+          const original=view.state.doc.nodeAt(getPosition()-2);if(original?.type!==schema.nodes.memo_image)return;
+          const field=document.createElement('textarea');field.className='writing-image-caption writing-caption-input';field.rows=1;field.maxLength=2000;field.placeholder='添加图片说明';field.value=caption;field.setAttribute('aria-label','图片说明');
+          let done=false;
+          const resize=()=>{field.style.height='auto';field.style.height=Math.min(120,Math.max(22,field.scrollHeight))+'px';};
+          const finish=(save,focus=false)=>{
+            if(done)return;done=true;
+            const value=field.value.trim(),widgetPos=getPosition(),position=widgetPos===undefined?-1:widgetPos-2,current=position<0?null:view.state.doc.nodeAt(position);
+            field.remove();button.hidden=false;
+            if(save&&editable&&current?.type===schema.nodes.memo_image&&current.attrs.index===original.attrs.index&&current.attrs.caption===original.attrs.caption&&value!==caption)commitStructure(view.state.tr.setNodeMarkup(position,undefined,{...current.attrs,caption:value}));
+            if(focus)view.focus();
+          };
+          field.addEventListener('input',resize);
+          field.addEventListener('blur',()=>finish(true));
+          field.addEventListener('keydown',event=>{
+            if(event.isComposing||event.keyCode===229)return;
+            if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false,true);}
+            else if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();event.stopPropagation();finish(true,true);}
+            else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s')finish(true,true);
+          });
+          button.hidden=true;slot.append(field);resize();field.focus({preventScroll:true});
+        };
+        slot.append(button);return slot;
       },{side:-1,key:'caption-'+caption,stopEvent:()=>true}));
     });
     imageDecorationDoc=state.doc;
@@ -457,6 +481,42 @@ function create(element,options={}){
     return true;
   };
   const dispatchPaste=tr=>{if(pasteFits(tr))view.dispatch(tr.setMeta('paste',true).setMeta('uiEvent','paste'));};
+  let mixedPastePending=false;
+  async function pasteMixedImages(html,text,files){
+    if(mixedPastePending){options.onMessage?.('正在读取上一次粘贴的图片，请稍候');return;}
+    const owner=local||options,target=owner.imageCollection?.();
+    if(!Array.isArray(target)||owner.canPasteImages?.()===false)return;
+    const original=view.state,baseIndex=target.length;
+    let used=0;const indexes=new Set();
+    original.doc.descendants(node=>{if(node.type===schema.nodes.memo_image)indexes.add(node.attrs.index);});
+    for(const index of indexes)used+=imageBytes(target[index]);
+    mixedPastePending=true;
+    try{
+      options.onMessage?.('正在读取剪贴板图片…');
+      const bridge=window.memoDesktop||window.memoCompose||window.memoNote;
+      const result=await prepareClipboardImages({html,text,files,fetchImage:bridge?.fetchClipboardImage,baseIndex,available:32*1024*1024-used,perImage:local?5*1024*1024:8*1024*1024,tables:options.preserveTablesOnPaste===true});
+      if(view.isDestroyed||!editable||(local||options)!==owner||owner.imageCollection?.()!==target||target.length!==baseIndex||view.state.doc!==original.doc||owner.canPasteImages?.()===false){options.onMessage?.('编辑内容已变化，本次图文粘贴未插入，请重新粘贴');return;}
+      const isolateImages=node=>{
+        if(node.isTextblock&&node.content.content.some(child=>child.type===schema.nodes.memo_image)){
+          const blocks=[],text=[];const flush=()=>{if(text.length)blocks.push(node.copy(Fragment.fromArray(text.splice(0))));};
+          node.forEach(child=>{if(child.type===schema.nodes.memo_image){flush();blocks.push(schema.nodes.paragraph.create(null,child));}else text.push(child);});flush();return blocks;
+        }
+        if(!node.childCount)return [node];const children=[];node.forEach(child=>children.push(...isolateImages(child)));
+        const content=Fragment.fromArray(children);return [node.type.validContent(content)?node.copy(content):node];
+      };
+      const incoming=isolateImages(parse(result.html))[0];
+      if(!incoming.textContent&&!result.sources.length){options.onMessage?.('没有可导入的图片，请复制图片本身后重试');return;}
+      const tr=view.state.tr.setSelection(original.selection).replaceSelection(new Slice(incoming.content,0,0));
+      const last=tr.doc.lastChild;
+      if(last?.type===schema.nodes.paragraph&&last.lastChild?.type===schema.nodes.memo_image&&tr.selection.to>=tr.doc.content.size-2){tr.insert(tr.doc.content.size,schema.nodes.paragraph.create());tr.setSelection(TextSelection.near(tr.doc.resolve(tr.doc.content.size-1),-1));}
+      if(!pasteFits(tr))return;
+      target.push(...result.sources);
+      view.dispatch(closeHistory(tr).setMeta('paste',true).setMeta('uiEvent','paste').scrollIntoView());
+      view.dispatch(closeHistory(view.state.tr).setMeta('addToHistory',false));
+      options.onMessage?.(result.failed?'已粘贴文字及 '+result.sources.length+' 张图片，'+result.failed+' 张图片无法读取，请复制图片本身重试':'已粘贴 '+result.sources.length+' 张图片');
+    }catch(error){options.onMessage?.('图文粘贴失败：'+error.message+'；原内容已保留');}
+    finally{mixedPastePending=false;}
+  }
   const bindings={
     'Mod-z':undo,'Mod-y':redo,'Mod-Shift-z':redo,
     'Mod-b':toggleMark(schema.marks.strong),'Mod-B':toggleMark(schema.marks.strong),'Mod-u':toggleMark(schema.marks.underline),'Mod-U':toggleMark(schema.marks.underline),'Mod-i':toggleMark(schema.marks.em),'Mod-Shift-h':toggleMark(schema.marks.highlight),
@@ -468,24 +528,17 @@ function create(element,options={}){
   view=new EditorView({mount:element},{
     state:EditorState.create({schema,plugins:[history(),keymap(bindings),inputRules({rules:[highlightInputRule,new InputRule(/\*\*([^*\s][^*]*)\*\*$/,inlineMark('strong')),new InputRule(/~~([^~]+)~~$/,inlineMark('strike')),new InputRule(/(?<!\*)\*([^*\s][^*\n]*)\*$/,inlineMark('em')),new InputRule(/`([^`\n]+)`$/,inlineMark('code')),ruleInput,textblockTypeInputRule(/^(#{1,6})\s$/,schema.nodes.heading,match=>({level:match[1].length})),wrappingInputRule(/^\s*([-+*])\s$/,schema.nodes.bullet_list),wrappingInputRule(/^(\d+)\.\s$/,schema.nodes.ordered_list,match=>({order:+match[1]})),wrappingInputRule(/^>\s$/,schema.nodes.blockquote),tableInput,textblockTypeInputRule(/^```([a-zA-Z0-9_+-]{0,40})\s$/,schema.nodes.code_block,match=>({language:match[1]}))]}),keymap(baseKeymap),decorations,imageParagraphs,hintPlugin,searchPlugin,tableEditing()]}),
     attributes:{role:'textbox','aria-label':'记录想法','aria-multiline':'true',spellcheck:'false'},
-    nodeViews:{...structureViews,memo_image:(node,_view,getPos)=>{const dom=document.createElement('img');dom.className='editor-inline-image';if(local)local.image(dom,node.attrs.index);else dom.src=options.imageSource?.(node.attrs.index)||'';dom.alt=node.attrs.caption||'笔记图片';dom.draggable=true;
-const editCaption=()=>{
- if(!editable||!document.body.classList.contains('long-writing'))return;
- const pos=getPos(),original=view.state.doc;
- editWritingField(dom,{label:'图片说明',value:node.attrs.caption,apply:caption=>{
-  if(!editable||view.state.doc!==original)return false;
-  return commitStructure(view.state.tr.setNodeMarkup(pos,undefined,{...node.attrs,caption}));
- },onClose:()=>view.focus()});
-};
-dom.addEventListener('dblclick',event=>{if(editable&&document.body.classList.contains('long-writing')){event.preventDefault();event.stopPropagation();editCaption();}});
-dom.addEventListener('writing-edit-caption',editCaption);
+    nodeViews:{...structureViews,memo_image:(node,_view,getPos)=>{const dom=document.createElement('img');dom.className='editor-inline-image';dom.dataset.imageIndex=String(node.attrs.index);if(local)local.image(dom,node.attrs.index);else dom.src=options.imageSource?.(node.attrs.index)||'';dom.alt=node.attrs.caption||'笔记图片';dom.draggable=true;
+dom.addEventListener('dblclick',event=>{if(!dom.getAttribute('src'))return;event.preventDefault();event.stopPropagation();previewWritingImage(dom.src,element);});
 return {dom};},memo_reference:node=>{const dom=document.createElement('span');dom.className='editor-reference-preview';dom.contentEditable='false';dom.setAttribute('role','img');dom.title=node.attrs.label||node.attrs.id;dom.setAttribute('aria-label','引用笔记 '+dom.title);dom.dataset.excerpt=dom.title.replace(/^\d{4}-\d\d-\d\d /,'');const arrow=document.createElement('span');arrow.className='editor-reference-arrow';arrow.innerHTML=window.memoIcons?.linkedMemo||'↖';const label=document.createElement('span');label.className='editor-reference-label';label.textContent=node.attrs.id;dom.append(arrow,label);return {dom};},task_item:(node,_view,getPos)=>{const dom=document.createElement('li'),button=document.createElement('button'),contentDOM=document.createElement('div');button.type='button';button.className='writing-task-check';button.contentEditable='false';button.setAttribute('aria-label','标记任务完成');button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>{if(!editable)return;const pos=getPos(),current=view.state.doc.nodeAt(pos);if(current?.type!==schema.nodes.task_item)return;view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos,undefined,{checked:!current.attrs.checked})));view.dispatch(closeHistory(view.state.tr));});dom.append(button,contentDOM);const update=next=>{if(next.type!==schema.nodes.task_item)return false;dom.dataset.taskItem='true';dom.dataset.checked=String(next.attrs.checked);button.setAttribute('aria-pressed',String(next.attrs.checked));button.setAttribute('aria-label',next.attrs.checked?'标记任务未完成':'标记任务完成');return true;};update(node);return {dom,contentDOM,update};}},
     editable:()=>editable,
     transformPastedHTML:html=>window.MemoMarkup.clean(html,{images:true,tables:options.preserveTablesOnPaste===true}),
     handlePaste:(_view,event,slice)=>{
       const data=event.clipboardData;if(!data)return false;
-      if(slice&&!pasteFits(_view.state.tr.replaceSelection(slice)))return true;
       const files=[...data.files],text=data.getData('text/plain'),html=data.getData('text/html'),isWord=/microsoft-com:office/i.test(html),asPlain=plainPaste;plainPaste=false;
+      const availableImages=files.filter(file=>/^image\//i.test(file.type));
+      if(!asPlain&&hasClipboardImages(html,availableImages,text)&&(local||options).imageCollection){void pasteMixedImages(html,text,availableImages);return true;}
+      if(slice&&!pasteFits(_view.state.tr.replaceSelection(slice)))return true;
       const insertPlainText=text=>{const holder=document.createElement('div');text.replace(/\r\n?/g,'\n').split('\n').forEach(line=>{const p=document.createElement('p');p.textContent=line;holder.append(p);});dispatchPaste(view.state.tr.replaceSelection(new Slice(Parser.fromSchema(schema).parse(holder,{preserveWhitespace:'full'}).content,0,0)).scrollIntoView());};
       if(asPlain){insertPlainText(text);return true;}
       const reference=/^fomo:\/\/note\/([a-zA-Z0-9-]{1,100})$/.exec(text.trim());
@@ -542,6 +595,11 @@ return {dom};},memo_reference:node=>{const dom=document.createElement('span');do
         if(_view.state.selection.empty||!event.clipboardData)return false;
         const holder=document.createElement('div');
         holder.append(DOMSerializer.fromSchema(schema).serializeFragment(_view.state.selection.content().content));
+        for(const image of holder.querySelectorAll('img[data-image-index]')){
+          const index=Number(image.dataset.imageIndex),src=element.querySelector('img[data-image-index="'+index+'"]')?.getAttribute('src')||(local||options).imageCollection?.()?.[index];
+          if(/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src||'')){image.src=src;image.removeAttribute('data-image-index');}
+          else image.remove();
+        }
         const source=holder.innerHTML;
         if(!/<[^>]+>/.test(source)||!source.trim())return false;
         event.clipboardData.setData('text/html',copyHTML(source));

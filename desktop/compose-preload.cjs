@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('localFiles',{
   onResult:fn=>ipcRenderer.on('local:open-result',(_,id)=>fn(id))
 });
 contextBridge.exposeInMainWorld('memoCompose',{
+  fetchClipboardImage:url=>ipcRenderer.invoke('writing:clipboard-image',url),
   writingDisplay:legacy=>ipcRenderer.invoke('writing:display-get',legacy),
   updateWritingDisplay:patch=>ipcRenderer.invoke('writing:display-update',patch),
   onWritingDisplayChanged:callback=>ipcRenderer.on('writing:display-changed',(_,value)=>callback(value)),

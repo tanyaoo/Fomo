@@ -58,7 +58,7 @@ if(typeof electron==='string'){
   await wait(()=>ev(note,'document.querySelector("#noteSaveStatus").dataset.state==="unsaved"'));
   const status=await metrics(note,'#noteSaveStatus');assert.ok(status.h>=24&&status.font==='12px'&&status.before.includes('●'));
   assert.match(await ev(note,'document.querySelector("#noteSaveStatus").getAttribute("aria-label")'),/Ctrl\+S/i);
-  const nbg=await ev(note,'getComputedStyle(document.body).backgroundColor');assert.ok(contrast(status.color,nbg)>=4.5,'unsaved status contrast');await reduced(note,'#noteSaveStatus');
+  const nbg=await ev(note,'getComputedStyle(document.body).backgroundColor');assert.ok(contrast(status.color,nbg)>=4.5,'unsaved status contrast '+JSON.stringify({theme,status,nbg,body:await ev(note,'document.body.className')}));await reduced(note,'#noteSaveStatus');
   await shot(note,'unsaved');
   note.setContentSize(430,700);
   for(const zoom of [1,1.25,1.5]){

@@ -94,6 +94,7 @@
     "test:typora-autosave": "node scripts/test-typora-autosave.cjs",
     "test:manual-writing": "node scripts/test-manual-writing-save.cjs",
     "test:ux-polish": "node scripts/test-ux-polish.cjs",
+    "test:writing-images": "node scripts/test-writing-images.cjs",
     "test:ui-detail-upgrade": "node scripts/test-ui-detail-upgrade.cjs",
     "test:release": "node scripts/test-release.cjs",
     "check:generated": "node scripts/check-generated.cjs",

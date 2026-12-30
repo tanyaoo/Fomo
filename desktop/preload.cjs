@@ -4,6 +4,7 @@ const memoListeners=new Set(), memoLinkErrors=new Set(), pendingMemoIds=[], pend
 ipcRenderer.on('desktop:open-memo',(_event,id)=>{if(memoListeners.size){for(const callback of memoListeners)callback(id);}else pendingMemoIds.push(id);});
 ipcRenderer.on('desktop:open-note-link-error',()=>{if(memoLinkErrors.size){for(const callback of memoLinkErrors)callback();}else pendingLinkErrors.push(true);});
 contextBridge.exposeInMainWorld('memoDesktop', {
+  fetchClipboardImage:url=>ipcRenderer.invoke('writing:clipboard-image',url),
   titlebarOverlay: process.platform==='win32',
   setTitlebarTheme: (dark,dimmed=false,imagePreview=false) => ipcRenderer.invoke('desktop:set-titlebar-theme',dark,dimmed,imagePreview),
   init: () => ipcRenderer.invoke('memo:init'),

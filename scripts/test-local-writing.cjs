@@ -133,8 +133,16 @@ if(typeof electron==='string'){
   await append('续写');
   await action('#saveFile');
   await check('document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
-  const saved=fs.readFileSync(open,'utf8');
+  let saved=fs.readFileSync(open,'utf8');
   assert.ok(saved.includes('续写')&&saved.includes('![风景](photo.png)')&&saved.includes('[山野](随笔/山野.markdown)')&&saved.includes('title: 行走')&&saved.includes('x^2')&&!saved.includes('local.invalid'),saved);
+  await ev(w,`(()=>{const root=document.querySelector('#composeEditor'),editor=root.memoEditor,data=new DataTransfer();editor.focusEnd();data.setData('text/plain','本地图文粘贴');data.setData('text/html','<p>本地图文粘贴</p><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="></p>');root.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
+  await check(pm+'.getImageIndexes().length===2');
+  await ev(w,'(()=>{const b=[...document.querySelectorAll(".writing-caption-edit")].at(-1);b.click();const f=document.querySelector(".writing-caption-input");f.value="本地图片说明";f.dispatchEvent(new Event("input"));f.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}));})()');
+  await wait(()=>/!\[本地图片说明\]\(data:image\/gif;base64,/.test(fs.readFileSync(open,'utf8')),'local active caption Ctrl+S');
+  saved=fs.readFileSync(open,'utf8');
+  assert.ok(saved.includes('本地图文粘贴')&&saved.includes('![风景](photo.png)'));
+  console.log('PASS: mixed images in local Markdown and Ctrl+S while caption field is active');
+
   await action('.writing-window-tools summary');await pause(110);
   assert.deepEqual(await ev(w,'[...document.querySelectorAll(".writing-window-tools .file-actions button")].map(b=>b.id)'),['saveFile','saveAsFile','moveFile','reloadFile']);
   assert.ok(await ev(w,'!document.querySelector(".writing-window-tools [data-writing-action=openFile],.writing-window-tools [data-writing-action=localFiles]")'));

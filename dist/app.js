@@ -532,7 +532,7 @@ function updateSelectionToolbar(){const bar=$('#selectionToolbar');if(!bar)retur
 
 $('#memos').addEventListener('scroll',()=>{$('#selectionToolbar').hidden=true;});window.addEventListener('resize',()=>{$('#selectionToolbar').hidden=true;});
 const richEditor=MemoEditor.create(editor,{
- imageSource:index=>draftImages[index]||'',
+ imageSource:index=>draftImages[index]||'',imageCollection:()=>draftImages,canPasteImages:()=>!busy&&!uploads,
  resolveReference:id=>MemoCore.resolveRef(state.memos,id),
  onChange:()=>{suppressInitialTagSuggestions=false;dismissedSuggestion='';updateEditor();suggestTags();syncFormatState();scheduleCheckpoint();},onSelection:()=>{suggestTags();syncFormatState();updateSelectionToolbar();clearTimeout(caretTimer);if(document.activeElement===editor&&!richEditor.isComposing())caretTimer=setTimeout(()=>{if(!busy)queueDraft();},300);},
  onFiles:files=>addImages(files),onMessage:toast,

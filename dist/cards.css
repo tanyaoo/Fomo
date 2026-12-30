@@ -1280,7 +1280,8 @@ body.fomo-shell .tag-edit-floating:popover-open{animation:fomo-feedback-enter 12
 @media(max-width:780px){body.fomo-shell .doc-title-row time{font-size:11px;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){body.fomo-shell :is(.tag-edit-floating,.tag-edit-header button,.tag-picker button){animation:none!important;transition:none!important}}
 
-body.fomo-shell{transition:background-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+/* A new native writing window must not fade from the initial light page into dark. */
+body.fomo-shell:not(.note-window,.compose-window){transition:background-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
 body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready){background:var(--fomo-primary-action)}
 body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready):hover{background:var(--fomo-primary-action-hover)}
 body.fomo-shell.dark .filter-more-toggle{color:#a5d6af}

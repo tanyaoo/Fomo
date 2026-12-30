@@ -836,3 +836,20 @@ body.fomo-shell.long-writing .writing-save-status[data-state=unsaved]{white-spac
 body.fomo-shell.note-window:not(.long-writing) :is(#noteEditor,#noteContent){line-height:var(--writing-base-line-height,var(--memo-line-height,1.8))}
 .writing-reading-settings [data-contrast]:empty{display:none}
 .writing-reading-settings [data-contrast]{color:var(--writing-muted);font-size:12px;line-height:1.5}
+
+/* Captions are edited directly in the document, never in a floating panel. */
+body.long-writing .writing-caption-slot{display:block;width:100%;margin:0 0 1.1em;text-align:center}
+body.long-writing .writing-caption-slot :is(.writing-caption-edit,.writing-caption-input){box-sizing:border-box;display:block;width:100%;max-width:100%;min-height:22px;margin:2px auto 0;padding:0 4px;border:0;border-radius:0;background:transparent!important;box-shadow:none;color:var(--writing-muted,#8a8a87);font:400 12px/1.6 var(--memo-font-family,sans-serif);letter-spacing:0;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+body.long-writing .writing-caption-slot .writing-caption-edit[data-empty=true]{opacity:.72}
+body.long-writing .writing-caption-slot .writing-caption-edit[hidden]{display:none!important}
+body.long-writing .writing-caption-input{resize:none;outline:0;overflow:auto;cursor:text}
+body.long-writing .writing-caption-input::placeholder{color:var(--writing-muted,#8a8a87);opacity:.72}
+body.long-writing .writing-caption-slot .writing-caption-edit:hover{background:transparent!important;opacity:1}
+body:not(.long-writing) .writing-caption-slot:has(.writing-caption-edit[data-empty=true]){display:none!important}
+body.fomo-shell.long-writing :is(.editor-inline-image,.note-inline-image){cursor:zoom-in}
+body.fomo-shell.long-writing #noteContent .writing-image-caption{font-size:12px;background:transparent;color:var(--writing-muted,#8a8a87);text-align:center}
+
+body.long-writing{--writing-caption-color:#737672}
+body.dark.long-writing{--writing-caption-color:#a3a6a2}
+body.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-image-caption{color:var(--writing-caption-color)}
+body.long-writing .writing-caption-input::placeholder{color:var(--writing-caption-color)}

@@ -1,4 +1,83 @@
 (() => {
+  // src/writing-images.js
+  var MB = 1024 * 1024;
+  var viewer = null;
+  function previewWritingImage(src, origin = document.activeElement) {
+    if (!src) return false;
+    if (!viewer) {
+      const dialog = document.createElement("dialog");
+      dialog.className = "writing-image-preview";
+      dialog.setAttribute("aria-label", "\u56FE\u7247\u9884\u89C8");
+      dialog.innerHTML = '<div class="writing-image-preview-stage"><img alt="\u56FE\u7247\u9884\u89C8"></div><div class="writing-image-preview-controls"><button type="button" data-zoom="-1" aria-label="\u7F29\u5C0F">\u2212</button><button type="button" data-fit aria-label="\u9002\u5E94\u7A97\u53E3">\u9002\u5E94\u7A97\u53E3</button><button type="button" data-zoom="1" aria-label="\u653E\u5927">+</button><button type="button" data-actual aria-label="\u539F\u59CB\u5927\u5C0F">100%</button><button type="button" data-close aria-label="\u5173\u95ED\u9884\u89C8">\xD7</button></div>';
+      document.body.append(dialog);
+      const img = dialog.querySelector("img"), stage = dialog.querySelector(".writing-image-preview-stage");
+      let scale = 1, restoring = null;
+      const fit = () => Math.min(1, Math.max(80, stage.clientWidth - 48) / (img.naturalWidth || 1), Math.max(80, stage.clientHeight - 48) / (img.naturalHeight || 1));
+      const render = () => {
+        if (img.naturalWidth) img.style.width = Math.round(img.naturalWidth * fit() * scale) + "px";
+      };
+      const zoom = (value) => {
+        scale = Math.min(16, Math.max(0.25, value));
+        render();
+      };
+      img.onload = () => {
+        zoom(1);
+        stage.scrollTo(0, 0);
+      };
+      img.onerror = () => {
+        img.removeAttribute("src");
+        img.alt = "\u56FE\u7247\u65E0\u6CD5\u52A0\u8F7D";
+      };
+      dialog.querySelector("[data-close]").onclick = () => dialog.close();
+      dialog.querySelector("[data-fit]").onclick = () => {
+        zoom(1);
+        stage.scrollTo(0, 0);
+      };
+      dialog.querySelector("[data-actual]").onclick = () => zoom(1 / fit());
+      dialog.querySelectorAll("[data-zoom]").forEach((button) => button.onclick = () => zoom(scale * Math.pow(1.25, Number(button.dataset.zoom))));
+      stage.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        zoom(scale * Math.exp(-event.deltaY * 15e-4));
+      }, { passive: false });
+      img.ondblclick = () => zoom(scale === 1 ? 1 / fit() : 1);
+      stage.onclick = (event) => {
+        if (event.target === stage) dialog.close();
+      };
+      dialog.addEventListener("keydown", (event) => {
+        event.stopPropagation();
+        if (event.key === "+" || event.key === "=") {
+          event.preventDefault();
+          zoom(scale * 1.25);
+        } else if (event.key === "-") {
+          event.preventDefault();
+          zoom(scale / 1.25);
+        } else if (event.key === "0") {
+          event.preventDefault();
+          zoom(1);
+        }
+      });
+      dialog.addEventListener("close", () => {
+        img.removeAttribute("src");
+        if (restoring?.isConnected) restoring.focus({ preventScroll: true });
+        restoring = null;
+      });
+      window.addEventListener("resize", () => {
+        if (dialog.open) render();
+      });
+      viewer = { show(value, focus) {
+        restoring = focus;
+        img.alt = "\u56FE\u7247\u9884\u89C8";
+        img.src = value;
+        scale = 1;
+        if (!dialog.open) dialog.showModal();
+        render();
+        dialog.querySelector("[data-close]").focus({ preventScroll: true });
+      } };
+    }
+    viewer.show(src, origin);
+    return true;
+  }
+
   // src/writing-navigation.js
   function createReadingSearch(root, scroller) {
     let query = "", caseSensitive = false, matches = [], active = -1, truncated = false;
@@ -293,6 +372,7 @@
       if (draftError) throw draftError;
     }
     async function requestClose() {
+      if (document.activeElement?.matches(".writing-caption-input")) document.activeElement.blur();
       if (autoPending) await autoPending;
       if (saving || reading) return;
       if ($("#noteEditor").writingFiles && !await $("#noteEditor").writingFiles.leave()) return;
@@ -326,7 +406,7 @@
         }
       });
     }
-    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { preserveTablesOnPaste: true, imageSource: (index) => editImages[index] || "", onMessage: (message) => {
+    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { preserveTablesOnPaste: true, imageSource: (index) => editImages[index] || "", imageCollection: () => editImages, canPasteImages: () => editing && !saving && !reading && draftReady, onMessage: (message) => {
       $("#noteWindowStatus").textContent = message;
     }, onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
@@ -898,6 +978,13 @@
     }
     $("#editNoteHere").onclick = () => startEditing();
     $("#noteContent").ondblclick = (event) => {
+      const image = event.target.closest("img.note-inline-image");
+      if (image) {
+        event.preventDefault();
+        event.stopPropagation();
+        previewWritingImage(image.src, $("#noteContent"));
+        return;
+      }
       if (event.target.closest("a,button,input,textarea")) return;
       startEditing(textblockPosition(event, $("#noteContent")));
     };
