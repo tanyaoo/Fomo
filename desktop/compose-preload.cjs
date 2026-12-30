@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const {contextBridge,ipcRenderer,webUtils}=require('electron');
 contextBridge.exposeInMainWorld('localFiles',{
   request:(op,data)=>ipcRenderer.invoke('local:action',op,data),
@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('localFiles',{
 });
 contextBridge.exposeInMainWorld('memoCompose',{
   fetchClipboardImage:url=>ipcRenderer.invoke('writing:clipboard-image',url),
+  writingAIInfo:()=>ipcRenderer.invoke('writing:ai-info'),
+  writingAISaveSkill:payload=>ipcRenderer.invoke('writing:ai-save-skill',payload),
+  writingAIRemoveSkill:id=>ipcRenderer.invoke('writing:ai-remove-skill',id),
+  writingAIPreview:payload=>ipcRenderer.invoke('writing:ai-preview',payload),
+  writingAICancel:()=>ipcRenderer.invoke('writing:ai-cancel'),
   writingDisplay:legacy=>ipcRenderer.invoke('writing:display-get',legacy),
   updateWritingDisplay:patch=>ipcRenderer.invoke('writing:display-update',patch),
   onWritingDisplayChanged:callback=>ipcRenderer.on('writing:display-changed',(_,value)=>callback(value)),

@@ -90,17 +90,30 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
   formatItem(more,'rule','水平分割线');
   for(const item of codeActions){item.textContent=item.title;more.append(item);}
 
-  const edit=row('context-edit-row','编辑');
+  const review=row('context-review-row','写作批注');
+  const comment=button(review,'writingAction','comment','');
+  comment.insertAdjacentHTML('afterbegin',icon('chat'));
+  const commentLabel=document.createElement('span');commentLabel.className='context-menu-label';commentLabel.textContent='添加批注';comment.append(commentLabel);
+  const reactions=submenu('reactionMenu','表情标记',{parent:review,iconName:'',iconOnly:true});
+  reactions.previousElementSibling.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 14.5c1.5 2 5.5 2 7 0M9 10h.1M15 10h.1"/></svg>';
+  const reactionGrid=row('context-reaction-grid','选择表情',reactions);
+  for(const [key,emoji,label] of [['like','👍','喜欢'],['heart','❤️','喜欢'],['idea','💡','灵感'],['done','✅','确认'],['question','❓','疑问'],['star','⭐','重点'],['fire','🔥','值得关注'],['note','📝','记录']]){
+    const item=button(reactionGrid,'reaction',key,emoji);item.title=label;item.setAttribute('aria-label',label+' '+emoji);
+  }
+  button(reactions,'reaction','none','移除表情');
+  const revise=iconOnly(button(review,'aiSkill','manual','修订'),'修订','edit');
+  const utility=row('context-utility-row','文稿操作');
+  const copy=submenu('copyAs','复制',{parent:utility,iconName:'copy'});
+  const edit=row('context-edit-row','剪贴板与历史',copy);
   for(const [name,label,key] of [['cut','剪切','X'],['copy','复制','C'],['paste','粘贴','V'],['undo','撤销','Z'],['redo','重做','Y']]){
     iconOnly(button(edit,'editAction',name,label),label,name,'Ctrl+'+key);
   }
-  const copy=submenu('copyAs','复制与粘贴',{iconName:'copy'});
   button(copy,'writingAction','copyAsMarkdown','复制为 Markdown','Ctrl+Shift+C');
   button(copy,'writingAction','copyAsHTML','复制为 HTML 源码');
   button(copy,'writingAction','copyAsPlain','复制为纯文本');
   button(copy,'writingAction','pastePlain','粘贴为纯文本','Ctrl+Shift+V').className='context-section';
 
-  const insert=submenu('insertMenu','插入内容',{iconName:'plus'});
+  const insert=submenu('insertMenu','插入',{parent:utility,iconName:'plus'});
   for(const [name,label,key] of [
     ['image','图片','Ctrl+Shift+I'],['table','表格','Ctrl+T'],['codeblock','代码块','Ctrl+Shift+K'],
     ['inlineMath','行内公式'],['math','公式块'],['rule','水平分割线'],['footnote','脚注'],['linkref','引用链接'],
@@ -109,6 +122,11 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
     const item=button(insert,'insertItem',name,label,key);
     if(name==='footnote'||name==='before')item.className='context-section';
   }
+  const ai=row('context-ai-group','AI 技能');
+  const heading=document.createElement('div');heading.className='context-ai-heading';heading.textContent='技能';ai.append(heading);
+  const manager=button(heading,'writingAction','manageAiSkills','管理技能');iconOnly(manager,'管理技能','sliders');
+  for(const [id,label] of [['improve','提升写作'],['proofread','校对'],['explain','解释'],['reformat','重新排版']])button(ai,'aiSkill',id,label);
+  const ask=button(ai,'aiSkill','ask','使用 AI 编辑');ask.className='context-ai-ask';ask.insertAdjacentHTML('afterbegin',icon('sparkles'));
   return {codeActions,paragraphs};
 }
 
@@ -152,7 +170,7 @@ export function installMenuNavigation(menu,editor){
     trigger.onpointerleave=()=>clearTimeout(timer);
     list.onpointerenter=()=>clearTimeout(timer);
   }
-  for(const row of menu.querySelectorAll('.context-format-row,.context-edit-row')){
+  for(const row of menu.querySelectorAll(':scope > .context-format-row,:scope > .context-edit-row')){
     row.onpointerenter=()=>{
       clearTimeout(timer);
       if(current)timer=setTimeout(()=>closeGroup(),180);

@@ -81,6 +81,7 @@ parser.inline.ruler.at('link',(state,silent)=>{
  if(labelPattern.test(label))state.tokens.slice(firstToken).find(token=>token.type==='link_open')?.attrSet('data-writing-ref',label);
  return true;
 });
+const writingReactionPattern=/^(like|heart|idea|done|question|star|fire|note)$/;
 const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
 const allowed=new Set('p h1 h2 h3 h4 h5 h6 strong b em i u mark s del blockquote ul ol li pre code hr br a img table thead tbody tr th td'.split(' '));
 const forbidden=new Set('script style iframe object embed svg math template form input textarea select'.split(' '));
@@ -94,6 +95,8 @@ function fromMarkdown(source,{images=[],tables=false,local}={}){
   if(name==='div'&&['math','toc','yaml'].includes(attrs['data-writing-block']))return structureHTML(attrs['data-writing-block'],text(node));
   if(name==='span'&&attrs['data-writing-inline-math']==='true')return inlineMathHTML(text(node).slice(0,30000));
   if(name==='span'&&labelPattern.test(attrs['data-writing-footnote']||''))return footnoteHTML(attrs['data-writing-footnote'],attrs['data-body']||'');
+  if(name==='span'&&writingReactionPattern.test(attrs['data-writing-reaction']||''))return '<span data-writing-reaction="'+attrs['data-writing-reaction']+'">'+children+'</span>';
+  if(name==='span'&&/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-comment']||'')&&attrs['data-writing-comment-body']?.trim()&&attrs['data-writing-comment-body'].length<=1000)return '<span data-writing-comment="'+attrs['data-writing-comment']+'" data-writing-comment-body="'+escapeHTML(attrs['data-writing-comment-body'])+'">'+children+'</span>';
   if(name==='span'&&writingColorPattern.test(attrs['data-writing-color']||''))return '<span data-writing-color="'+attrs['data-writing-color']+'">'+children+'</span>';
   if(name==='mark'&&writingColorPattern.test(attrs['data-writing-highlight']||''))return '<mark data-writing-highlight="'+attrs['data-writing-highlight']+'">'+children+'</mark>';
   if(!allowed.has(name))return children;
@@ -166,6 +169,8 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index],reu
   if(name==='strong'||name==='b')return wrap(value,'**');
   if(name==='em'||name==='i')return wrap(value,'*');
   if(name==='s'||name==='del')return wrap(value,'~~');
+  if(name==='span'&&writingReactionPattern.test(attrs['data-writing-reaction']||''))return '<span data-writing-reaction="'+attrs['data-writing-reaction']+'">'+value+'</span>';
+  if(name==='span'&&/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-comment']||'')&&attrs['data-writing-comment-body']?.trim()&&attrs['data-writing-comment-body'].length<=1000)return '<span data-writing-comment="'+attrs['data-writing-comment']+'" data-writing-comment-body="'+escapeHTML(attrs['data-writing-comment-body'])+'">'+value+'</span>';
   if(name==='span'&&writingColorPattern.test(attrs['data-writing-color']||''))return '<span data-writing-color="'+attrs['data-writing-color']+'">'+value+'</span>';
   if(name==='mark'&&writingColorPattern.test(attrs['data-writing-highlight']||''))return '<mark data-writing-highlight="'+attrs['data-writing-highlight']+'">'+value+'</mark>';
   if(name==='u'||name==='mark')return '<'+name+'>'+value+'</'+name+'>';

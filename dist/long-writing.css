@@ -873,3 +873,39 @@ body.fomo-shell .writing-inline-math{display:inline-block;vertical-align:baselin
 body.fomo-shell .writing-inline-math[role=button]{cursor:pointer;border-radius:3px;padding:0 2px}
 body.fomo-shell .writing-inline-math[role=button]:is(:hover,:focus-visible){background:var(--writing-tint,var(--hover))}
 body.fomo-shell .writing-inline-math math{font-size:1em}
+.writing-context-menu .context-review-row{padding-bottom:3px;border-bottom:1px solid var(--writing-rule,var(--line,#ddd))}
+.writing-context-menu .context-review-row button{padding-inline:7px}
+body.fomo-shell span[data-writing-comment]{border-bottom:1px dashed color-mix(in srgb,var(--writing-muted,var(--muted,#777)) 75%,transparent)}
+body.fomo-shell span[data-writing-comment]:hover{border-bottom-style:solid;cursor:text}
+.writing-inline-field .writing-comment-delete{margin-right:auto;color:var(--danger,#b54d46)}
+/* Notion-inspired writing skills. The preview is a separate deliberate decision. */
+.writing-context-menu .context-review-row{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;gap:2px}
+.writing-context-menu .context-ai-group{border-top:1px solid var(--writing-rule);padding-top:3px}
+.writing-context-menu .context-ai-heading{display:flex;align-items:center;justify-content:space-between;padding:1px 5px;font-size:11px;color:var(--writing-muted)}
+.writing-context-menu .context-ai-heading button{width:27px;min-height:26px;padding:2px}
+.writing-context-menu .context-ai-group>button{min-height:26px;padding-block:3px;font-size:12px}
+.writing-context-menu .context-ai-ask{border-top:1px solid var(--writing-rule);margin-top:3px;border-radius:0}
+body.fomo-shell.long-writing .writing-ai-dialog{width:min(640px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:16px;color:var(--writing-ink);background:var(--writing-popover);border:1px solid var(--writing-rule);border-radius:12px;font-size:13px}
+.writing-ai-dialog .writing-ai-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.writing-ai-dialog label{display:grid;gap:5px;margin-block:8px;color:var(--writing-muted)}
+.writing-ai-dialog :is(input,textarea,select){box-sizing:border-box;min-width:0;width:100%;color:var(--writing-ink);font:inherit;background:var(--writing-tint);border:1px solid var(--writing-rule);border-radius:6px;padding:7px}
+.writing-ai-dialog textarea{min-height:72px;max-height:28dvh;resize:vertical;line-height:1.6}
+.writing-ai-dialog [data-ai-result]{min-height:125px}
+.writing-ai-dialog .writing-ai-disclosure{font-size:12px;color:var(--writing-muted);line-height:1.6;margin:6px 0}
+.writing-ai-dialog [role=status]{font-size:12px;color:var(--writing-muted);min-height:1em;overflow-wrap:anywhere}
+.writing-ai-dialog .writing-ai-actions,.writing-ai-dialog .writing-ai-result-actions,.writing-ai-dialog .writing-ai-manage-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.writing-ai-dialog [hidden]{display:none!important}
+.writing-ai-dialog button{border-radius:6px;background:var(--writing-tint);border:0;color:var(--writing-ink);padding:6px 9px;font:inherit}
+.writing-ai-dialog button:disabled{opacity:.4}
+.writing-ai-dialog .writing-ai-primary:not(:disabled){color:var(--writing-action-ink);background:var(--writing-action-fill)}
+.writing-ai-dialog details{padding:5px 0;border-block:1px solid var(--writing-rule)}
+.writing-ai-dialog summary{cursor:pointer;color:var(--writing-muted)}
+.writing-context-menu .context-reaction-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.writing-context-menu .context-reaction-grid button{justify-content:center;font-size:19px;padding:4px;min-height:34px}
+body.fomo-shell span[data-writing-reaction]{position:relative;border-bottom:1px dotted var(--writing-muted,var(--muted,#888))}
+body.fomo-shell span[data-writing-reaction]::after{content:var(--writing-reaction-symbol);position:absolute;right:0;bottom:100%;font-size:12px;line-height:16px;background:var(--writing-popover,var(--surface));padding:1px 3px;border-radius:4px;opacity:0;pointer-events:none}
+body.fomo-shell span[data-writing-reaction]:hover::after{opacity:1}
+[data-writing-reaction="like"]{--writing-reaction-symbol:"👍"}[data-writing-reaction="heart"]{--writing-reaction-symbol:"❤️"}[data-writing-reaction="idea"]{--writing-reaction-symbol:"💡"}[data-writing-reaction="done"]{--writing-reaction-symbol:"✅"}[data-writing-reaction="question"]{--writing-reaction-symbol:"❓"}[data-writing-reaction="star"]{--writing-reaction-symbol:"⭐"}[data-writing-reaction="fire"]{--writing-reaction-symbol:"🔥"}[data-writing-reaction="note"]{--writing-reaction-symbol:"📝"}
+.writing-context-menu .context-utility-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding-block:3px}
+.writing-context-menu .context-utility-row>.context-submenu-group{min-width:0}
+.writing-context-menu .context-utility-row>.context-submenu-group>.context-submenu{padding-inline:6px;gap:5px}

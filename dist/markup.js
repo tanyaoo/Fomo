@@ -1,6 +1,7 @@
 /* Shared, inert rich-text rendering for the main window and read-only viewers. */
 (() => {
   'use strict';
+  const writingReactionPattern=/^(like|heart|idea|done|question|star|fire|note)$/;
   const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
   const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function referenceBody(m){
@@ -59,7 +60,15 @@
         for(const tag of marks){const wrap=document.createElement(tag);wrap.append(...child.childNodes);child.append(wrap);}
       }
       walk(child);
-      const color=child.getAttribute('data-writing-color'),highlightColor=child.getAttribute('data-writing-highlight');
+      const reaction=child.getAttribute('data-writing-reaction');
+      if(child.tagName==='SPAN'&&writingReactionPattern.test(reaction||'')){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);child.dataset.writingReaction=reaction;continue;
+      }
+      const color=child.getAttribute('data-writing-color'),highlightColor=child.getAttribute('data-writing-highlight'),comment=child.getAttribute('data-writing-comment'),commentBody=child.getAttribute('data-writing-comment-body');
+      if(child.tagName==='SPAN'&&/^[a-zA-Z0-9-]{1,100}$/.test(comment||'')&&commentBody?.trim()&&commentBody.length<=1000){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingComment=comment;child.dataset.writingCommentBody=commentBody;child.title=commentBody;continue;
+      }
       if(child.tagName==='SPAN'&&writingColorPattern.test(color||'')){
         for(const attr of [...child.attributes])child.removeAttribute(attr.name);
         child.dataset.writingColor=color;continue;

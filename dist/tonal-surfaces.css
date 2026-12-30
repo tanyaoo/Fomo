@@ -269,3 +269,12 @@ body.fomo-shell.long-writing .writing-image-drop-indicator{background:var(--acce
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item][data-checked=true]::before,
 body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-task-check[aria-pressed=true]{background:var(--writing-action-fill);border-color:var(--writing-action-fill);color:var(--writing-action-ink)}
 }
+
+@media (forced-colors:none){
+ body.fomo-shell.long-writing .writing-ai-dialog textarea{min-height:76px;max-height:28dvh}
+ body.fomo-shell.long-writing .writing-ai-dialog textarea[data-ai-result]{min-height:118px}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status]:not(:empty){color:var(--writing-muted)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=error]:not(:empty){color:var(--fomo-status-error)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=warning]:not(:empty){color:var(--fomo-status-warning)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-primary:not(:disabled){background:var(--writing-action-fill)!important;border-color:transparent!important;color:var(--writing-action-ink)!important}
+}

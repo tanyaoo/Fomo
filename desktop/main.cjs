@@ -261,6 +261,16 @@ async function start() {
     if(!host||event.senderFrame!==host.webContents.mainFrame)throw Error('拒绝非文稿窗口请求');
   };
   ipcMain.handle('writing:clipboard-image',(event,url)=>{if(!(event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame))authorizeWritingDisplay(event);return require('./clipboard-image.cjs').download(url);});
+  const writingAI=require('./writing-ai.cjs').createWritingAI(path.join(userDirectory,'writing-ai-skills.json'),aiSettings);
+  ipcMain.handle('writing:ai-info',event=>{authorizeWritingDisplay(event);return writingAI.info();});
+  ipcMain.handle('writing:ai-save-skill',(event,payload)=>{authorizeWritingDisplay(event);return writingAI.saveSkill(payload);});
+  ipcMain.handle('writing:ai-remove-skill',(event,id)=>{authorizeWritingDisplay(event);return writingAI.removeSkill(id);});
+  ipcMain.handle('writing:ai-preview',async(event,payload)=>{
+    authorizeWritingDisplay(event);const sender=event.sender,owner=sender.id;
+    const cancel=()=>writingAI.cancel(owner);sender.once('destroyed',cancel);
+    try{return await writingAI.preview(owner,payload);}finally{if(!sender.isDestroyed())sender.removeListener('destroyed',cancel);}
+  });
+  ipcMain.handle('writing:ai-cancel',event=>{authorizeWritingDisplay(event);return writingAI.cancel(event.sender.id);});
   ipcMain.handle('writing:display-get',(event,legacy)=>{authorizeWritingDisplay(event);return writingDisplay.get(legacy);});
   ipcMain.handle('writing:display-update',(event,patch)=>{authorizeWritingDisplay(event);return writingDisplay.update(patch);});
   const local=require('./local-window.cjs').createLocalWorkspace({

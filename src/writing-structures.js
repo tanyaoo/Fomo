@@ -152,7 +152,7 @@ export function structureDialog(kind,initial,apply,close){
 
 
 let closeInlineEditor;
-export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,onClose,suggestions=[],preview}){
+export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,remove,onClose,suggestions=[],preview}){
   if(!anchor?.isConnected)return false;
   closeInlineEditor?.(false);
   const form=document.createElement('form');
@@ -216,6 +216,11 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   scroller?.addEventListener('scroll',place,{passive:true});
   window.addEventListener('keydown',onKey,true);
   form.querySelector('button').onclick=()=>close();
+  if(remove){
+    const button=document.createElement('button');button.type='button';button.className='writing-comment-delete';button.dataset.removeComment='true';button.textContent='删除批注';
+    form.querySelector('div:last-child').prepend(button);
+    button.onclick=()=>{try{if(!remove())throw Error('无法删除当前批注，请重新选择');close();}catch(error){feedback.textContent=error.message;place();}};
+  }
   form.onsubmit=event=>{
     event.preventDefault();
     try{

@@ -1,0 +1,60 @@
+// A writing preview is opt-in: the selected text is sent only when Generate is pressed.
+export function openWritingAI({bridge,text='',initialSkill='ask',apply,copy,onClose,manage=false,canReplace=true}){
+  const prior=document.querySelector('.writing-ai-dialog[open]');if(prior){prior.focus();return false;}
+  const dialog=document.createElement('dialog');dialog.className='writing-link-dialog writing-ai-dialog';dialog.setAttribute('aria-label','AI 写作与修订');
+  dialog.innerHTML='<div class="writing-ai-head"><strong>AI 写作与修订</strong><button type="button" data-ai-close aria-label="关闭">×</button></div><label class="writing-ai-skill-label">技能<select data-ai-skill-select></select></label><label data-ai-prompt-row hidden>编辑要求<textarea data-ai-prompt maxlength="2000" placeholder="例如：精简为三句话"></textarea></label><details data-ai-manage><summary>管理自定义技能</summary><label>技能名称<input data-skill-name maxlength="40"></label><label>技能指令<textarea data-skill-prompt maxlength="2000"></textarea></label><div class="writing-ai-manage-actions"><button type="button" data-skill-delete hidden>删除</button><button type="button" data-skill-new>新建</button><button type="button" data-skill-save>保存技能</button></div></details><label>原文选区<textarea data-ai-source readonly></textarea></label><p class="writing-ai-disclosure">仅在点击生成后，将选中的文字发送到你已配置的 AI 接口；不会自动修改原文。接受替换时仅替换所选文字；复杂内容需使用插入或复制。</p><div class="writing-ai-actions"><button type="button" data-ai-generate>生成</button><button type="button" data-ai-cancel hidden>取消生成</button><button type="button" data-ai-manual>手动修订</button></div><p role="status" aria-live="polite"></p><label data-ai-result-row hidden>候选内容<textarea data-ai-result maxlength="30000"></textarea></label><div class="writing-ai-result-actions" hidden><button type="button" data-ai-copy>复制</button><button type="button" data-ai-insert>插入到选区后</button><button type="button" class="writing-ai-primary" data-ai-replace>替换选区</button></div>';
+  const $=q=>dialog.querySelector(q),select=$('[data-ai-skill-select]'),status=$('[role=status]'),source=$('[data-ai-source]'),result=$('[data-ai-result]'),resultRow=$('[data-ai-result-row]'),resultActions=$('.writing-ai-result-actions'),prompt=$('[data-ai-prompt]'),manager=$('[data-ai-manage]'),name=$('[data-skill-name]'),instruction=$('[data-skill-prompt]');
+  let skills=[],ready=false,busy=false,epoch=0,infoEpoch=0,customId=null;
+  const announce=(message,level='info')=>{status.textContent=message;status.dataset.level=level;};
+  source.value=text;manager.open=manage;
+  function refreshControls(){
+    $('[data-ai-generate]').disabled=busy||!ready||!text.trim()||text.length>12000||select.value==='manual';
+    $('[data-ai-cancel]').hidden=!busy;
+    $('[data-ai-manual]').disabled=busy||!text.trim();
+    select.disabled=busy;
+    $('[data-ai-prompt-row]').hidden=select.value!=='ask';
+    $('[data-ai-replace]').disabled=busy||!canReplace||!result.value.trim();
+    $('[data-ai-insert]').disabled=busy||!result.value.trim();
+    $('[data-ai-copy]').disabled=busy||!result.value.trim();
+  }
+  function renderSkills(selected){
+    select.replaceChildren();
+    for(const skill of [...skills,{id:'ask',name:'自定义编辑要求'},{id:'manual',name:'手动修订'}]){
+      const option=document.createElement('option');option.value=skill.id;option.textContent=skill.name;select.append(option);
+    }
+    if([...select.options].some(item=>item.value===selected))select.value=selected;else select.value='ask';
+    refreshControls();
+  }
+  function setManager(id){const skill=skills.find(s=>s.id===id&&s.custom);customId=skill?.id||null;name.value=skill?.name||'';instruction.value=skill?.prompt||'';$('[data-skill-delete]').hidden=!customId;}
+  function showResult(value){result.value=String(value||'');resultRow.hidden=false;resultActions.hidden=false;refreshControls();result.focus();}
+  async function info(selected=select.value){const token=++infoEpoch;
+    try{const state=await bridge.writingAIInfo();if(!dialog.isConnected||token!==infoEpoch)return;skills=state.skills||[];ready=state.ready===true;renderSkills(selected);if(selected==='manual')announce('手动修订不会发送文本。');else if(!ready)announce('AI 尚未配置，请在 Fomo 主界面的 AI 设置中启用并填写 API Key。仍可手动修订或管理技能。','warning');else announce('使用模型：'+state.model);}
+    catch(error){if(dialog.isConnected&&token===infoEpoch){announce('无法读取 AI 设置：'+error.message,'error');refreshControls();}}
+  }
+  result.oninput=refreshControls;
+  select.onchange=()=>{refreshControls();if(manager.open)setManager(select.value);if(select.value==='manual'&&text.trim())showResult(text);};
+  manager.addEventListener('toggle',()=>{if(manager.open&&!name.value&&!instruction.value)setManager(select.value);});
+  $('[data-skill-new]').onclick=()=>{setManager(null);name.focus();};
+  $('[data-skill-save]').onclick=async()=>{try{const skill=await bridge.writingAISaveSkill({id:customId,name:name.value,prompt:instruction.value});++infoEpoch;skills=[...skills.filter(item=>item.id!==skill.id),skill];renderSkills(skill.id);setManager(skill.id);announce('自定义技能已保存');void info(skill.id);}catch(error){announce(error.message,'error');}};
+  $('[data-skill-delete]').onclick=async()=>{try{if(customId&&await bridge.writingAIRemoveSkill(customId)){++infoEpoch;skills=skills.filter(item=>item.id!==customId);renderSkills('ask');setManager(null);announce('已删除自定义技能');void info('ask');}}catch(error){announce(error.message,'error');}};
+  $('[data-ai-generate]').onclick=async()=>{
+    if(busy||!ready||!text.trim()||text.length>12000)return;
+    if(select.value==='ask'&&!prompt.value.trim()){announce('请先输入编辑要求','warning');prompt.focus();return;}
+    const token=++epoch;busy=true;resultRow.hidden=true;resultActions.hidden=true;announce('正在生成候选内容…');refreshControls();
+    try{const response=await bridge.writingAIPreview({skill:select.value,text,prompt:prompt.value});if(!dialog.isConnected||token!==epoch)return;busy=false;announce('候选内容已生成，原文尚未修改。');showResult(response.content);}
+    catch(error){if(dialog.isConnected&&token===epoch){busy=false;announce(error.message,'error');refreshControls();}}
+  };
+  $('[data-ai-cancel]').onclick=async()=>{if(!busy)return;++epoch;busy=false;await bridge.writingAICancel().catch(()=>{});announce('已取消生成，原文未修改。');refreshControls();};
+  $('[data-ai-manual]').onclick=()=>{select.value='manual';announce('编辑候选内容后，再选择是否替换原文。不会发送到 AI。');showResult(text);};
+  for(const [selector,mode] of [['[data-ai-replace]','replace'],['[data-ai-insert]','insert']]){
+    $(selector).onclick=()=>{try{if(!apply(result.value,mode))throw Error('原选区已经变化，请重新选择文字。');dialog.close();}catch(error){announce(error.message,'error');}};
+  }
+  $('[data-ai-copy]').onclick=async()=>{try{await copy(result.value);announce('已复制候选内容。');}catch(error){announce(error.message,'error');}};
+  $('[data-ai-close]').onclick=()=>dialog.close();
+  dialog.onclose=()=>{++epoch;if(busy)bridge.writingAICancel().catch(()=>{});dialog.remove();onClose?.();};
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  document.body.append(dialog);dialog.showModal();renderSkills(initialSkill);if(text.length>12000)announce('选区较长，请缩小到 12000 字以内。','warning');
+  if(initialSkill==='manual'){$('[data-ai-manual]').click();}else select.focus();
+  info(initialSkill);
+  return true;
+}
