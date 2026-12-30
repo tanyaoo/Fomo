@@ -56,7 +56,7 @@ if(typeof electron==='string'){
   assert.equal(JSON.parse(fs.readFileSync(path.join(data,'state.json'),'utf8')).memos.find(m=>m.id===doc).content,'排版测试\n原有文稿','display prefs do not modify document');
   console.log('PASS: shared writing preferences, independent font/letter/line/color, no document modifications');
   await ev(main,'document.querySelector("[data-manage-tag]").click();true');await click(main,'[data-tag-command=edit]');await wait(()=>ev(main,'document.querySelector("#tagEditFloating").matches(":popover-open")'),'tag edit');
-  const tagColor=await ev(main,'getComputedStyle(document.querySelector(".tag-edit-save")).backgroundColor');assert.equal(tagColor,'rgb(57, 117, 78)');await capture(main,'tag-edit');
+  const tagColor=await ev(main,'getComputedStyle(document.querySelector(".tag-edit-save")).backgroundColor');assert.equal(tagColor,'rgb(78, 142, 101)');await capture(main,'tag-edit');
   await ev(main,'document.querySelector("#tagEditFloating").hidePopover();true');
   console.log('PASS: brand primary button and writing display screenshots: '+dir);
   app.exit(0);

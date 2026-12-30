@@ -162,7 +162,7 @@ async function start() {
   const serveApp = async request => {
     const url = new URL(request.url);
     const file = decodeURIComponent(url.pathname).slice(1);
-    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','image-lightbox.css','image-lightbox.js','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js','note-window.css','long-writing.css'].includes(file)) return new Response('Not found', { status: 404 });
+    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','image-lightbox.css','image-lightbox.js','accent-theme.css','accent-theme.js','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js','note-window.css','long-writing.css'].includes(file)) return new Response('Not found', { status: 404 });
     const response = await net.fetch(pathToFileURL(path.join(app.getAppPath(), 'dist', file)).toString());
     if (!file.endsWith('.html')) return response;
     const version = encodeURIComponent(app.getVersion());
@@ -399,6 +399,7 @@ async function start() {
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('memo:theme', async theme=>{const saved=await accessStore(current=>current.setTheme(theme));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('memo:accent-theme', async theme=>{const saved=await accessStore(current=>current.setAccentTheme(theme));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
   handle('desktop:resume-local',id=>local.resume(id));

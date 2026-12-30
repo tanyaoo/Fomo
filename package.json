@@ -96,6 +96,7 @@
     "test:ux-polish": "node scripts/test-ux-polish.cjs",
     "test:writing-images": "node scripts/test-writing-images.cjs",
     "test:ui-detail-upgrade": "node scripts/test-ui-detail-upgrade.cjs",
+    "test:accent-theme": "node scripts/test-accent-theme.cjs",
     "test:release": "node scripts/test-release.cjs",
     "check:generated": "node scripts/check-generated.cjs",
     "verify:installed": "node scripts/verify-installed-build.cjs"

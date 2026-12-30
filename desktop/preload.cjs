@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   init: () => ipcRenderer.invoke('memo:init'),
   save: (base, desired) => ipcRenderer.invoke('memo:save', base, desired),
   setTheme: theme => ipcRenderer.invoke('memo:theme', theme),
+  setAccentTheme: theme => ipcRenderer.invoke('memo:accent-theme', theme),
   readState: () => ipcRenderer.invoke('memo:read'),
   draft: (_key, value) => ipcRenderer.invoke('memo:draft', value),
   readDraft: () => ipcRenderer.invoke('memo:read-draft'),

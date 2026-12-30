@@ -98,7 +98,21 @@
     return {memos,reviewed};
   }
   const hasLinks = m => !!(m && (/https?:\/\//i.test(m.content || '') || /<a\b[^>]*\bhref\s*=\s*["']https?:\/\//i.test(m.html || '') || refsOf(m).length));
-  function displayPreferences(value){const p=value&&typeof value==='object'?value:{},font=typeof p.font==='string'&&(['default','harmony','source-han','system','serif'].includes(p.font)||/^local:[^\r\n<>]{1,120}$/.test(p.font))?p.font:'default',color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:null;return {font,fontSize:[13,14,15,16,18,20,24,28,32].includes(p.fontSize)?p.fontSize:14,lineHeight:(()=>{const v=Number(p.lineHeight);if(v===1.5)return 1.6;return [1.6,1.8,2,2.2].includes(v)?v:1.8;})(),fontColorLight:color(p.fontColorLight)||'#353535',fontColorDark:color(p.fontColorDark)||'#d9d9d9',collapseNotes:typeof p.collapseNotes==='boolean'?p.collapseNotes:true,showHeatmap:typeof p.showHeatmap==='boolean'?p.showHeatmap:true,showSources:typeof p.showSources==='boolean'?p.showSources:false,collapseReferences:typeof p.collapseReferences==='boolean'?p.collapseReferences:false,spellcheck:typeof p.spellcheck==='boolean'?p.spellcheck:false,showProfileSignature:typeof p.showProfileSignature==='boolean'?p.showProfileSignature:true};}
+  // Accent themes are independent of the light/dark appearance and never
+  // encode status, document highlight or the brand mark.
+  const ACCENT_THEMES=Object.freeze([
+    {id:'green',name:'原版绿色',light:'#4E8E65',dark:'#8FC9A5'},
+    {id:'warm-rock',name:'暖岩灰',light:'#6B6258',dark:'#B8ADA0'},
+    {id:'graphite',name:'暖石墨',light:'#595650',dark:'#B2AEA6'},
+    {id:'terracotta',name:'陶土棕',light:'#955C48',dark:'#C89B89'},
+    {id:'mauve',name:'灰紫',light:'#765C70',dark:'#B7A0B1'},
+    {id:'olive',name:'橄榄灰',light:'#6D7356',dark:'#A9B399'},
+    {id:'wheat',name:'麦穗金',light:'#9A752C',dark:'#CDB16C'},
+    {id:'antique',name:'古金黄',light:'#8A6A2F',dark:'#C0A16A'},
+    {id:'sand',name:'沙金色',light:'#BD9B54',dark:'#D9BE83'}
+  ].map(Object.freeze));
+  const accentTheme=value=>ACCENT_THEMES.some(theme=>theme.id===value)?value:'green';
+  function displayPreferences(value){const p=value&&typeof value==='object'?value:{},font=typeof p.font==='string'&&(['default','harmony','source-han','system','serif'].includes(p.font)||/^local:[^\r\n<>]{1,120}$/.test(p.font))?p.font:'default',color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:null;return {font,accentTheme:accentTheme(p.accentTheme),fontSize:[13,14,15,16,18,20,24,28,32].includes(p.fontSize)?p.fontSize:14,lineHeight:(()=>{const v=Number(p.lineHeight);if(v===1.5)return 1.6;return [1.6,1.8,2,2.2].includes(v)?v:1.8;})(),fontColorLight:color(p.fontColorLight)||'#353535',fontColorDark:color(p.fontColorDark)||'#d9d9d9',collapseNotes:typeof p.collapseNotes==='boolean'?p.collapseNotes:true,showHeatmap:typeof p.showHeatmap==='boolean'?p.showHeatmap:true,showSources:typeof p.showSources==='boolean'?p.showSources:false,collapseReferences:typeof p.collapseReferences==='boolean'?p.collapseReferences:false,spellcheck:typeof p.spellcheck==='boolean'?p.spellcheck:false,showProfileSignature:typeof p.showProfileSignature==='boolean'?p.showProfileSignature:true};}
   const blank = () => ({version:4, profile:'我的笔记', theme:'light', display:displayPreferences(),extraTags:[], memos:[], reviewed:{}, review:{count:8, period:'all', include:'', exclude:'',noTags:false,at:'20:00',notify:false}});
   // The app counts from the local date on which the account was created, not
   // from the number of days that contain a memo. A local library has no
@@ -592,7 +606,7 @@
     }
     return (explicit||first||plain(caption)||'无标题文稿').slice(0,80);
   }
-  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
+  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,ACCENT_THEMES,accentTheme,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MemoCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,124 @@
+/* Accent theme tokens are separate from semantic statuses, paper, text and
+   content highlighting. Default controls stay quiet; only meaningful actions
+   and focus use the chosen hue. Loaded after the existing surface styles. */
+body.fomo-shell,body.fomo-float{
+ --accent-light-color:#4e8e65;--accent-light-ink:#191817;--accent-light-icon-ink:#fff;--accent-light-text:#32654a;--accent-light-hover:#55956c;
+ --accent-dark-color:#8fc9a5;--accent-dark-ink:#191817;--accent-dark-icon-ink:#191817;--accent-dark-text:#8fc9a5;--accent-dark-hover:#a1d5b4;
+ --accent-color:var(--accent-light-color);--accent-action-ink:var(--accent-light-ink);--accent-icon-ink:var(--accent-light-icon-ink);--accent-text:var(--accent-light-text);--accent-hover:var(--accent-light-hover);
+ --accent-neutral:#eeece7;--accent-neutral-selected:#e9e6e0;--accent-neutral-ink:#625e58;--accent-quiet:#f4f2ed;--accent-meta:#77736d;--accent-neutral-line:#e0ddd6;
+ --accent-heat1:#e3e0da;--accent-heat2:#d6d2ca;--accent-heat3:#c2bdb4;--accent-heat4:#a39d93;--accent-heat5:#817b73;
+}
+body.fomo-shell.dark{
+ --accent-color:var(--accent-dark-color);--accent-action-ink:var(--accent-dark-ink);--accent-icon-ink:var(--accent-dark-icon-ink);--accent-text:var(--accent-dark-text);--accent-hover:var(--accent-dark-hover);
+ --accent-neutral:#30312f;--accent-neutral-selected:#343532;--accent-neutral-ink:#b8b4ad;--accent-quiet:#272825;--accent-meta:#aaa69e;--accent-neutral-line:#3c3d39;
+ --accent-heat1:#575852;--accent-heat2:#6b6c65;--accent-heat3:#85867d;--accent-heat4:#a1a298;--accent-heat5:#bebfb5;
+}
+body.fomo-shell:not(.dark),body.fomo-shell.dark{
+ --green:var(--accent-color);--green-dark:var(--accent-text);--green-strong:var(--accent-color);--green-pale:var(--accent-neutral);
+ --fl-green:var(--accent-color);--fl-green-dark:var(--accent-text);--fl-green-soft:var(--accent-neutral);
+ --tag:var(--accent-neutral-ink);--tag-pale:var(--accent-neutral);--reading-tag:var(--accent-neutral-ink);--reading-tag-bg:var(--accent-neutral);--reading-tag-hover:var(--accent-text);
+ --fl-editor-hover-border:var(--accent-neutral-line);--fl-focus-shadow:transparent;--fl-focus-shadow-dark:transparent;
+ --fomo-primary-action:var(--accent-color);--fomo-primary-action-hover:var(--accent-hover);--fomo-focus:var(--accent-text);
+ --fomo-writing-accent:var(--accent-text);--fomo-writing-selected:var(--accent-neutral-selected);
+ --fomo-control-hover:var(--accent-neutral);--fomo-control-pressed:var(--accent-neutral-selected);--fomo-control-muted:var(--accent-neutral-ink);--fomo-meta-ink:var(--accent-meta);
+ --accent:var(--accent-color);--fl-accent:var(--accent-color);
+ --accent-focus-border:color-mix(in srgb,var(--accent-color) 67%,var(--surface,#fffefa));
+}
+/* Ordinary affordances and reading content carry no brand-colored wash. */
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link,
+body.fomo-shell .memo-tag,body.fomo-shell .float-card .tag,
+body.fomo-shell :is(#editor,#composeEditor,#noteEditor) .editor-tag{
+ background:var(--accent-neutral)!important;color:var(--accent-neutral-ink)!important
+}
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link:hover,
+body.fomo-shell .memo-tag:hover{background:var(--accent-neutral-selected)!important;color:var(--accent-text)!important;text-decoration:underline}
+body.fomo-shell :is(.memo-content,.relation-body) a:not(.memo-reference):not(.memo-reference-link):not(.tag-link){color:var(--accent-neutral-ink);text-decoration-color:currentColor}
+body.fomo-shell .memo-reference-chip .reference-date,body.fomo-shell .filter-tag-selected{background:var(--accent-neutral);color:var(--accent-neutral-ink)}
+body.fomo-shell :is(#sidebar,.sidebar) .nav-item.active,
+body.fomo-shell #sidebar :is(.tag-row.active,.tag-select.active){
+ background:var(--accent-neutral-selected)!important;color:var(--accent-text)!important;--sidebar-icon-cutout:var(--accent-neutral-selected)
+}
+body.fomo-shell #sidebar .nav-all-row:has(.active) #toggleQuickFilters,
+body.fomo-shell #sidebar .tag-row.active :is(.count,.tag-more){color:var(--accent-neutral-ink)!important}
+body.fomo-shell.dark #sidebar{--green:var(--accent-color)}
+body.fomo-shell .topbar .search-wrap{background:var(--accent-quiet)!important}
+body.fomo-shell #composer.composer.is-focused,body.fomo-shell #composer.composer:focus-within{
+ border-color:var(--accent-focus-border)!important;box-shadow:none!important
+}
+body.fomo-shell #dialog.reference-compose-dialog #composer:focus-within{border-color:transparent!important;box-shadow:0 0 0 1px var(--accent-focus-border)!important}
+body.fomo-shell #heatmap .level1{background:var(--accent-heat1)!important}
+body.fomo-shell #heatmap .level2{background:var(--accent-heat2)!important}
+body.fomo-shell #heatmap .level3{background:var(--accent-heat3)!important}
+body.fomo-shell #heatmap .level4{background:var(--accent-heat4)!important}
+body.fomo-shell #heatmap .level5{background:var(--accent-heat5)!important}
+body.fomo-shell :is(.heat-legend,.activity-legend) i:nth-of-type(1){background:var(--accent-heat1)!important}
+body.fomo-shell :is(.heat-legend,.activity-legend) i:nth-of-type(2){background:var(--accent-heat2)!important}
+body.fomo-shell :is(.heat-legend,.activity-legend) i:nth-of-type(3){background:var(--accent-heat3)!important}
+body.fomo-shell :is(.heat-legend,.activity-legend) i:nth-of-type(4){background:var(--accent-heat4)!important}
+body.fomo-shell :is(.heat-legend,.activity-legend) i:nth-of-type(5){background:var(--accent-heat5)!important}
+body.fomo-shell :is(.ai-find-fab,.agent-empty-art,.ai-insights-head h2){color:var(--accent-neutral-ink)!important;background-image:none!important;-webkit-text-fill-color:currentColor}
+body.fomo-shell .ai-find-fab:hover{color:var(--accent-text)!important}
+body.fomo-shell :is(.filter-chip.active,.filter-chip.active:hover){background:var(--accent-neutral-selected)!important;color:var(--accent-text)!important;box-shadow:inset 0 0 0 1px var(--accent-neutral-line)!important}
+body.fomo-shell .filter-cal-day.in-range{background:var(--accent-neutral)!important}
+body.fomo-shell .filter-cal-day.today{color:var(--accent-text)!important}
+body.fomo-shell .float-dock button i{background:var(--accent-neutral-ink)!important}
+body.fomo-shell .float-dock button:hover i{background:var(--accent-color)!important}
+/* The limited set of prominent actions gets the selected tone. */
+body.fomo-shell :is(#saveMemo,#send,#saveNote):not(:disabled){
+ background:var(--accent-color)!important;color:var(--accent-icon-ink)!important
+}
+body.fomo-shell :is(#saveMemo,#send,#saveNote):not(:disabled):hover{background:var(--accent-hover)!important}
+body.fomo-shell :is(.primary-button,.tag-edit-save,.filter-search,.filter-cal-day.selected,#scopebar .createDoc,#agentSend.is-ready,#agentSend):not(:disabled):not(.danger){
+ background:var(--accent-color)!important;border-color:var(--accent-color)!important;color:var(--accent-action-ink)!important
+}
+body.fomo-shell :is(.primary-button,.tag-edit-save,.filter-search,#scopebar .createDoc,#agentSend.is-ready,#agentSend):not(:disabled):not(.danger):hover{
+ background:var(--accent-hover)!important;border-color:var(--accent-hover)!important
+}
+body.fomo-shell #dialog .settings-layout .settings-tabs button[aria-selected=true]{
+ background:var(--accent-neutral-selected)!important;border-color:var(--accent-neutral-line)!important;color:var(--accent-text)!important
+}
+body.fomo-shell #dialog .settings-layout .settings-row input[type=checkbox]:checked{
+ accent-color:var(--accent-color);background:var(--accent-neutral-selected)!important
+}
+body.fomo-shell .structured-editor .editor-inline-image.ProseMirror-selectednode{outline-color:var(--accent-text)!important}
+body.fomo-shell .writing-image-drop-indicator{background:var(--accent-color)!important}
+/* Color picker: compact swatches, native radio keyboard navigation. */
+body.fomo-shell .settings-accent{padding:10px 0 13px;border-bottom:1px solid var(--line);min-width:0}
+body.fomo-shell .settings-accent>p{margin:0 0 8px!important;font-size:13px!important;font-weight:500;color:var(--text)!important}
+body.fomo-shell .settings-accent small{display:block;margin:7px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+body.fomo-shell .accent-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 7px;min-width:0}
+body.fomo-shell .accent-option{position:relative;display:flex!important;align-items:center;gap:7px;min-width:0;margin:0!important;padding:7px 8px;border:1px solid var(--accent-neutral-line);border-radius:7px;cursor:pointer;background:var(--surface);font-size:12px!important;color:var(--text)!important}
+body.fomo-shell .accent-option input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:1px!important;height:1px!important;margin:0!important;padding:0!important}
+body.fomo-shell .accent-option .accent-swatch{width:17px;height:17px;border-radius:50%;flex:0 0 auto;background:var(--choice-light);box-shadow:inset 0 0 0 .5px #0002}
+body.fomo-shell.dark .accent-option .accent-swatch{background:var(--choice-dark)}
+body.fomo-shell .accent-option .accent-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.fomo-shell .accent-option:hover{background:var(--accent-quiet)}
+body.fomo-shell .accent-option:has(input:checked){border-color:var(--accent-text);background:var(--accent-neutral)}
+body.fomo-shell .accent-option:has(input:checked)::after{content:'✓';margin-left:auto;flex:none;color:var(--accent-text);font-size:14px}
+body.fomo-shell .accent-option:has(input:focus-visible){outline:2px solid var(--fomo-focus);outline-offset:2px}
+@media(max-width:600px){body.fomo-shell .accent-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Floating quick-access card remains a quiet surface in either theme. */
+body.fomo-float .card .tag{background:var(--accent-neutral);color:var(--accent-neutral-ink)}
+body.fomo-float #expand i{background:var(--accent-neutral-ink)}
+body.fomo-float #expand:hover i,body.fomo-float header nav button:hover{color:var(--accent-text);background-color:transparent}
+body.fomo-float #expand:hover i{background:var(--accent-color)}
+
+body.fomo-shell :is(#editor,#composeEditor,#noteEditor,#noteContent,#memos) ::selection{background:var(--accent-neutral-selected);color:inherit}
+
+/* Keep secondary affordances readable and eliminate residual fixed-green states. */
+body.fomo-shell.dark .float-card .tag{background:#eeece7!important;color:#625e58!important}
+body.fomo-shell :is(#tagSuggestions,#tagMenu) .tag-match{color:var(--accent-neutral-ink)!important;font-weight:600}
+body.fomo-shell #sidebar #heatmap .level1{--heat-pulse:var(--accent-heat1)}
+body.fomo-shell #sidebar #heatmap .level2{--heat-pulse:var(--accent-heat2)}
+body.fomo-shell #sidebar #heatmap .level3{--heat-pulse:var(--accent-heat3)}
+body.fomo-shell #sidebar #heatmap .level4{--heat-pulse:var(--accent-heat4)}
+body.fomo-shell #sidebar #heatmap .level5{--heat-pulse:var(--accent-heat5)}
+body.fomo-shell #dialog .settings-layout .settings-row input[type=checkbox]:checked::after{background:var(--accent-color)!important}
+body.fomo-shell.dark #dialog .dialog-header button:focus-visible,body.fomo-shell.dark #closeLightbox:focus-visible,body.fomo-shell.dark .profile:focus-visible,body.fomo-shell .lightbox-bar button:focus-visible{outline-color:var(--accent-text)!important;color:var(--accent-text)}
+
+body.fomo-shell #sidebar #quickFilters button.active{background:var(--accent-neutral-selected)!important;color:var(--accent-text)!important}
+body.fomo-shell #sidebar #quickFilters button.active svg,body.fomo-shell #sidebar .tag-row.active .tag-select svg{color:var(--accent-text)!important}
+body.fomo-shell #sidebar #quickFilters button.active .quick-count{color:var(--accent-neutral-ink)!important}
+
+body.fomo-shell #sidebar .tag-row.active .tag-select,body.fomo-shell #sidebar .tag-row.active .tag-select .label{color:var(--accent-text)!important}
+body.fomo-shell #sidebar .tag-row.active .tag-select{background:transparent!important}

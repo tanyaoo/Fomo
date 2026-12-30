@@ -146,6 +146,17 @@ class FileStore {
       return theme;
     });
   }
+  setAccentTheme(theme) {
+    if (!Core.ACCENT_THEMES.some(value=>value.id===theme)) return Promise.reject(Error('无效颜色主题'));
+    return this.serialize(async () => {
+      const latest=Core.validate(await this.readJSON(this.file));
+      if(latest.display.accentTheme===theme)return theme;
+      const next={...latest,display:Core.displayPreferences({...latest.display,accentTheme:theme})};
+      await atomicWrite(path.join(this.directory,'backups','previous-state.json'),JSON.stringify(latest,null,2),this.io);
+      await atomicWrite(this.file,JSON.stringify(next,null,2),this.io);
+      return theme;
+    });
+  }
   save(base, desired, {checkLatest} = {}) {
     return this.serialize(async () => {
       const latest = Core.validate(await this.readJSON(this.file));

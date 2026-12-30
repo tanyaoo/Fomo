@@ -11,6 +11,7 @@
   // src/display-preferences.js
   function applyDisplayPreferences(value) {
     const p = window.MemoCore.displayPreferences(value), body = document.body;
+    window.MemoAccent?.apply(p.accentTheme);
     const local = p.font.startsWith("local:") ? p.font.slice(6) : "";
     const pingfang = /^PingFang SC (Thin|Ultralight|Light|Regular|Medium|Semibold)$/i.exec(local), weights = { thin: 200, ultralight: 100, light: 300, regular: 400, medium: 500, semibold: 600 };
     const fonts = { default: "var(--fl-font-memo)", harmony: '"Fomo HarmonyOS Sans","HarmonyOS Sans SC","Microsoft YaHei",sans-serif', "source-han": '"Fomo Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Microsoft YaHei",sans-serif', system: '-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif', serif: '"Songti SC","SimSun",serif' };
