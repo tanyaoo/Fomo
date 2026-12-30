@@ -104,12 +104,13 @@ class ComposeWindow {
   notifyPreferences(){for(const session of this.manager.sessions)if(session.window&&!session.window.isDestroyed())session.window.webContents.send('compose:preferences-changed');}
   hasOpenWindows(){return !!this.manager.creating||[...this.manager.sessions].some(session=>session.detaching||session.opening||(session.window&&!session.window.isDestroyed()));}
   closeAll(){for(const session of [...this.manager.sessions])session.close();}
+  focusOpenWindow(){const session=[...this.manager.sessions].find(item=>!item.opening&&item.window&&!item.window.isDestroyed());return session?session.open():false;}
   async defaultBounds(){return this.window&&!this.window.isDestroyed()?(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()):this.readBounds();}
   async newWindow(anchor,initial=null){
     const manager=this.manager;manager.creating=(manager.creating||0)+1;
     const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
       if(!manager.canOpen())return false;
-      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
+      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor);}
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
       try{
         if(initial){
@@ -118,7 +119,7 @@ class ComposeWindow {
           if(!content&&!html&&!images.length&&!references.length)session.placeholderId=submissionId;
           await session.getStore().composeDraft({content,html,images,references,submissionId,longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
         }
-        return await session.open(null,anchor,!initial);
+        return await session.open(null,anchor);
       }catch(error){session.close();manager.sessions.delete(session);throw error;}
     });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
   }
@@ -126,25 +127,16 @@ class ComposeWindow {
     const {SESSION}=require('./writing-library.cjs');
     if(typeof id!=='string'||(id!==''&&!SESSION.test(id)))throw Error('草稿无效');
     if(!this.canOpen())return false;
-    if(id==='')return this.open(null,anchor,false);
+    if(id==='')return this.open(null,anchor);
     const active=[...this.sessions].find(session=>session.sessionId===id);
-    if(active)return active.open(null,anchor,false);
+    if(active)return active.open(null,anchor);
     const store=new FileStore(path.join(this.getStore().directory,'compose-drafts',id));
     const draft=await store.readComposeDraft();
     if(!draft||(!draft.content.trim()&&!draft.images.length))throw Error('草稿已不存在');
     const existing=[...this.sessions].find(session=>session.sessionId===id);
-    if(existing)return existing.open(null,anchor,false);
+    if(existing)return existing.open(null,anchor);
     const session=new ComposeWindow({...this.options,manager:this,sessionId:id});
-    return session.open(null,anchor,false);
-  }
-  async restoreWindows(anchor){
-    if(this.manager!==this||this.recovering)return;this.recovering=true;
-    try{const directory=path.join(this.getStore().directory,'compose-drafts');let entries;try{entries=await fs.readdir(directory,{withFileTypes:true});}catch(error){if(error.code==='ENOENT')return;throw error;}
-      for(const entry of entries){if(!entry.isDirectory()||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(entry.name)||[...this.sessions].some(session=>session.sessionId===entry.name))continue;
-        const draft=await new FileStore(path.join(directory,entry.name)).readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))continue;
-        const session=new ComposeWindow({...this.options,manager:this,sessionId:entry.name});try{await session.open(null,anchor);anchor=session.window?.getBounds()||anchor;}catch(error){session.close();this.sessions.delete(session);throw error;}
-      }
-    }catch(error){await dialog.showMessageBox(this.window,{type:'warning',title:'部分新建草稿未能恢复',message:'草稿文件已保留，请勿删除 compose-drafts 文件夹。',detail:error.message});}finally{this.recovering=false;}
+    return session.open(null,anchor);
   }
   async readBounds(){
     let saved=null;try{saved=JSON.parse(await fs.readFile(this.boundsFile,'utf8'));}catch{}
@@ -166,10 +158,10 @@ class ComposeWindow {
     const area=screen.getDisplayMatching(anchor).workArea,width=Math.min(bounds.width,area.width),height=Math.min(bounds.height,area.height);
     return {width,height,x:Math.min(Math.max(anchor.x+anchor.width+12,area.x),area.x+area.width-width),y:Math.min(Math.max(anchor.y,area.y),area.y+area.height-height)};
   }
-  async open(draft=null,anchor=null,recover=true){
-    if(!this.canOpen())return false;
-    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');if(recover)await this.restoreWindows(this.window.getBounds());return true;}
-    if(this.opening)return false;
+  // Quick capture operates on one session only. Other drafts remain in the writing library.
+  async open(draft=null,anchor=null){
+    if(!this.canOpen()||this.opening)return false;
+    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');return true;}
     this.opening=true;
     try{
     let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
@@ -180,10 +172,11 @@ class ComposeWindow {
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
     window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
-    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();window.webContents.focus();window.webContents.send('compose:focus-editor');if(recover)await this.restoreWindows(window.getBounds());return true;
+    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();window.webContents.focus();window.webContents.send('compose:focus-editor');return true;
     }finally{this.opening=false;this.restoring=false;}
   }
   toggle(){
+    if(this.opening)return true;
     if(this.window&&!this.window.isDestroyed()&&this.window.isMinimized()){this.window.restore();this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');return true;}
     if(this.window&&!this.window.isDestroyed()&&this.window.isVisible()){this.window.hide();return false;}
     this.open();return true;

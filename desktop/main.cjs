@@ -386,11 +386,11 @@ async function start() {
     closeRequested = false;
     if (ok!==true) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '草稿尚未安全保存', message: '请先保存笔记或复制输入内容，再关闭应用。' }); return; }
     if (noteWindows.hasPendingEdits()) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '独立笔记尚未保存', message: '请先保存或取消独立笔记窗口中的修改，再退出应用。' });noteWindows.focusPending();return false; }
-    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' });composeWindow.open();return false; }
+    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' });composeWindow.focusOpenWindow();return false; }
     clearTimeout(windowSaveTimer); windowSaveTimer = null;
     await store.tail;
     await writeWindowState();
-    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' }); composeWindow.open(); return false; }
+    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' }); composeWindow.focusOpenWindow(); return false; }
     allowClose = true; window.close();
   });
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
@@ -404,7 +404,7 @@ async function start() {
   handle('desktop:discard-writing-draft',async(kind,id,token)=>{
     if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束');
     if(kind==='local')return local.discardRecovery(id,token);
-    if(kind==='compose'&&(composeWindow.creating||composeWindow.recovering||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
+    if(kind==='compose'&&(composeWindow.creating||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
     if(kind==='note'&&[...noteWindows.windows.values()].some(entry=>entry.id===id&&!entry.window.isDestroyed()))throw Error('草稿正在编辑，请先关闭对应窗口');
     return accessStore(current=>require('./writing-library.cjs').discardWritingDraft(current,kind,id,token));
   });

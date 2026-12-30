@@ -39,7 +39,8 @@ if(!process.versions.electron){
       await store.composeDraft({content:'',html:'',images:[],longMode:true});
       console.log('PASS: detached draft survives preview reload and stale URL; close button and native close both work');
     }
-    await compose.open();await ready(compose);
+    if(phase === 'seed') await compose.open(); else {compose.toggle();await wait(()=>!!compose.window);}
+    await ready(compose);
     if(phase==='seed'){
       await pause(200);
       assert.equal(compose.longMode,false,'an empty draft must open in short-note mode');
@@ -64,11 +65,24 @@ if(!process.versions.electron){
       console.log('PASS: two short drafts and one unsaved long document remain isolated before simulated abnormal exit');
       app.exit(0);return;
     }
+    await pause(700);
+    assert.equal(compose.sessions.size,1,'tray quick capture must not reopen secondary drafts');
+    assert.equal(await text(compose),'第一篇未发布草稿');
+    compose.toggle();assert.equal(compose.window.isVisible(),false);compose.toggle();await pause(350);
+    assert.equal(compose.sessions.size,1,'repeated tray toggle must not open historical windows');
+    const {listWriting}=require('../desktop/writing-library.cjs');
+    const recovered=await listWriting(store,'drafts','',60);
+    assert.equal(recovered.rows.length,3,'all drafts remain explicitly recoverable');
+    for(const row of recovered.rows.filter(row=>row.id)){
+      const before=compose.sessions.size;await compose.openWritingDraft(row.id,null);
+      assert.equal(compose.sessions.size,before+1,'only selected draft is opened');
+    }
     assert.equal(compose.sessions.size,3);await Promise.all([...compose.sessions].map(ready));
     const sessions=[...compose.sessions],contents=await Promise.all(sessions.map(text));
     assert.deepEqual(contents.sort(),['第一篇未发布草稿','第二篇独立草稿','第三篇独立草稿'].sort());
     const second=sessions.find(s=>s.longMode);assert.ok(second,'long writing mode recovers with its draft');
     compose.close();await wait(()=>!compose.window);assert.ok(compose.hasOpenWindows(),'secondary windows still prevent shutdown/data-location changes');
+    assert.equal(await compose.focusOpenWindow(),true);assert.equal(compose.window,null,'quit warning focuses an existing draft instead of creating a primary capture');
     await compose.open();await ready(compose);
     assert.ok(await ev(second,'!document.querySelector("#send").getClientRects().length'));
     await Promise.all([...compose.sessions].filter(s=>s!==second).map(s=>ev(s,'document.querySelector("#send").click()')));
@@ -83,7 +97,7 @@ if(!process.versions.electron){
     const saved=(await store.readState()).memos;assert.equal(new Set(saved.map(m=>m.id)).size,3);
     assert.deepEqual(saved.map(m=>m.content).sort(),contents);
     await compose.open();await ready(compose);assert.equal(compose.sessions.size,1);assert.equal(await text(compose),'');
-    compose.closeAll();console.log('PASS: abnormal-exit recovery restores all drafts; concurrent publishing saves three distinct notes, retaining the long document until closed');
+    compose.closeAll();console.log('PASS: tray only opens the primary draft; explicit recovery restores each secondary draft; concurrent publishing saves three distinct notes, retaining the long document until closed');
     console.log('Evidence: '+directory);app.exit(0);
   }).catch(error=>{console.error(error);app.exit(1);});
 }
