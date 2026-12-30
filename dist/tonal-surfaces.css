@@ -31,7 +31,7 @@ body.fomo-shell #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.ac
 body.fomo-shell #sidebar .tag-row:not(.active) :is(.tag-select,.label){
  color:var(--tonal-nav-ink)!important;
 }
-body.fomo-shell #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)):not(:hover) svg,
+body.fomo-shell #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)):not(.sidebar-bottom button):not(:hover) svg,
 body.fomo-shell #sidebar .tag-row:not(.active) .hash:not(.tag-custom-icon) svg{
  color:var(--tonal-nav-icon)!important;
 }
