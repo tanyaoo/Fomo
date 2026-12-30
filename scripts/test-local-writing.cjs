@@ -66,6 +66,7 @@ if(typeof electron==='string'){
   let w=await win('compose');
   const check=code=>until(w,'!!document.querySelector(".writing-files:not([aria-busy])")&&('+code+')');
   const action=async selector=>{
+    if(await ev(w,'(()=>{const e=document.querySelector('+JSON.stringify(selector)+');return !!(e?.closest(".writing-outline")&&document.querySelector(".writing-outline").hidden)})()'))await click(w,'.writing-outline-toggle');
     if(selector==='#saveFile'&&!await ev(w,'document.querySelector(".writing-window-tools").open'))await click(w,'.writing-window-tools summary');
     await click(w,selector);await check("true");
   };

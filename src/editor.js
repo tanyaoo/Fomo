@@ -1012,9 +1012,25 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
 }
 
 function createFontZoom(){
-  let base=14,offset=0,preferred=null;
-  const apply=()=>{const size=preferred??Math.max(13,Math.min(32,base+offset));document.body.style.setProperty('--memo-font-size',size+'px');document.body.style.setProperty('--memo-tag-font-size',Math.max(11,size-2)+'px');return size;};
-  return {setSize(size){preferred=Math.max(13,Math.min(32,size));return apply();},reset(){preferred=null;offset=0;return apply();},setBase(size){base=size;return apply();},handle(event){if(event.isComposing||event.keyCode===229||!(event.ctrlKey||event.metaKey)||event.altKey)return false;let step=null;if(['+','='].includes(event.key)||['Equal','NumpadAdd'].includes(event.code))step=1;if(['-','_'].includes(event.key)||['Minus','NumpadSubtract'].includes(event.code))step=-1;const reset=event.key==='0'||['Digit0','Numpad0'].includes(event.code);if(step===null&&!reset)return false;event.preventDefault();event.stopImmediatePropagation();const current=preferred??base+offset;preferred=null;offset=reset?0:Math.max(13,Math.min(32,current+step))-base;const size=apply();document.dispatchEvent(new CustomEvent('writing-font-size-change',{detail:{size,reset}}));return true;}};
+  let base=14,shortOffset=0,preferred=null;
+  const clamp=size=>Math.max(13,Math.min(32,size));
+  const apply=()=>{
+    const shortSize=clamp(base+shortOffset);
+    document.body.style.setProperty('--memo-font-size',shortSize+'px');
+    document.body.style.setProperty('--memo-tag-font-size',Math.max(11,shortSize-2)+'px');
+    document.body.style.setProperty('--writing-font-size',(preferred??base)+'px');
+    return document.body.classList.contains('long-writing')?(preferred??base):shortSize;
+  };
+  return {setSize(size){preferred=clamp(size);return apply();},resetWriting(){preferred=null;return apply();},reset(){preferred=null;shortOffset=0;return apply();},setBase(size){base=size;return apply();},handle(event){
+    if(event.isComposing||event.keyCode===229||!(event.ctrlKey||event.metaKey)||event.altKey)return false;
+    let step=null;if(['+','='].includes(event.key)||['Equal','NumpadAdd'].includes(event.code))step=1;if(['-','_'].includes(event.key)||['Minus','NumpadSubtract'].includes(event.code))step=-1;
+    const reset=event.key==='0'||['Digit0','Numpad0'].includes(event.code);if(step===null&&!reset)return false;
+    event.preventDefault();event.stopImmediatePropagation();
+    const long=document.body.classList.contains('long-writing');
+    if(long){preferred=reset?null:clamp((preferred??base)+step);const size=apply();document.dispatchEvent(new CustomEvent('writing-font-size-change',{detail:{size,reset}}));}
+    else{shortOffset=reset?0:clamp(base+shortOffset+step)-base;apply();}
+    return true;
+  }};
 }
 
 window.MemoMarkdown=WritingMarkdown;

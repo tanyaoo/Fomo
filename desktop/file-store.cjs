@@ -134,6 +134,18 @@ class FileStore {
       await atomicWrite(this.file,JSON.stringify(plan.state,null,2),this.io);
       return {count:Object.keys(plan.mapping).length,state:plan.state};
   }
+  // UI-only changes still share the state transaction lock, but must not rebuild Markdown.
+  setTheme(theme) {
+    if (!['light','dark','system'].includes(theme)) return Promise.reject(Error('无效外观'));
+    return this.serialize(async () => {
+      const latest=Core.validate(await this.readJSON(this.file));
+      if(latest.theme===theme)return theme;
+      const next={...latest,theme};
+      await atomicWrite(path.join(this.directory,'backups','previous-state.json'),JSON.stringify(latest,null,2),this.io);
+      await atomicWrite(this.file,JSON.stringify(next,null,2),this.io);
+      return theme;
+    });
+  }
   save(base, desired, {checkLatest} = {}) {
     return this.serialize(async () => {
       const latest = Core.validate(await this.readJSON(this.file));

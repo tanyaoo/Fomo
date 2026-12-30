@@ -1160,7 +1160,7 @@ body.fomo-shell.dark #tagSuggestions .tag-match{color:var(--reading-tag)}
 .fomo-shell .tag-custom-icon svg{width:16px;height:16px;fill:currentColor}
 .tag-edit-floating{position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:visible;width:min(316px,calc(100vw - 16px));max-height:calc(100vh - 16px)}
 .tag-edit-header,.tag-picker{box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0002;padding:12px}.tag-floating-preview{grid-column:1/-1;font-size:12px;max-height:120px;overflow:auto}.tag-floating-preview:empty{display:none}.tag-floating-merge{grid-column:1/-1;justify-self:start;border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
-.tag-edit-header{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}.tag-edit-header input,.tag-picker-search{box-sizing:border-box;width:100%;min-width:0;border:0;border-radius:8px;background:var(--hover);color:var(--text);padding:8px}.tag-edit-header p,.tag-edit-error{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}.tag-edit-error:empty{display:none}.tag-edit-icon{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--hover);font-size:20px;color:var(--text)}.tag-edit-icon svg,.tag-picker-item svg{width:21px;height:21px;fill:currentColor}.tag-edit-save{border:0;border-radius:8px;background:#2bc975;color:white;padding:8px 12px}.tag-picker{margin-top:8px}.tag-picker[hidden]{display:none}.tag-picker-tabs{display:flex;gap:14px;margin-bottom:8px}.tag-picker-tabs button{border:0;background:none;color:var(--muted);padding:4px 0;cursor:pointer}.tag-picker-tabs button[aria-pressed=true]{color:var(--text);border-bottom:2px solid currentColor}.tag-picker-tabs [data-remove]{margin-left:auto}.tag-picker-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-height:min(300px,45vh);overflow:auto;margin-top:10px}.tag-picker-category{grid-column:1/-1;color:var(--muted);font-size:12px;padding:8px 0 4px}.tag-picker-item{display:grid;place-items:center;width:100%;height:34px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:22px;cursor:pointer}.tag-picker-item:hover,.tag-picker-item:focus-visible{background:var(--hover)}
+.tag-edit-header{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}.tag-edit-header input,.tag-picker-search{box-sizing:border-box;width:100%;min-width:0;border:0;border-radius:8px;background:var(--hover);color:var(--text);padding:8px}.tag-edit-header p,.tag-edit-error{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}.tag-edit-error:empty{display:none}.tag-edit-icon{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--hover);font-size:20px;color:var(--text)}.tag-edit-icon svg,.tag-picker-item svg{width:21px;height:21px;fill:currentColor}.tag-edit-save{border:0;border-radius:8px;background:var(--fomo-primary-action,#39754e);color:white;padding:8px 12px;transition:background-color .12s ease,transform .1s ease}.tag-picker{margin-top:8px}.tag-picker[hidden]{display:none}.tag-picker-tabs{display:flex;gap:14px;margin-bottom:8px}.tag-picker-tabs button{border:0;background:none;color:var(--muted);padding:4px 0;cursor:pointer}.tag-picker-tabs button[aria-pressed=true]{color:var(--text);border-bottom:2px solid currentColor}.tag-picker-tabs [data-remove]{margin-left:auto}.tag-picker-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-height:min(300px,45vh);overflow:auto;margin-top:10px}.tag-picker-category{grid-column:1/-1;color:var(--muted);font-size:12px;padding:8px 0 4px}.tag-picker-item{display:grid;place-items:center;width:100%;height:34px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:22px;cursor:pointer}.tag-picker-item:hover,.tag-picker-item:focus-visible{background:var(--hover)}
 .fomo-shell .tag-emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-height:180px;overflow:auto}
 .fomo-shell .tag-emoji-grid button{display:grid;place-items:center;min-width:0;height:34px;padding:0;border:0;border-radius:7px;background:transparent;font-size:22px;cursor:pointer}
 .fomo-shell .tag-emoji-grid button:hover,.fomo-shell .tag-emoji-grid button:focus-visible{background:var(--hover)}
@@ -1249,3 +1249,41 @@ body.fomo-shell.dark :is(#detailDelete,.backup-delete,.storage-warning){color:va
 /* The review pager is a primary action; on narrow windows its next button
    must not sit underneath the floating AI entry. The entry remains in Notes. */
 @media(max-width:780px){body.fomo-shell[data-view=review] #aiFindFab{display:none}}
+
+/* Semantic controls: existing brand green, optically balanced and legible states. */
+body.fomo-shell{--fomo-primary-action:#39754e;--fomo-primary-action-hover:#306646;--fomo-control-muted:#676e68;--fomo-focus:#39754e}
+body.fomo-shell.dark{--fomo-primary-action:#39754e;--fomo-primary-action-hover:#47855d;--fomo-control-muted:#a5aca6;--fomo-focus:#8fc9a5}
+body.fomo-shell #scopebar .createDoc{background:var(--fomo-primary-action)}
+body.fomo-shell :is(#scopebar .createDoc,.tag-edit-save):hover{background:var(--fomo-primary-action-hover)}
+body.fomo-shell .tag-edit-save:active:not(:disabled){transform:scale(.97)}
+body.fomo-shell .tag-edit-save:disabled{opacity:.55;cursor:default}
+body.fomo-shell :is(.tag-edit-header input,.tag-picker-search):focus-visible{outline:2px solid var(--fomo-focus);outline-offset:1px}
+body.fomo-shell :is(#searchFilter,.memo-menu-button,.docmore,.docfav,#reviewDetail,#reviewShare,#reviewEdit,#reviewMore,#reviewReviewed,#reviewReflect):not(:disabled){color:var(--fomo-control-muted)}
+body.fomo-shell .docfav.chosen:not(:disabled){color:var(--fomo-primary-action)}
+body.fomo-shell.dark .docfav.chosen:not(:disabled){color:#a5d6af}
+body.fomo-shell :is(#sidebarTheme,.memo-menu-button,#searchFilter,.docmore,.docfav){transition:background-color .12s ease,color .12s ease,transform .09s ease}
+body.fomo-shell :is(#sidebarTheme,.memo-menu-button,#searchFilter,.docmore,.docfav):active:not(:disabled){transform:scale(.94)}
+body.fomo-shell #sidebarTheme svg{transition:transform .14s cubic-bezier(.2,.7,.3,1)}
+body.fomo-shell #sidebarTheme:active svg{transform:scale(.86)}
+@media(prefers-reduced-motion:reduce){body.fomo-shell :is(#sidebarTheme,#sidebarTheme svg,.memo-menu-button,#searchFilter,.docmore,.docfav,.tag-edit-save){transition:none!important}}
+
+/* Local interaction hierarchy, rather than a new global look. */
+body.fomo-shell .agent-disclaimer{display:grid;justify-items:start;gap:2px;text-align:left;padding:8px 12px 10px}
+body.fomo-shell .agent-disclaimer label{font-weight:500;color:var(--text)}
+body.fomo-shell .agent-data-notice{display:block;font-size:11px;line-height:1.5;color:var(--fomo-meta-ink)}
+body.fomo-shell #reviewReviewed:not(:disabled){color:var(--fomo-primary-action);background:color-mix(in srgb,var(--fomo-primary-action) 10%,var(--surface))}
+body.fomo-shell.dark #reviewReviewed:not(:disabled){color:#a5d6af}
+body.fomo-shell #reviewReviewed:not(:disabled):hover{background:color-mix(in srgb,var(--fomo-primary-action) 17%,var(--surface))}
+body.fomo-shell .memo-more-menu hr{margin:4px 6px;border:0;border-top:1px solid var(--line)}
+body.fomo-shell :is(.tag-edit-header,.tag-picker) button{transition:background-color .12s cubic-bezier(.2,0,0,1),color .12s cubic-bezier(.2,0,0,1)}
+body.fomo-shell .tag-edit-floating:popover-open{animation:fomo-feedback-enter 120ms cubic-bezier(.2,0,0,1) both}
+@media(max-width:780px){body.fomo-shell .doc-title-row time{font-size:11px;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell :is(.tag-edit-floating,.tag-edit-header button,.tag-picker button){animation:none!important;transition:none!important}}
+
+body.fomo-shell{transition:background-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready){background:var(--fomo-primary-action)}
+body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready):hover{background:var(--fomo-primary-action-hover)}
+body.fomo-shell.dark .filter-more-toggle{color:#a5d6af}
+body.fomo-shell.dark .filter-popover .filter-chip.active{background:color-mix(in srgb,var(--fomo-primary-action) 28%,#2e2e2e);color:#a5d6af;box-shadow:inset 0 0 0 1px color-mix(in srgb,#a5d6af 26%,transparent)}
+body.fomo-shell .agent-tools #agentSend.is-ready:focus-visible{outline-color:var(--fomo-focus)}
+@media(prefers-reduced-motion:reduce){body.fomo-shell{transition:none!important}}

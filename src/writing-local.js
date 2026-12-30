@@ -360,7 +360,7 @@ export function installFiles(element,editor,{panel,show,close,beforeOpenWriting,
     }
     if(!resumed&&next.restored)editor.restoreEdit(next.position?.edit);
     update(dirty?'unsaved':'');
-    if(innerWidth<760&&!panel.hidden)close();
+    if(!document.body.classList.contains('writing-outline-docked')&&!panel.hidden)close();
     if(resumed)editor.setSearch('');
     else if(next.position?.selection)editor.restoreSelection(next.position.selection);
     editor.focus();

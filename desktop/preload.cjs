@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('memoDesktop', {
   setTitlebarTheme: (dark,dimmed=false,imagePreview=false) => ipcRenderer.invoke('desktop:set-titlebar-theme',dark,dimmed,imagePreview),
   init: () => ipcRenderer.invoke('memo:init'),
   save: (base, desired) => ipcRenderer.invoke('memo:save', base, desired),
+  setTheme: theme => ipcRenderer.invoke('memo:theme', theme),
   readState: () => ipcRenderer.invoke('memo:read'),
   draft: (_key, value) => ipcRenderer.invoke('memo:draft', value),
   readDraft: () => ipcRenderer.invoke('memo:read-draft'),

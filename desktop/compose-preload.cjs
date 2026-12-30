@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('localFiles',{
   onResult:fn=>ipcRenderer.on('local:open-result',(_,id)=>fn(id))
 });
 contextBridge.exposeInMainWorld('memoCompose',{
+  writingDisplay:legacy=>ipcRenderer.invoke('writing:display-get',legacy),
+  updateWritingDisplay:patch=>ipcRenderer.invoke('writing:display-update',patch),
+  onWritingDisplayChanged:callback=>ipcRenderer.on('writing:display-changed',(_,value)=>callback(value)),
   writingLibrary:(filter,query,limit)=>ipcRenderer.invoke('compose:writing-library',filter,query,limit),
   openWriting:(kind,id,newWindow=false)=>ipcRenderer.invoke('compose:open-writing',kind,id,newWindow),
   onWindowState:callback=>ipcRenderer.on('writing-window:state',(_event,state)=>callback(state)),

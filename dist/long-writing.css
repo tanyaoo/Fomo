@@ -265,7 +265,7 @@ body.fomo-shell.compose-window.long-writing #composeEditor{width:100%;max-width:
 body.fomo-shell.compose-window.long-writing.dark #trayComposer{background:transparent}
 body.fomo-shell.long-writing .writing-structure.ProseMirror-selectednode{outline-width:1px;outline-offset:3px}
 
-body.fomo-shell.note-window.long-writing :is(#noteEditor,#noteContent){letter-spacing:.1px}
+body.fomo-shell.note-window.long-writing :is(#noteEditor,#noteContent){letter-spacing:var(--writing-letter-spacing,.1px)}
 
 body.fomo-shell.long-writing .writing-outline nav button{min-height:30px;padding-block:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.fomo-shell.long-writing .writing-outline nav button[data-level="1"]{font-weight:600}
@@ -812,3 +812,27 @@ body.fomo-shell header :is(.writing-window-control,.writing-close-button) svg.wr
 @media(prefers-reduced-motion:reduce){
  body.fomo-shell.long-writing header :is(.writing-save-status,.writing-window-tools summary,.writing-window-control,.writing-close-button,.writing-mode-button),body.fomo-shell.long-writing :is(.writing-outline,.writing-context-menu,.writing-search-bar){transition:none!important;animation:none!important}
 }
+
+/* Document typography is a display-only preference, independent of short notes. */
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent){
+ font-family:var(--writing-font-family,var(--memo-font-family,var(--fl-font-memo)));font-size:var(--writing-font-size,var(--memo-font-size,14px));letter-spacing:var(--writing-letter-spacing,.1px);line-height:var(--writing-line-height,1.8);color:var(--writing-font-color-light,var(--memo-font-color,var(--writing-ink)));
+}
+body.fomo-shell.dark.long-writing :is(#composeEditor,#noteEditor,#noteContent){color:var(--writing-font-color-dark,var(--memo-font-color,var(--writing-ink)))}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) p{margin-bottom:var(--writing-paragraph-gap,.75em)}
+.writing-reading-settings{max-height:calc(100vh - 40px);overflow:auto}
+.writing-reading-settings [data-status]:empty{display:none}
+.writing-reading-settings select{grid-column:2;min-width:120px}
+.writing-reading-settings .writing-color-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+body.fomo-shell.long-writing .writing-reading-settings .writing-color-field label{display:flex;align-items:center;gap:6px;white-space:nowrap;width:auto;min-width:0;font-weight:400}
+body.fomo-shell.long-writing .writing-reading-settings .writing-color-field input[type=color]{width:32px;height:26px;padding:2px!important;flex:0 0 32px}
+body.fomo-shell.long-writing .writing-reading-settings .writing-color-field input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;padding:0;margin:0;accent-color:var(--green)}
+body.fomo-shell.long-writing .writing-reading-settings select{background:var(--writing-tint);color:var(--writing-ink);border:1px solid var(--writing-rule);border-radius:6px;padding:5px 8px;max-width:100%}
+body.fomo-shell.long-writing .writing-save-status[data-state=unsaved]{white-space:nowrap}
+
+@media(min-width:760px){
+ body.fomo-shell.long-writing .writing-save-status[data-state=unsaved]:not(:disabled)::after{content:" · Ctrl+S";font-size:11px}
+}
+
+body.fomo-shell.note-window:not(.long-writing) :is(#noteEditor,#noteContent){line-height:var(--writing-base-line-height,var(--memo-line-height,1.8))}
+.writing-reading-settings [data-contrast]:empty{display:none}
+.writing-reading-settings [data-contrast]{color:var(--writing-muted);font-size:12px;line-height:1.5}

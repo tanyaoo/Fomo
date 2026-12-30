@@ -176,7 +176,7 @@
 .fomo-shell .format-tools #formatToggle[aria-expanded=true] {background:var(--hover);color:var(--text);border-radius:5px}
 .fomo-shell .format-tools.show-format [data-format] {display:grid!important}
 .fomo-shell #linkMemo {opacity:1;margin-left:5px;width:37px;min-width:37px;padding-left:10px;border-left:1px solid var(--line);box-sizing:border-box}
-.fomo-shell #linkMemo svg {width:21px;height:21px}
+.fomo-shell #linkMemo svg {width:var(--fomo-icon-reference,15px);height:var(--fomo-icon-reference,15px)}
 .fomo-shell .send-wrap {display:flex;align-items:center;flex-wrap:nowrap;gap:8px}
 .fomo-shell .cancel-compose {font-size:14px;color:#999;padding:4px 7px;border-radius:4px;white-space:nowrap}
 .fomo-shell .cancel-compose:hover {color:var(--text);background:var(--hover)}

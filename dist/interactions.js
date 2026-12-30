@@ -555,7 +555,7 @@
     const settings = options();
     let selected = "memo", revision = 0, epoch = 0, current = null, closed = false, working = false, thumbTask = 0;
     const cache = /* @__PURE__ */ new Map(), thumbnailCache = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Set();
-    api.modal("\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u8BF7\u53F3\u952E\u70B9\u51FB\u56FE\u7247\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}</button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}</button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
+    api.modal("\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u9009\u62E9\u6A21\u677F\u540E\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}<span>\u4FDD\u5B58</span></button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}<span>\u590D\u5236</span></button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
     const dialog = $("#dialog"), sheet = $(".share-sheet"), stage = $(".share-preview-stage"), preview = $("#sharePreview"), status = $("#shareImageStatus"), save = $("#shareSave"), copy = $("#shareCopy");
     const gear = document.createElement("button");
     gear.id = "shareSettings";
@@ -1135,13 +1135,10 @@
           if (window.MemoCore.isDocument(m)) add(menu, "demote", "\u79FB\u56DE\u77ED\u7B14\u8BB0");
           else add(menu, "expand-writing", "\u5C55\u5F00\u5199\u4F5C");
         }
-        if (window.memoDesktop) add(menu, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
         add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
         const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");
         star.setAttribute("aria-pressed", String(!!m.starred));
-        if (window.memoDesktop) add(menu, "float", "\u52A0\u5165\u6D6E\u7A97");
         add(menu, "related", "\u76F8\u5173\u7B14\u8BB0");
-        add(menu, "copy-link", "\u590D\u5236\u94FE\u63A5");
         add(menu, "annotate", "\u6279\u6CE8");
       } else add(menu, "restore", "\u6062\u590D\u7B14\u8BB0", "refresh");
       const more = add(menu, "more", "\u66F4\u591A");
@@ -1153,6 +1150,14 @@
       sub.setAttribute("role", "menu");
       sub.setAttribute("aria-label", "\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C");
       sub.hidden = true;
+      if (!m.deleted) {
+        if (window.memoDesktop) {
+          add(sub, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
+          add(sub, "float", "\u52A0\u5165\u6D6E\u7A97");
+        }
+        add(sub, "copy-link", "\u590D\u5236\u94FE\u63A5");
+        sub.append(document.createElement("hr"));
+      }
       add(sub, "history", "\u5386\u53F2\u7248\u672C");
       if (!m.deleted) add(sub, "change-date", "\u4FEE\u6539\u65E5\u671F");
       menu.append(sub);
@@ -2134,25 +2139,19 @@
       }
     }
     function positionMenu(menu) {
-      menu.style.position = "fixed";
-      menu.style.top = "0";
-      menu.style.left = "0";
-      const rect = menu.closest(".memo").querySelector(".memo-menu-button").getBoundingClientRect(), size = menu.getBoundingClientRect();
-      menu.style.left = Math.max(8, Math.min(innerWidth - size.width - 8, rect.right - size.width)) + "px";
-      menu.style.top = Math.max(8, Math.min(innerHeight - size.height - 8, rect.bottom + 5)) + "px";
-      menu.style.maxHeight = innerHeight - 16 + "px";
-      menu.style.overflowY = "auto";
-      if (menu.querySelector(".memo-more-menu:not([hidden])")) toggleMore(menu, true);
+      const rect = menu.closest(".memo").querySelector(".memo-menu-button").getBoundingClientRect();
+      positionMenuAt(menu, rect.right - menu.getBoundingClientRect().width, rect.bottom + 5);
     }
     function positionMenuAt(menu, left, top) {
       if (!menu) return;
       menu.style.position = "fixed";
       menu.style.top = "0";
       menu.style.left = "0";
-      const size = menu.getBoundingClientRect();
-      menu.style.left = Math.max(8, Math.min(innerWidth - size.width - 8, left)) + "px";
-      menu.style.top = Math.max(8, Math.min(innerHeight - size.height - 8, top)) + "px";
       menu.style.maxHeight = innerHeight - 16 + "px";
+      const size = menu.getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - size.width - 8, left)), fab = document.querySelector("#aiFindFab"), r = fab?.getBoundingClientRect(), bottom = r && r.width && x + size.width > r.left - 6 && x < r.right + 6 ? Math.min(innerHeight - 8, r.top - 6) : innerHeight - 8;
+      menu.style.left = x + "px";
+      menu.style.maxHeight = Math.max(80, bottom - 8) + "px";
+      menu.style.top = Math.max(8, Math.min(bottom - menu.getBoundingClientRect().height, top)) + "px";
       menu.style.overflowY = "auto";
       if (menu.querySelector(".memo-more-menu:not([hidden])")) toggleMore(menu, true);
     }

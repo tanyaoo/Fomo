@@ -70,14 +70,13 @@ window.MemoDisplay={apply:applyDisplayPreferences};
         if(window.MemoCore.isDocument(m))add(menu,'demote','移回短笔记');
         else add(menu,'expand-writing','展开写作');
       }
-      if(window.memoDesktop)add(menu,'window','新窗口打开');
       add(menu,'pin',m.pinned?'取消置顶':'置顶');
       const star=add(menu,'star',m.starred?'取消收藏':'收藏');star.setAttribute('aria-pressed',String(!!m.starred));
-      if(window.memoDesktop)add(menu,'float','加入浮窗');
-      add(menu,'related','相关笔记');add(menu,'copy-link','复制链接');add(menu,'annotate','批注');
+      add(menu,'related','相关笔记');add(menu,'annotate','批注');
     }else add(menu,'restore','恢复笔记','refresh');
     const more=add(menu,'more','更多');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');more.insertAdjacentHTML('beforeend',icon('next').replace('class="bi ','class="more-chevron bi '));
     const sub=document.createElement('div');sub.className='memo-more-menu';sub.setAttribute('role','menu');sub.setAttribute('aria-label','更多笔记操作');sub.hidden=true;
+    if(!m.deleted){if(window.memoDesktop){add(sub,'window','新窗口打开');add(sub,'float','加入浮窗');}add(sub,'copy-link','复制链接');sub.append(document.createElement('hr'));}
     add(sub,'history','历史版本');if(!m.deleted)add(sub,'change-date','修改日期');menu.append(sub);
     more.onpointerenter=()=>toggleMore(menu,true);
     if(!m.deleted)add(menu,'delete','删除').className='danger';else add(menu,'purge','永久删除').className='danger';
@@ -435,8 +434,8 @@ window.MemoDisplay={apply:applyDisplayPreferences};
     draw();syncHistoryLayout();
   }
   async function openWindow(id,floating){try{await window.memoDesktop.openNote(id,floating);}catch(error){const message=(error&&error.message)||'';api.toast(message.startsWith('浮窗内笔记已满')?message:'无法打开笔记窗口：'+message);}}
-  function positionMenu(menu){menu.style.position='fixed';menu.style.top='0';menu.style.left='0';const rect=menu.closest('.memo').querySelector('.memo-menu-button').getBoundingClientRect(),size=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-size.width-8,rect.right-size.width))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-size.height-8,rect.bottom+5))+'px';menu.style.maxHeight=(innerHeight-16)+'px';menu.style.overflowY='auto';if(menu.querySelector('.memo-more-menu:not([hidden])'))toggleMore(menu,true);}
-  function positionMenuAt(menu,left,top){if(!menu)return;menu.style.position='fixed';menu.style.top='0';menu.style.left='0';const size=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-size.width-8,left))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-size.height-8,top))+'px';menu.style.maxHeight=(innerHeight-16)+'px';menu.style.overflowY='auto';if(menu.querySelector('.memo-more-menu:not([hidden])'))toggleMore(menu,true);}
+  function positionMenu(menu){const rect=menu.closest('.memo').querySelector('.memo-menu-button').getBoundingClientRect();positionMenuAt(menu,rect.right-menu.getBoundingClientRect().width,rect.bottom+5);}
+  function positionMenuAt(menu,left,top){if(!menu)return;menu.style.position='fixed';menu.style.top='0';menu.style.left='0';menu.style.maxHeight=(innerHeight-16)+'px';const size=menu.getBoundingClientRect(),x=Math.max(8,Math.min(innerWidth-size.width-8,left)),fab=document.querySelector('#aiFindFab'),r=fab?.getBoundingClientRect(),bottom=r&&r.width&&x+size.width>r.left-6&&x<r.right+6?Math.min(innerHeight-8,r.top-6):innerHeight-8;menu.style.left=x+'px';menu.style.maxHeight=Math.max(80,bottom-8)+'px';menu.style.top=Math.max(8,Math.min(bottom-menu.getBoundingClientRect().height,top))+'px';menu.style.overflowY='auto';if(menu.querySelector('.memo-more-menu:not([hidden])'))toggleMore(menu,true);}
 
   function exitSelection(){selecting=false;selected.clear();selectionAnchor='';drawSelection();($('#multiSelect').getClientRects().length?$('#multiSelect'):$('#sortButton')).focus({preventScroll:true});}
   function selectNote(id,checked,range=false){

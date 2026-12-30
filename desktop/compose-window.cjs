@@ -148,7 +148,7 @@ class ComposeWindow {
   }
   async readBounds(){
     let saved=null;try{saved=JSON.parse(await fs.readFile(this.boundsFile,'utf8'));}catch{}
-    const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-774)/2),width:Math.min(544,area.width),height:Math.min(774,area.height)};
+    const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-460)/2),width:Math.min(544,area.width),height:Math.min(460,area.height)};
     if(!saved||!Number.isFinite(saved.width)||!Number.isFinite(saved.height)||!Number.isFinite(saved.x)||!Number.isFinite(saved.y))return fallback;
     const display=screen.getDisplayMatching({x:saved.x,y:saved.y,width:saved.width,height:saved.height}),work=display.workArea;
     const width=Math.min(Math.max(420,saved.width),work.width),height=Math.min(Math.max(420,saved.height),work.height);

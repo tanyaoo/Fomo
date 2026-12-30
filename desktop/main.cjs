@@ -251,6 +251,17 @@ async function start() {
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,getComposeBounds:()=>composeWindow.defaultBounds(),onCompose:(bounds,initial)=>composeWindow.newWindow(bounds,initial),onOpenWritingDraft:(id,bounds)=>composeWindow.openWritingDraft(id,bounds),onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
   const composeWindow=new ComposeWindow({root:app.getAppPath(),getStore:()=>{if(changingLocation||closeRequested||updatePreparing||installApproved||allowClose)throw Error('请等待当前操作结束');return store;},canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,boundsFile:path.join(userDirectory,'compose-window.json'),getNewNoteCloseAfterPublish:()=>newNoteCloseAfterPublish,onShowPublished:(id,bounds)=>noteWindows.open(id,false,bounds),onSaved:id=>{noteWindows.notify();if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);}});
+  // The independent writing profile is shared by trusted native writing hosts.
+  const writingHosts=()=>[...composeWindow.sessions,...noteWindows.windows.values()].map(entry=>entry.window).filter(win=>win&&!win.isDestroyed());
+  const writingDisplay=require('./writing-display.cjs').createWritingDisplay(path.join(userDirectory,'writing-display.json'),value=>{
+    for(const host of writingHosts())host.webContents.send('writing:display-changed',value);
+  });
+  const authorizeWritingDisplay=event=>{
+    const host=writingHosts().find(win=>win.webContents===event.sender);
+    if(!host||event.senderFrame!==host.webContents.mainFrame)throw Error('拒绝非文稿窗口请求');
+  };
+  ipcMain.handle('writing:display-get',(event,legacy)=>{authorizeWritingDisplay(event);return writingDisplay.get(legacy);});
+  ipcMain.handle('writing:display-update',(event,patch)=>{authorizeWritingDisplay(event);return writingDisplay.update(patch);});
   const local=require('./local-window.cjs').createLocalWorkspace({
     profile:userDirectory,dataDir:()=>store.directory,hosts:()=>[...composeWindow.sessions,...noteWindows.windows.values()],
     canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,
@@ -386,6 +397,7 @@ async function start() {
   handle('desktop:installation-origin',()=>installOrigin);
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('memo:theme', async theme=>{const saved=await accessStore(current=>current.setTheme(theme));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
   handle('desktop:resume-local',id=>local.resume(id));

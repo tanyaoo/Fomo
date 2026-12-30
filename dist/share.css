@@ -239,3 +239,16 @@ body.fomo-shell #dialog:has(.share-sheet) #shareSettings:hover{background:var(--
 .share-context-menu button:is(:hover,:focus-visible){background:var(--hover)}
 #dialogBody .share-settings-panel input[type=checkbox]:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
 @media(max-width:600px){.share-hint{text-align:left}}
+
+/* Centre short previews in the available viewport, without clipping large images. */
+.share-preview-stage{display:flex;flex-direction:column;align-items:center}
+#sharePreview:not([hidden]){margin-block:auto;flex-shrink:0}
+.share-preview-stage[aria-busy=true] #sharePreview{margin-block:0}
+body.fomo-shell .share-hint button{width:32px;height:32px;color:var(--fomo-control-muted,#676e68)}
+body.fomo-shell :is(.share-template,.share-hint button,#shareSettings):focus-visible{outline-color:var(--fomo-focus,#39754e)}
+body.fomo-shell #dialogBody .share-settings-panel input[type=checkbox]:checked{background:var(--fomo-primary-action,#39754e)}
+
+.share-hint{justify-content:space-between;gap:6px}
+.share-hint>div{position:static;flex-shrink:0}
+body.fomo-shell .share-hint button{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:54px;padding:5px 8px}
+@media(max-width:450px){.share-hint{margin-inline:12px;font-size:11px}.share-hint>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
