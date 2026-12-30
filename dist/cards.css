@@ -329,8 +329,8 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell :is(.memo-content,.relation-body) a.blank-memo-link{color:var(--tag);text-decoration:none;overflow-wrap:anywhere}
 .fomo-shell :is(.memo-content,.relation-body) a.blank-memo-link:hover{text-decoration:underline;text-underline-offset:2px}
 .fomo-shell :is(.memo-content,.relation-body) .tag-link{display:inline;margin:0 2px 0 0;box-decoration-break:slice;-webkit-box-decoration-break:slice}
-.fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#f2d46f);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#5b4d2a);color:inherit}
+.fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#f5e39a);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#574c32);color:inherit}
 .fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) blockquote{margin:0 0 .5em;padding-left:10px;border-left:2px solid #efefef;color:inherit;background:transparent}
 .fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) blockquote{border-left-color:#9d9d9d}
 .fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) blockquote :is(p,li){line-height:1.5!important}
@@ -345,8 +345,8 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell .note-editor.structured-editor li{margin:0;line-height:inherit}
 .fomo-shell .note-editor.structured-editor li>p{margin-bottom:0}
 .fomo-shell .note-editor.structured-editor :is(p,ul,ol,blockquote,pre):last-child{margin-bottom:0}
-.fomo-shell .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#f2d46f);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.fomo-shell.dark .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#5b4d2a);color:inherit}
+.fomo-shell .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#f5e39a);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.fomo-shell.dark .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#574c32);color:inherit}
 .fomo-shell .note-editor.structured-editor blockquote{margin:0 0 .5em;padding-left:10px;border-left:2px solid #efefef;color:inherit;background:transparent}
 .fomo-shell.dark .note-editor.structured-editor blockquote{border-left-color:#9d9d9d}
 .fomo-shell .note-editor.structured-editor blockquote :is(p,li){line-height:1.5!important}

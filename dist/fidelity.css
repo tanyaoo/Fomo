@@ -988,9 +988,9 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 .fomo-shell .memo-footer-actions>button[data-action=restore]:hover{background:var(--hover)}
 
 /* Shared visual grammar: keep theme colors and existing action hit areas. */
-/* Authored highlights use soft sunlight yellow tones, independent of search and theme accents. */
-body.fomo-shell{--fomo-highlight-fill:#f2d46f}
-body.fomo-shell.dark{--fomo-highlight-fill:#5b4d2a}
+/* Authored highlights use cream yellow tones, independent of search and theme accents. */
+body.fomo-shell{--fomo-highlight-fill:#f5e39a}
+body.fomo-shell.dark{--fomo-highlight-fill:#574c32}
 body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-reference:15px;--fomo-icon-tool-stroke:1.8;--fomo-compose-tool-ink:#4a4a4a;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:#356b4d;--fomo-meta-ink:#616b64;--fomo-control-hover:#768b7716;--fomo-control-pressed:#768b7726;--fomo-disabled-fill:#e9e9e4;--fomo-disabled-ink:#838981;--fomo-status-warning:#805707;--fomo-status-success:#31684b;--fomo-status-error:#a42c29;--motion-fast:120ms;--motion-standard:180ms;--motion-ease:cubic-bezier(.2,0,0,1)}
 body.fomo-shell.dark{--fomo-compose-tool-ink:#bcbcbc;--fomo-focus:#9ad5ae;--fomo-meta-ink:#b1b9b2;--fomo-control-hover:#a5bcaa1c;--fomo-control-pressed:#a5bcaa30;--fomo-disabled-fill:#292e2b;--fomo-disabled-ink:#8e978f;--fomo-status-warning:#f0c77e;--fomo-status-success:#a2d4b4;--fomo-status-error:#f1a39c}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0}
