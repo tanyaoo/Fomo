@@ -16,7 +16,13 @@ if(typeof electron==='string'){
  let calls=[];const actualDownload=remote.download;remote.download=async url=>{calls.push(url);if(url==='https://example.com/image.png')return gif;throw Error('fixture unavailable');};
  const paste=(w,sel,html,plain,withFile=false)=>ev(w,'(()=>{const root=document.querySelector('+JSON.stringify(sel)+'),data=new DataTransfer();data.setData("text/html",'+JSON.stringify(html)+');data.setData("text/plain",'+JSON.stringify(plain)+');if('+withFile+')data.items.add(new File([Uint8Array.from(atob('+JSON.stringify(gif.split(',')[1])+'),c=>c.charCodeAt(0))],"fixture.gif",{type:"image/gif"}));root.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));return true})()');
  app.whenReady().then(async()=>{
-  const main=await host('index');await wait(()=>ev(main,'!!document.querySelector("#editor")?.memoEditor'),'main editor');
+  const main=await host('index');await wait(()=>ev(main,'!!document.querySelector("#editor")?.memoEditor&&!!document.querySelector("#formatToggle").onclick'),'main editor');
+  const formatMetrics=id=>{const p=document.querySelector(id),r=p.getBoundingClientRect(),s=getComputedStyle(p);return {w:r.width,h:r.height,padding:s.padding,gap:s.gap,background:s.backgroundColor,radius:s.borderRadius,icons:[...p.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>{const svg=b.querySelector('svg'),style=getComputedStyle(svg),br=b.getBoundingClientRect();return {format:b.dataset.format,svg:svg.outerHTML,w:br.width,h:br.height,fill:style.fill,stroke:style.stroke}})}};
+  const measureFormat='('+formatMetrics.toString()+')';
+  await ev(main,'document.querySelector("#formatToggle").click()');await wait(()=>ev(main,'!document.querySelector("#formatPopover").hidden'),'main format popup');
+  const mainFormats=await ev(main,measureFormat+'("#formatPopover")');
+  await ev(main,'document.querySelector("#formatToggle").click()');
+  assert.deepEqual(mainFormats.icons.map(i=>i.format),['bold','underline','highlight']);
   await ev(main,'document.querySelector("#editor").memoEditor.setText("");document.querySelector("#editor").memoEditor.focusEnd()');
   const rich='<p><strong>前文</strong></p><p><img src="'+gif+'"></p><p>后文</p>';
   await paste(main,'#editor',rich,'前文\n后文');
@@ -83,6 +89,16 @@ if(typeof electron==='string'){
   await ev(note,'document.querySelector("#lightbox .lightbox-stage").click()');
   await wait(()=>ev(note,'!document.querySelector("#lightbox").open'),'note preview closes');
   assert.ok(tray);tray.emit('click');const compose=await host('compose');await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.getAttribute("contenteditable")==="true"'),'compose editable');
+  await ev(compose,'document.querySelector("#boldCompose").click()');await wait(()=>ev(compose,'!document.querySelector("#composeFormatPopover").hidden'),'tray format popup');
+  const trayFormats=await ev(compose,measureFormat+'("#composeFormatPopover")');
+  assert.deepEqual(trayFormats.icons,mainFormats.icons,'same controls, icons, hit areas and icon colors');
+  for(const key of ['w','h'])assert.ok(Math.abs(trayFormats[key]-mainFormats[key])<2,JSON.stringify({mainFormats,trayFormats}));
+  assert.equal(trayFormats.background,mainFormats.background);assert.equal(trayFormats.radius,mainFormats.radius);
+  await pause(160);
+  assert.ok(await ev(compose,'document.querySelector("#boldCompose").getAttribute("aria-expanded")==="true"&&getComputedStyle(document.querySelector("#boldCompose")).backgroundColor!=="rgba(0, 0, 0, 0)"'));
+  console.log('PASS: quick capture Aa uses the same three commands, SVG icons, hit areas, popup dimensions and surface as the workspace');
+  await pause(100);fs.writeFileSync(path.join(dir,'tray-format-match.png'),(await compose.webContents.capturePage()).toPNG());
+  await ev(compose,'document.querySelector("#boldCompose").click()');
   await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'long mode');
   const graphic=await ev(compose,'(()=>{const c=document.createElement("canvas");c.width=1200;c.height=600;const x=c.getContext("2d");x.fillStyle="#f8f8f8";x.fillRect(0,0,1200,600);x.strokeStyle="#39754e";x.lineWidth=5;x.beginPath();x.moveTo(40,480);x.lineTo(320,300);x.lineTo(600,410);x.lineTo(1150,100);x.stroke();return c.toDataURL()})()');
   await paste(compose,'#composeEditor','<p>图表前</p><p><img src="'+graphic+'" /></p><p>图表后</p>','图表前\n图表后');
