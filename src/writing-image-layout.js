@@ -1,5 +1,5 @@
 import {NodeSelection} from 'prosemirror-state';
-import {previewWritingImage} from './writing-images.js';
+import {previewWritingImage,bindImageRatio} from './writing-images.js';
 
 export const imageWidth=value=>/^(?:[1-9][0-9]|100)$/.test(String(value??''))?Number(value):null;
 export function isImageRow(node){return node?.type.name==='paragraph'&&node.childCount>0&&node.content.content.every(child=>child.type.name==='memo_image');}
@@ -7,9 +7,9 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const long=()=>document.body.classList.contains('long-writing');
 const MAX_ROW=6;
 
-// The row owns its layout: every picture gets an equal share. The CSS
-// divides the available width after gaps exactly, while integer percentages
-// preserve a portable size in Markdown and when a picture leaves the row.
+// The grouped row owns its layout. Its rendered column weights follow the
+// originals' aspect ratios. Integer shares are a portable size fallback in
+// Markdown and when a picture leaves the row; originals remain untouched.
 function fitRow(tr,rowPos){
  const row=tr.doc.nodeAt(rowPos);if(!isImageRow(row)||row.childCount<2||row.childCount>10)return tr;
  const count=row.childCount,base=Math.floor(100/count),remainder=100-base*count;
@@ -142,7 +142,7 @@ export function createImageLayout(element,{editable,commit,source}){
    frame.style.setProperty('--writing-image-width',width?width+'%':'auto');
    button.textContent=node.attrs.caption||'添加图片说明';button.dataset.empty=String(!node.attrs.caption);button.setAttribute('aria-label',node.attrs.caption?'编辑图片说明':'添加图片说明');
   }
-  source(img,node.attrs.index);render();
+  source(img,node.attrs.index);bindImageRatio(frame,img);render();
   button.onclick=()=>{
    if(!canEdit()||field)return;
    const original=node,textarea=document.createElement('textarea');field=textarea;

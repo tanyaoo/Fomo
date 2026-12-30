@@ -1,5 +1,6 @@
 import katex from 'katex';
 import {load,JSON_SCHEMA} from 'js-yaml';
+import {bindImageRatio} from './writing-images.js';
 
 export const kinds={caption:'图片说明',footnote:'脚注',linkref:'链接引用',math:'公式块',yaml:'YAML Front Matter',toc:'内容目录'};
 
@@ -69,7 +70,7 @@ export function renderReadingStructures(root){
   for(const image of pictures){
    const frame=document.createElement('span');frame.className='writing-image-frame writing-reading-image';const width=image.dataset.imageWidth;
    if(/^(?:[1-9][0-9]|100)$/.test(width||'')){frame.dataset.resized='true';frame.style.setProperty('--writing-image-width',width+'%');}
-   image.before(frame);frame.append(image);
+   image.before(frame);frame.append(image);bindImageRatio(frame,image);
    const caption=image.getAttribute('alt');if(caption){const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;frame.append(label);}
   }
  }

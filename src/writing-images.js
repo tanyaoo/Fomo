@@ -65,3 +65,13 @@ export function previewWritingImage(src,origin=document.activeElement,selectedIm
  window.MemoLightbox?.open(index>=0?sources:[src],Math.max(index,0),origin,scroller);
  return true;
 }
+
+// The original image dimensions determine a justified row. This is display-only:
+// no resampling, cropping or saved data mutation. Local files may load later.
+export function bindImageRatio(frame,image){
+ const sync=()=>{
+  const width=image.naturalWidth,height=image.naturalHeight;
+  if(width>0&&height>0)frame.style.setProperty('--writing-image-weight',String(width/height*1000000));
+ };
+ image.addEventListener('load',sync);sync();
+}
