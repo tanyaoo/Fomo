@@ -12,8 +12,13 @@ export async function prepareClipboardImages({html,text,files,fetchImage,baseInd
  template.innerHTML=html||'';
  template.content.querySelectorAll('script,style,iframe,object,svg,math,template,form').forEach(node=>node.remove());
  if(!html){for(const line of text.replace(/\r\n?/g,'\n').split('\n')){const p=document.createElement('p');p.textContent=line;template.content.append(p);}}
+ // A foreign figure's caption is a block, not a free text node between
+ // whitespace-indented wrappers. Retain that block boundary in sanitized HTML.
+ for(const caption of template.content.querySelectorAll('figcaption')){
+  const p=document.createElement('p');p.append(...caption.childNodes);caption.replaceWith(p);
+ }
  const candidates=[...template.content.querySelectorAll('img')];
- const unused=[...files];let failed=0;
+ const unused=[...files];let failed=0,notionMissing=0;
  const pending=candidates.map(image=>({image,source:(image.getAttribute('src')||image.getAttribute('data-src')||'').trim(),file:null}));
  for(const item of pending)if(/^data:image\//i.test(item.source))item.source=item.source.replace(/\s/g,'');
  const needsFile=pending.filter(item=>!DATA.test(item.source));
@@ -33,11 +38,22 @@ export async function prepareClipboardImages({html,text,files,fetchImage,baseInd
    for(const attr of [...image.attributes])image.removeAttribute(attr.name);
    image.dataset.imageIndex=String(baseIndex+sources.length);if(alt)image.alt=alt;
    sources.push(data.replace(/^data:image\/(PNG|JPEG|WEBP|GIF);/i,m=>m.toLowerCase()));
-  }catch{failed++;image.remove();}
+  }catch{
+   failed++;
+   if(/^attachment:/i.test(source)){
+    // Notion copies an internal attachment reference, not an image or public URL.
+    // Never invent a URL, extract credentials, or silently lose its position.
+    notionMissing++;image.replaceWith(document.createTextNode('[图片待补]'));
+   }else{
+    let parent=image.parentElement;image.remove();
+    // Remove wrappers that were emptied solely by a failed image, not intentional blank paragraphs.
+    while(parent&&/^(P|DIV|FIGURE|SPAN|A)$/.test(parent.tagName)&&!parent.textContent.trim()&&!parent.querySelector('img,hr,table,pre,ul,ol')){const next=parent.parentElement;parent.remove();parent=next;}
+   }
+  }
  }
  // Avoid importing any clipboard-provided indexes outside of the validated list.
  const clean=window.MemoMarkup.clean(template.innerHTML,{images:true,tables});
- return {html:clean,sources,failed};
+ return {html:clean,sources,failed,notionMissing};
 }
 let viewer=null;
 export function previewWritingImage(src,origin=document.activeElement){

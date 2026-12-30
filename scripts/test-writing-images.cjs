@@ -43,6 +43,31 @@ if(typeof electron==='string'){
   await wait(()=>ev(note,'document.querySelector("#noteEditor").memoEditor.getText().includes("缺图后")'),'failed image keeps text');
   assert.equal(await ev(note,'document.querySelector("#noteEditor").memoEditor.getImageIndexes().length'),2);
   assert.ok((await ev(note,'document.querySelector("#noteWindowStatus").textContent')).includes('1 张图片无法读取'));
+  // Foreign HTML has whitespace between blocks, unlike Fomo's compact persisted HTML.
+  // Both supported and inaccessible images must leave ordinary paragraph spacing intact.
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.setText("");document.querySelector("#noteEditor").memoEditor.focusEnd()');
+  const external='<div>\n  <p><strong>第一段</strong></p>\n  <p>第二段</p>\n  <figure>\n    <div><img src="https://example.com/missing.png"></div>\n    <figcaption>图片说明</figcaption>\n  </figure>\n  <h2>小标题</h2>\n  <div><p>第三段</p></div>\n  <p><br></p>\n  <p>第四段</p>\n</div>';
+  await paste(note,'#noteEditor',external,'第一段\n第二段\n图片说明\n小标题\n第三段\n\n第四段');
+  await wait(()=>ev(note,'document.querySelector("#noteEditor").memoEditor.getText().includes("第四段")'),'external layout');
+  const normalized=await ev(note,'document.querySelector("#noteEditor").memoEditor.getHTML()');
+  assert.equal(normalized,'<p><strong>第一段</strong></p><p>第二段</p><p>图片说明</p><h2>小标题</h2><p>第三段</p><p></p><p>第四段</p>',normalized);
+  // The actual Notion clipboard had implicit closing p tags, CRLF between some
+  // blocks, no image files and attachment: URLs in both HTML and custom MIME.
+  await ev(note,'document.querySelector("#noteEditor").memoEditor.setText("");document.querySelector("#noteEditor").memoEditor.focusEnd()');
+  const notion='<p><strong>摘要：</strong>示例一\r\n<p>示例二</p>\r\n<p>示例三<p>示例四</p>\r\n<hr>\r\n<h2>标题</h2>\r\n<p>原图前<p><img src="attachment:00000000-0000-0000-0000-000000000000:chart.png" alt="chart.png"></p>\r\n<p>图一说明<p>中间<p><img src="attachment:00000000-0000-0000-0000-000000000001:chart2.png" alt="chart2.png"></p>\r\n<p>图二说明<p>末段';
+  await paste(note,'#noteEditor',notion,'摘要：示例一\n示例二\n示例三\n示例四\n标题\n原图前\n图一说明\n中间\n图二说明\n末段');
+  await wait(()=>ev(note,'document.querySelector("#noteEditor").memoEditor.getText().includes("末段")'),'Notion attachment layout');
+  const notionResult=await ev(note,'(()=>{const e=document.querySelector("#noteEditor");return {html:e.memoEditor.getHTML(),status:document.querySelector("#noteWindowStatus").textContent,blocks:[...e.children].map(n=>({text:n.textContent.trim(),height:n.getBoundingClientRect().height,margin:getComputedStyle(n).marginBottom}))}})()');
+  assert.equal(notionResult.html,'<p><strong>摘要：</strong>示例一</p><p>示例二</p><p>示例三</p><p>示例四</p><hr><h2>标题</h2><p>原图前</p><p>[图片待补]</p><p>图一说明</p><p>中间</p><p>[图片待补]</p><p>图二说明</p><p>末段</p>',JSON.stringify(notionResult));
+  assert.match(notionResult.status,/Notion 未提供 2 张原图/);
+  const paragraphs=notionResult.blocks.filter(x=>x.text.startsWith('示例'));assert.equal(paragraphs.length,3);assert.equal(new Set(paragraphs.map(x=>x.margin)).size,1);
+  await pause(100);fs.writeFileSync(path.join(dir,'notion-paste.png'),(await note.webContents.capturePage()).toPNG());
+  // An individual image copied with the actual OS image format can replace
+  // the marked position without changing the surrounding text or adding blank blocks.
+  await ev(note,'(()=>{const e=document.querySelector("#noteEditor").memoEditor;e.setHTML("<p>前文</p><p>[图片待补]</p><p>后文</p>");e.restoreSelection({anchor:5,head:11});e.focus()})()');
+  await paste(note,'#noteEditor','','',true);
+  await wait(()=>ev(note,'document.querySelector("#noteEditor").memoEditor.getImageIndexes().length===1'),'replace attachment marker by actual image');
+  assert.match(await ev(note,'document.querySelector("#noteEditor").memoEditor.getHTML()'),/^<p>前文<\/p><p><img data-image-index="\d+"[^>]*><\/p><p>后文<\/p>$/);
   assert.ok(tray);tray.emit('click');const compose=await host('compose');await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.getAttribute("contenteditable")==="true"'),'compose editable');
   await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'long mode');
   const graphic=await ev(compose,'(()=>{const c=document.createElement("canvas");c.width=1200;c.height=600;const x=c.getContext("2d");x.fillStyle="#f8f8f8";x.fillRect(0,0,1200,600);x.strokeStyle="#39754e";x.lineWidth=5;x.beginPath();x.moveTo(40,480);x.lineTo(320,300);x.lineTo(600,410);x.lineTo(1150,100);x.stroke();return c.toDataURL()})()');

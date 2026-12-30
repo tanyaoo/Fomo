@@ -130,6 +130,10 @@ if(typeof electron==='string'){
   await ev(w,'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"o",bubbles:true,cancelable:true}))');
   await loaded('丰富排版.md');
   await check('document.querySelector("#composeEditor .editor-inline-image")?.naturalWidth===1&&!!document.querySelector("#composeEditor table")&&!!document.querySelector("#composeEditor .writing-structure-math")');
+  // A Markdown export with companion images can be opened locally and copied
+  // as portable rich HTML, not paths or internal image indexes.
+  const exportedCopy=await ev(w,'(()=>{const root=document.querySelector("#composeEditor"),e=root.memoEditor,s=e.getSelection(),data=new DataTransfer();e.selectAll();root.dispatchEvent(new ClipboardEvent("copy",{clipboardData:data,bubbles:true,cancelable:true}));e.restoreSelection(s);return data.getData("text/html")})()');
+  assert.ok(exportedCopy.includes('data:image/png;base64,'+fs.readFileSync(path.join(folder,'photo.png')).toString('base64'))&&!exportedCopy.includes('data-image-index'),exportedCopy);
   await append('续写');
   await action('#saveFile');
   await check('document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');

@@ -504,7 +504,13 @@ function create(element,options={}){
         if(!node.childCount)return [node];const children=[];node.forEach(child=>children.push(...isolateImages(child)));
         const content=Fragment.fromArray(children);return [node.type.validContent(content)?node.copy(content):node];
       };
-      const incoming=isolateImages(parse(result.html))[0];
+      // External clipboard HTML is not Fomo's persisted HTML. Its indentation
+      // and line separators are HTML formatting, not visible blank paragraphs.
+      const holder=document.createElement('div');holder.innerHTML=result.html;
+      const incoming=isolateImages(Parser.fromSchema(schema).parse(holder,{preserveWhitespace:!html,ruleFromNode:node=>{
+        if(node.nodeName==='BR'&&!node.nextSibling&&node.parentNode&&!/^(A|B|EM|I|SPAN|STRONG|U|CODE|S|MARK)$/i.test(node.parentNode.nodeName))return {ignore:true};
+        return null;
+      }}))[0];
       if(!incoming.textContent&&!result.sources.length){options.onMessage?.('没有可导入的图片，请复制图片本身后重试');return;}
       const tr=view.state.tr.setSelection(original.selection).replaceSelection(new Slice(incoming.content,0,0));
       const last=tr.doc.lastChild;
@@ -513,7 +519,7 @@ function create(element,options={}){
       target.push(...result.sources);
       view.dispatch(closeHistory(tr).setMeta('paste',true).setMeta('uiEvent','paste').scrollIntoView());
       view.dispatch(closeHistory(view.state.tr).setMeta('addToHistory',false));
-      options.onMessage?.(result.failed?'已粘贴文字及 '+result.sources.length+' 张图片，'+result.failed+' 张图片无法读取，请复制图片本身重试':'已粘贴 '+result.sources.length+' 张图片');
+      options.onMessage?.(result.notionMissing?'Notion 未提供 '+result.notionMissing+' 张原图，已标记待补位置'+(result.failed>result.notionMissing?'；另有 '+(result.failed-result.notionMissing)+' 张图片无法读取':'')+'；请在 Notion 单独复制图片，或导出 Markdown 与附件':result.failed?'已粘贴文字及 '+result.sources.length+' 张图片，'+result.failed+' 张图片无法读取，请复制图片本身重试':'已粘贴 '+result.sources.length+' 张图片');
     }catch(error){options.onMessage?.('图文粘贴失败：'+error.message+'；原内容已保留');}
     finally{mixedPastePending=false;}
   }
