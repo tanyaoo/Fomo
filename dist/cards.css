@@ -1252,3 +1252,51 @@ body.fomo-shell.dark .filter-more-toggle{color:#a5d6af}
 body.fomo-shell.dark .filter-popover .filter-chip.active{background:color-mix(in srgb,var(--fomo-primary-action) 28%,#2e2e2e);color:#a5d6af;box-shadow:inset 0 0 0 1px color-mix(in srgb,#a5d6af 26%,transparent)}
 body.fomo-shell .agent-tools #agentSend.is-ready:focus-visible{outline-color:var(--fomo-focus)}
 @media(prefers-reduced-motion:reduce){body.fomo-shell{transition:none!important}}
+
+/* One compact, bounded tag popover. The icon grid paints at most one page. */
+body.fomo-shell .tag-edit-floating{box-sizing:border-box;width:min(320px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002;padding:0}
+body.fomo-shell .tag-edit-floating .tag-edit-header{grid-template-columns:32px minmax(0,1fr) auto;gap:6px;padding:10px;border:0;border-radius:0;box-shadow:none;background:transparent}
+body.fomo-shell .tag-edit-floating .tag-edit-icon{display:grid;place-items:center;width:32px;height:32px;padding:0;font-size:18px;border:1px solid var(--line);border-radius:7px;transition:background-color 100ms ease,color 100ms ease,transform 100ms ease}
+body.fomo-shell .tag-edit-floating .tag-edit-icon[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-tag-ink);border-color:transparent}
+body.fomo-shell .tag-edit-floating .tag-edit-icon:active{transform:scale(.94)}
+body.fomo-shell .tag-edit-floating .tag-edit-icon svg{width:20px;height:20px}
+body.fomo-shell .tag-edit-floating .tag-edit-header>input{height:32px;padding:0 8px;font-size:13px;border-radius:7px;line-height:1.3}
+body.fomo-shell .tag-edit-floating .tag-edit-header>input:focus-visible{outline:1.5px solid var(--fomo-focus);outline-offset:0}
+body.fomo-shell .tag-edit-floating .tag-edit-save{height:32px;padding:0 10px;font-size:13px;font-weight:500;border-radius:7px}
+body.fomo-shell .tag-edit-floating .tag-edit-meta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 1px;color:var(--muted);font-size:12px;min-height:23px}
+body.fomo-shell .tag-edit-floating .tag-floating-merge{padding:3px 5px;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating .tag-floating-merge:hover{color:var(--text);background:var(--hover)}
+body.fomo-shell .tag-edit-floating .tag-edit-error:not(:empty){color:var(--fomo-status-warning,var(--text))}
+body.fomo-shell .tag-edit-floating .tag-picker{margin:0;padding:9px 10px 8px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+body.fomo-shell .tag-edit-floating .tag-picker-tabs{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px}
+body.fomo-shell .tag-edit-floating .tag-picker-switch{display:flex;align-items:center;background:var(--accent-quiet,var(--hover));border-radius:7px;padding:2px;gap:2px}
+body.fomo-shell .tag-edit-floating .tag-picker-switch button{min-width:56px;height:25px;padding:0 10px;font-size:12px;border:0;border-radius:5px;color:var(--muted);font-weight:500}
+body.fomo-shell .tag-edit-floating .tag-picker-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0001}
+body.fomo-shell .tag-edit-floating [data-remove]{font-size:12px;padding:4px 5px;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating [data-remove]:hover:not(:disabled){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-edit-floating [data-remove]:disabled{opacity:.45;cursor:default}
+body.fomo-shell .tag-picker-search-wrap{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;background:var(--accent-quiet,var(--hover));border-radius:7px;color:var(--muted)}
+body.fomo-shell .tag-picker-search-wrap:focus-within{outline:1.5px solid var(--fomo-focus);outline-offset:0}
+body.fomo-shell .tag-picker-search-wrap>svg{width:14px;height:14px;flex:0 0 14px}
+body.fomo-shell .tag-edit-floating .tag-picker-search{width:100%;height:30px;min-width:0;background:none;padding:0;border:0;font-size:12px;outline:0!important;border-radius:0}
+body.fomo-shell .tag-edit-floating .tag-picker-categories{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:7px 0 5px;padding:0;border:0;overflow:visible}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button{width:100%;height:25px;padding:0 3px;font-family:inherit;font-size:12px;line-height:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-tag-ink);font-weight:600}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button:hover:not([aria-pressed=true]){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-edit-floating .tag-picker-list{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:31px;gap:2px;align-content:start;height:var(--tag-grid-height,196px);max-height:196px;min-height:0;overflow-y:auto;margin:0;padding:2px 1px;scrollbar-width:thin}
+body.fomo-shell .tag-edit-floating .tag-picker-item{display:grid;place-items:center;width:100%;height:31px;padding:0;font-size:21px;line-height:1;border-radius:6px;box-sizing:border-box;transition:background-color 100ms ease,transform 100ms ease}
+body.fomo-shell .tag-edit-floating .tag-picker-item svg{width:21px;height:21px;fill:currentColor}
+body.fomo-shell .tag-edit-floating .tag-picker-item[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-tag-ink);box-shadow:inset 0 0 0 1px var(--accent-glyph)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:hover:not([aria-pressed=true]){background:var(--hover);transform:translateY(-1px)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:active{transform:scale(.92)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:-2px}
+body.fomo-shell .tag-picker-empty{grid-column:1/-1;align-self:center;margin:18px 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.45}
+body.fomo-shell .tag-picker-footer{display:flex;align-items:center;justify-content:space-between;min-height:24px;margin-top:5px;padding:0 1px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+body.fomo-shell .tag-picker-pages{display:flex;gap:4px}
+body.fomo-shell .tag-picker-pages[hidden]{display:none}
+body.fomo-shell .tag-picker-pages button{display:grid;place-items:center;width:26px;height:24px;padding:0;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-picker-pages button svg{width:14px;height:14px}
+body.fomo-shell .tag-picker-pages button:hover:not(:disabled){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-picker-pages button:disabled{opacity:.35;cursor:default}
+@media(max-height:520px){body.fomo-shell .tag-edit-floating .tag-picker-list{height:min(var(--tag-grid-height,196px),140px);max-height:140px}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell .tag-edit-floating :is(.tag-edit-icon,.tag-picker-item){transition:none!important;transform:none!important}}
