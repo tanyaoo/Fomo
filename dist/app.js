@@ -286,7 +286,7 @@ function renderWriting(list){
   b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');
  }
  bar.hidden=!(inTag||lib);bar.classList.toggle('content-scope',!!inTag);
- bar.innerHTML=lib?['all','star'].map((t,i)=>writingButton('tab:'+t,['全部','收藏'][i],'',libraryTab===t?'on':'')).join('')+writingButton('new','新建文稿','plus','createDoc')+'<button type="button" class="docmore" data-writing="libraryMenu" aria-label="文稿区操作" title="文稿区操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>':inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
+ bar.innerHTML=lib?['all','star'].map((t,i)=>writingButton('tab:'+t,['全部','收藏'][i],'',libraryTab===t?'on':'')).join('')+'<button type="button" class="createDoc" data-writing="new" aria-label="新建文稿" title="新建文稿">'+writingGlyph('newDocument')+'</button>'+'<button type="button" class="docmore" data-writing="libraryMenu" aria-label="文稿区操作" title="文稿区操作" aria-haspopup="true" aria-expanded="false">'+icon('more')+'</button>':inTag?['all','short','docs'].map(t=>writingButton('scope:'+t,scopeText[t],'',writingScope===t?'on':'')).join(''):'';
  for(const b of bar.querySelectorAll('[data-writing^="tab:"],[data-writing^="scope:"]'))b.setAttribute('aria-pressed',String(b.classList.contains('on')));
  const offerLocal=lib&&libraryTab==='all'&&!!query&&!!desktop.searchLocal;
  if(!offerLocal&&desktop.searchLocal)desktop.searchLocal('').catch(()=>{});
@@ -933,7 +933,7 @@ function bindSettingsSelects(){
 }
 function accentThemeMarkup(selected){
  const options=MemoCore.ACCENT_THEMES.map(theme=>'<label class="accent-option" title="'+theme.name+' · '+theme.light+'"><input type="radio" name="accent-theme" value="'+theme.id+'" '+(theme.id===selected?'checked':'')+'><span class="accent-swatch" style="--choice-light:'+theme.light+';--choice-dark:'+theme.dark+'" aria-hidden="true"></span><span class="accent-name">'+theme.name+'</span></label>').join('');
- return '<div class="settings-accent"><p id="accentThemeLabel">强调色</p><div class="accent-options" role="radiogroup" aria-labelledby="accentThemeLabel">'+options+'</div><small>仅用于关键操作和选中状态；正文和高亮颜色独立。</small></div>';
+ return '<div class="settings-accent"><p id="accentThemeLabel">强调色</p><div class="accent-options" role="radiogroup" aria-labelledby="accentThemeLabel">'+options+'</div><small>用于关键操作、选中状态及标签；正文和高亮颜色独立。</small></div>';
 }
 function settingsMarkup(info,localFonts=[]){
  const native=!!info,p=MemoCore.displayPreferences(state.display);

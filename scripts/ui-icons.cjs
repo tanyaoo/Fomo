@@ -8,6 +8,7 @@ const dot = (x, y, r = .85) => `<circle cx="${x}" cy="${y}" r="${r}" fill="curre
 
 const glyphs = {
   notes: rect(2.5, 2.5, 5, 5) + rect(10.5, 2.5, 5, 5) + rect(2.5, 10.5, 5, 5) + rect(10.5, 10.5, 5, 5),
+  newDocument: path('M4.2 2.5h5.9l3.7 3.7v8.2a1.1 1.1 0 0 1-1.1 1.1H5.3a1.1 1.1 0 0 1-1.1-1.1V2.5Zm5.9.2v3.7h3.4M6.7 10.8h4.6M9 8.5v4.6'),
   fileText: path('M4 2h6.3l3.7 3.8V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V2Zm6.2 0v4h3.6M6.5 9h5M6.5 12h5'),
   search: circle(7.7, 7.7, 4.7) + path('m11 11 4 4'),
   menu: path('M3 4.5h12M3 9h12m-12 4.5h12'),

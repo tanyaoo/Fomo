@@ -7,12 +7,12 @@ const mix=(a,b,t)=>hex(rgb(a).map((v,i)=>v*(1-t)+rgb(b)[i]*t));
 const luminance=color=>rgb(color).map(v=>{const n=v/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
 const contrast=(a,b)=>{const l1=luminance(a),l2=luminance(b);return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);};
 const ink=(color,threshold)=>contrast(color,'#ffffff')>=threshold?'#ffffff':contrast(color,'#191817')>=threshold?'#191817':'#000000';
-function readable(color,surface,light){
- for(let i=0;i<21;i++){const next=mix(color,light?'#000000':'#ffffff',i*.04);if(contrast(next,surface)>=4.5)return next;}
+function readable(color,surface,light,minimum=4.5){
+ for(let i=0;i<21;i++){const next=mix(color,light?'#000000':'#ffffff',i*.04);if(contrast(next,surface)>=minimum)return next;}
  return light?'#292723':'#e9e6e0';
 }
 function palette(id){
- const themes=window.MemoCore?.ACCENT_THEMES||[{id:'green',light:'#4E8E65',dark:'#8FC9A5'}];
+ const themes=window.MemoCore?.ACCENT_THEMES||[{id:'green',light:'#72B98E',dark:'#A2D9B6'}];
  return themes.find(theme=>theme.id===id)||themes[0];
 }
 function apply(id){
@@ -22,7 +22,10 @@ function apply(id){
  for(const [mode,color,surface] of [['light',theme.light,'#e9e6e0'],['dark',theme.dark,'#343532']]){
   const isLight=mode==='light',buttonInk=ink(color,4.5);
   const hover=mix(color,buttonInk==='#ffffff'?'#000000':'#ffffff',.10);
-  const values={color,ink:buttonInk,'icon-ink':ink(color,3),text:readable(color,surface,isLight),hover};
+  const paper=isLight?'#fffefa':'#202120';
+  const soft=mix(paper,color,isLight?.18:.17),softHover=mix(paper,color,isLight?.28:.26);
+  const tagInk=readable(color,soft,isLight);
+  const values={color,ink:buttonInk,'icon-ink':ink(color,3),text:readable(color,surface,isLight),hover,soft,'soft-hover':softHover,'tag-ink':tagInk,'tag-hover-ink':readable(color,softHover,isLight),glyph:readable(color,paper,isLight,3)};
   for(const [key,value] of Object.entries(values))body.style.setProperty('--accent-'+mode+'-'+key,value);
  }
  body.dataset.accentTheme=theme.id;
