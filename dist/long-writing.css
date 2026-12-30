@@ -1023,3 +1023,6 @@ body.fomo-shell.long-writing .writing-link-popover button{padding:5px 7px;font-s
 .writing-ai-diff ins{color:var(--fomo-status-success);background:color-mix(in srgb,var(--fomo-status-success) 12%,transparent);text-decoration:none}
 /* Keep the selection tools in front of the document, not on top of a second sidebar. */
 body.fomo-shell.long-writing:has(.writing-context-menu:not([hidden]),.writing-link-popover[open],.writing-ai-dialog[open],.writing-inline-field) .writing-review-rail[data-docked=false]{visibility:hidden;pointer-events:none}
+/* Standalone reactions expose the same discreet add control as comment cards. */
+.writing-review-reaction-card>.writing-review-emoji-add{opacity:0}
+.writing-review-reaction-card:is(:hover,:focus-within)>.writing-review-emoji-add,.writing-review-reaction-card>.writing-review-emoji-add:focus-visible{opacity:1}

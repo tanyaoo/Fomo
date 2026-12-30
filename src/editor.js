@@ -817,7 +817,9 @@ function create(element,options={}){
         const comment=dom.dataset.writingComment,reaction=dom.dataset.writingReactionId;
         if(comment||reaction){
           const type=schema.marks[comment?'writing_comment':'writing_reaction'],id=comment||reaction;
-          view.state.doc.descendants((node,pos)=>{if(node.isText&&type.isInSet(node.marks)?.attrs.id===id){from=Math.min(from,pos);to=Math.max(to,pos+node.nodeSize);}});
+          const ranges=[];
+          view.state.doc.descendants((node,pos)=>{if(node.isText&&type.isInSet(node.marks)?.attrs.id===id&&(!reaction||reactionValues(type.isInSet(node.marks).attrs.value,type.isInSet(node.marks).attrs.values).join(',')===reactionValues(dom.dataset.writingReaction,dom.dataset.writingReactionValues).join(','))){const previous=ranges[ranges.length-1];if(previous&&previous.to===pos)previous.to=pos+node.nodeSize;else ranges.push({from:pos,to:pos+node.nodeSize});}});
+          const current=ranges.find(range=>range.from<=from&&range.to>=to);if(current){from=current.from;to=current.to;}
         }
         if(to<=from)return false;this.restoreSelection({anchor:from,head:to});view.focus();return true;
       }catch{return false;}
@@ -847,31 +849,62 @@ function create(element,options={}){
       const {state}=view,{from,to,empty,$from}=state.selection,type=schema.marks.writing_reaction;
       const values=mark=>mark?reactionValues(mark.attrs.value,mark.attrs.values):[];
       if(empty)return values(type.isInSet($from.marks())||type.isInSet($from.nodeAfter?.marks||[])||type.isInSet($from.nodeBefore?.marks||[]));
-      const sets=new Set();state.doc.nodesBetween(from,to,node=>{if(node.isText)sets.add(values(type.isInSet(node.marks)).join(','));});return sets.size===1?[...sets][0].split(',').filter(validReaction):[];
+      let common=null;state.doc.nodesBetween(from,to,node=>{if(node.isText){const next=values(type.isInSet(node.marks));common=common===null?next:common.filter(value=>next.includes(value));}});return common||[];
     },
     getWritingReaction(){return this.getWritingReactions()[0]||null;},
-    setWritingReaction(value){
+    setWritingReaction(value,anchorDOM=null){
       if(!editable||value!=='none'&&!validReaction(value))return false;
-      const {state}=view,type=schema.marks.writing_reaction,{selection}=state;let {from,to}=selection;
-      const current=this.getWritingReactions(),old=type.isInSet(selection.$from.marks())||type.isInSet(selection.$from.nodeAfter?.marks||[])||type.isInSet(selection.$from.nodeBefore?.marks||[]);
-      if(selection.empty){
-        if(!current.length)return false;
-        let offset=selection.$from.start(),run=null;
-        selection.$from.parent.forEach(node=>{const end=offset+node.nodeSize,mark=type.isInSet(node.marks);if(mark&&reactionValues(mark.attrs.value,mark.attrs.values).join(',')===current.join(',')){if(run&&run.to===offset)run.to=end;else run={from:offset,to:end};if(run.from<=selection.from&&run.to>=selection.from){from=run.from;to=run.to;}}else run=null;offset=end;});
+      const {state}=view,type=schema.marks.writing_reaction,commentType=schema.marks.writing_comment,{selection}=state;
+      const values=mark=>mark?reactionValues(mark.attrs.value,mark.attrs.values):[];
+      const pieces=[];let from=selection.from,to=selection.to;
+      const add=(node,pos,a,b)=>{if(node.isText&&a<b)pieces.push({from:a,to:b,mark:type.isInSet(node.marks)||null});};
+      if(anchorDOM&&view.dom.contains(anchorDOM)){
+        const reactionId=anchorDOM.dataset.writingReactionId,commentId=anchorDOM.dataset.writingComment;
+        if(reactionId||commentId){
+          state.doc.descendants((node,pos)=>{
+            if(!node.isText)return;
+            const mark=(reactionId?type:commentType).isInSet(node.marks);
+            if(mark?.attrs.id===(reactionId||commentId)&&(!reactionId||values(mark).join(',')===reactionValues(anchorDOM.dataset.writingReaction,anchorDOM.dataset.writingReactionValues).join(',')))add(node,pos,pos,pos+node.nodeSize);
+          });
+        }else{
+          from=view.posAtDOM(anchorDOM,0);to=view.posAtDOM(anchorDOM,anchorDOM.childNodes.length);
+        }
+      }else if(selection.empty){
+        const old=type.isInSet(selection.$from.marks())||type.isInSet(selection.$from.nodeAfter?.marks||[])||type.isInSet(selection.$from.nodeBefore?.marks||[]);
+        if(!old)return false;
+        if(old.attrs.id)state.doc.descendants((node,pos)=>{if(node.isText&&type.isInSet(node.marks)?.eq(old))add(node,pos,pos,pos+node.nodeSize);});
+        else{
+          let offset=selection.$from.start(),run=null;
+          selection.$from.parent.forEach(node=>{const end=offset+node.nodeSize,mark=type.isInSet(node.marks);
+            if(node.isText&&mark?.eq(old)){if(run&&run.to===offset)run.to=end;else run={from:offset,to:end};if(run.from<=selection.from&&run.to>=selection.from){from=run.from;to=run.to;}}else run=null;offset=end;});
+        }
       }
-      if(from===to)return false;
-      const next=value==='none'?[]:current.includes(value)?current.filter(item=>item!==value):[...current,value].slice(0,8);
-      const tr=state.tr.removeMark(from,to,type);if(next.length)tr.addMark(from,to,type.create({value:next[0],values:next.join(','),id:current.length&&old?.attrs.id?old.attrs.id:crypto.randomUUID()}));tr.setStoredMarks(null);const ok=commitStructure(tr);if(ok)view.focus();return ok;
+      if(!pieces.length&&from<to)state.doc.nodesBetween(from,to,(node,pos)=>add(node,pos,Math.max(from,pos),Math.min(to,pos+node.nodeSize)));
+      if(!pieces.length)return false;
+      const remove=value==='none'||pieces.every(part=>values(part.mark).includes(value)),tr=state.tr,groups=new Map(),covered=new Map(),total=new Map();
+      for(const part of pieces)if(part.mark?.attrs.id)covered.set(part.mark.attrs.id,(covered.get(part.mark.attrs.id)||0)+part.to-part.from);
+      state.doc.descendants(node=>{const id=node.isText&&type.isInSet(node.marks)?.attrs.id;if(id&&covered.has(id))total.set(id,(total.get(id)||0)+node.nodeSize);});
+      for(const part of pieces){
+        const current=values(part.mark),next=value==='none'?[]:remove?current.filter(item=>item!==value):current.includes(value)?current:[...current,value].slice(0,8);
+        if(current.join(',')===next.join(','))continue;
+        const id=part.mark?.attrs.id,key=JSON.stringify([id||null,current,next]);
+        if(!groups.has(key))groups.set(key,id&&covered.get(id)===total.get(id)?id:crypto.randomUUID());
+        tr.removeMark(part.from,part.to,type);
+        if(next.length)tr.addMark(part.from,part.to,type.create({value:next[0],values:next.join(','),id:groups.get(key)}));
+      }
+      if(!tr.docChanged)return false;
+      tr.setStoredMarks(null);const ok=commitStructure(tr);if(ok)view.focus();return ok;
     },
     getWritingComment(){
       const {state}=view,{from,to,empty,$from}=state.selection,type=schema.marks.writing_comment;
       if(empty)return (type.isInSet($from.marks())||type.isInSet($from.nodeAfter?.marks||[])||type.isInSet($from.nodeBefore?.marks||[]))?.attrs||null;
-      let found=null;state.doc.nodesBetween(from,to,node=>{if(!found&&node.isText){const mark=type.isInSet(node.marks);if(mark)found=mark.attrs;}});return found;
+      let found=null,mixed=false;state.doc.nodesBetween(from,to,node=>{if(!node.isText)return;const mark=type.isInSet(node.marks);if(!mark){mixed=true;return;}if(found&&found.id!==mark.attrs.id)mixed=true;else if(!found)found=mark.attrs;});return mixed?null:found;
     },
     openWritingComment(){
       if(!editable)return false;
       const original=view.state.doc,selection=view.state.selection,type=schema.marks.writing_comment,old=this.getWritingComment(),ranges=[];
       if(!old&&selection.empty){options.onMessage?.('请先选中需要批注的文字');return false;}
+      if(!old&&original.rangeHasMark(selection.from,selection.to,type)){options.onMessage?.('选区包含已有批注，请在右侧编辑原批注，或另选未批注文段');return false;}
       if(old)original.descendants((node,pos)=>{if(node.isText){const mark=type.isInSet(node.marks);if(mark?.attrs.id===old.id)ranges.push({from:pos,to:pos+node.nodeSize,mark});}});
       else original.nodesBetween(selection.from,selection.to,(node,pos)=>{if(node.isText)ranges.push({from:Math.max(selection.from,pos),to:Math.min(selection.to,pos+node.nodeSize)});});
       if(!ranges.length)return false;

@@ -39,15 +39,16 @@ export function openReactionPicker({anchor,onPick,onClose}={}){
  const grid=document.createElement('div');grid.className='writing-emoji-results';grid.setAttribute('role','group');grid.setAttribute('aria-label','表情结果');
  const footer=document.createElement('button');footer.type='button';footer.className='writing-emoji-more';footer.textContent='加载更多';footer.hidden=true;panel.append(search,tabs,grid,footer);
  let catalog=Object.entries(commonReactions).map(([key,emoji])=>({emoji,name:key,category:'Smileys & Emotion'})),limit=96;
- function close(){if(activePicker!==close)return;activePicker=null;window.removeEventListener('resize',place);document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',keyboard,true);panel.remove();onClose?.();}
+ function close(){if(activePicker!==close)return;activePicker=null;window.removeEventListener('resize',place);document.removeEventListener('scroll',onScroll,true);document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',keyboard,true);panel.remove();onClose?.();}
  activePicker=close;
- function place(){const rect=typeof anchor==='function'?anchor():anchor?.getBoundingClientRect?.()||anchor;if(!rect)return;const box=panel.getBoundingClientRect(),left=Math.max(8,Math.min(rect.left,innerWidth-box.width-8)),below=rect.bottom+6,above=rect.top-box.height-6;panel.style.left=left+'px';panel.style.top=Math.max(8,below+box.height<=innerHeight-8?below:above)+'px';}
+ function place(){if(anchor instanceof Element&&!anchor.isConnected){close();return;}const rect=typeof anchor==='function'?anchor():anchor?.getBoundingClientRect?.()||anchor;if(!rect)return;const box=panel.getBoundingClientRect(),left=Math.max(8,Math.min(rect.left,innerWidth-box.width-8)),below=rect.bottom+6,above=rect.top-box.height-6;panel.style.left=left+'px';panel.style.top=Math.max(8,below+box.height<=innerHeight-8?below:above)+'px';}
  function render(){if(!panel.isConnected)return;const raw=search.value.trim(),query=(aliases[raw]||raw).toLowerCase();const results=catalog.filter(item=>(tabs.value==='all'||item.category===tabs.value)&&(!query||item.emoji.includes(raw)||item.name.toLowerCase().includes(query)));grid.replaceChildren();if(!results.length){const p=document.createElement('p');p.textContent='没有找到表情';grid.append(p);}
   for(const item of results.slice(0,limit)){const key=reactionKey(item.emoji);if(!key)continue;const button=document.createElement('button');button.type='button';button.textContent=item.emoji;button.title=item.name;button.setAttribute('aria-label',item.name+' '+item.emoji);button.onclick=()=>{onPick(key);close();};grid.append(button);}
   footer.hidden=results.length<=limit;place();}
  search.oninput=()=>{limit=96;grid.scrollTop=0;render();};tabs.onchange=()=>{limit=96;grid.scrollTop=0;render();};footer.onclick=()=>{limit+=96;const top=grid.scrollTop;render();grid.scrollTop=top;};
  const outside=event=>{if(!panel.contains(event.target))close();};
+ const onScroll=event=>{if(!panel.contains(event.target)){if(anchor instanceof Element)requestAnimationFrame(()=>{if(panel.isConnected)place();});else close();}};
  const keyboard=event=>{if(event.key==='Escape'&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();close();}};
- document.body.append(panel);window.addEventListener('resize',place);document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',keyboard,true);render();search.focus({preventScroll:true});
+ document.body.append(panel);window.addEventListener('resize',place);document.addEventListener('scroll',onScroll,true);document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',keyboard,true);render();search.focus({preventScroll:true});
  loadCatalog().then(list=>{if(panel.isConnected){catalog=list;render();}}).catch(()=>{});return close;
 }

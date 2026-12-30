@@ -106,6 +106,19 @@ if(typeof electron==='string'){
   await shot(w,'integrated');
   await action('#saveFile');
   assert.equal(fs.readFileSync(file,'utf8'),original);
+  // A comment is not a document edit until submitted. Switching local files
+  // must not lose the pending text or carry it into the other document.
+  await ev(w,pm+'.focusTextBlock(1,0);(()=>{const e='+pm+',s=e.getSelection();e.restoreSelection({anchor:s.anchor,head:s.anchor+4});e.openWritingComment()})()');
+  await until(w,'!!document.querySelector(".writing-review-form textarea")');
+  await ev(w,'document.querySelector(".writing-review-form textarea").value="留在第一篇文稿的批注草稿"');
+  await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
+  await loaded('山野.markdown');
+  await until(w,'!document.querySelector(".writing-review-form")');
+  open=file;await action('#quickOpen');await loaded('春天的第一封信.md');
+  await until(w,'document.querySelector(".writing-review-form textarea")?.value==="留在第一篇文稿的批注草稿"');
+  await ev(w,'[...document.querySelectorAll(".writing-review-form button")].find(b=>b.textContent==="取消").click()');
+  await until(w,'!document.querySelector(".writing-review-form")');
+  console.log('PASS: local file switching preserves an unsubmitted comment only in the original file');
   await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
   await loaded('山野.markdown');
   await append('草稿保留');
