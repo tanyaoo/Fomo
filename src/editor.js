@@ -366,7 +366,13 @@ function create(element,options={}){
       }
       return commitStructure(tr);
     };
-    if(anchor&&incoming&&['math','inlineMath','footnote'].includes(kind)&&document.body.classList.contains('long-writing')){
+    if(kind==='inlineMath'&&document.body.classList.contains('long-writing')){
+      const position=view.domAtPos(selection.from),fieldAnchor=anchor||(position.node.nodeType===1?position.node:position.node.parentElement);
+      return editWritingField(fieldAnchor,{label:'行内公式',value:incoming?.attrs.body||linkText,multiline:false,maxLength:30000,anchorRect:incoming?undefined:()=>{const a=view.coordsAtPos(selection.from),b=view.coordsAtPos(selection.to);return {left:Math.min(a.left,b.left),right:Math.max(a.right,b.right),top:Math.min(a.top,b.top),bottom:Math.max(a.bottom,b.bottom)};},
+        preview:(root,value)=>{validateStructure('inlineMath',value);paintInlineMath(root,value);root.classList.add('writing-inline-preview');},
+        apply:body=>{if(!body)throw Error('请输入公式');validateStructure('inlineMath',body);return apply(body);},onClose:()=>view.focus()});
+    }
+    if(anchor&&incoming&&['math','footnote'].includes(kind)&&document.body.classList.contains('long-writing')){
       return editWritingField(anchor,{label:kind==='inlineMath'?'编辑行内公式':kind==='math'?'编辑公式':'编辑脚注',value:incoming.attrs.body,
         preview:kind==='math'||kind==='inlineMath'?(root,value)=>{validateStructure(kind,value);if(kind==='inlineMath')paintInlineMath(root,value);else paintBlock(root,'math',value);root.classList.add('writing-inline-preview');}:undefined,
         apply:body=>{
@@ -838,7 +844,7 @@ function create(element,options={}){
         tr.setStoredMarks(null);return commitStructure(tr);
       };
       const position=view.domAtPos(selection.from),anchor=position.node.nodeType===1?position.node:position.node.parentElement;
-      return editWritingField(anchor,{label:old?'编辑批注':'添加批注',value:old?.body||'',maxLength:1000,apply:body=>{if(!body)throw Error('请输入批注内容');return apply(body);},remove:old?()=>apply(''):undefined,onClose:()=>view.focus()});
+      return editWritingField(anchor,{label:old?'编辑批注':'添加批注',value:old?.body||'',maxLength:1000,anchorRect:()=>{const a=view.coordsAtPos(selection.from),b=view.coordsAtPos(selection.to);return {left:Math.min(a.left,b.left),right:Math.max(a.right,b.right),top:Math.min(a.top,b.top),bottom:Math.max(a.bottom,b.bottom)};},apply:body=>{if(!body)throw Error('请输入批注内容');return apply(body);},remove:old?()=>apply(''):undefined,onClose:()=>view.focus()});
     },
     setWritingColor(kind,value){
       if(!editable||!['text','background'].includes(kind)||!(value==='none'||value==='default'&&kind==='background'||writingColorPattern.test(value)))return false;
@@ -1028,16 +1034,27 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   document.addEventListener('pointerdown',event=>{if(!tableTools.contains(event.target)){tableOptions.open=false;positionTableTools();}});
 
   if(onMarkdown&&getDocument&&mode)createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages});
-  const {codeActions,paragraphs}=buildWritingMenu(menu,formatIcon);
+  const {codeActions,paragraphs,customSkills}=buildWritingMenu(menu,formatIcon);
   const navigation=installMenuNavigation(menu,editor),hide=navigation.hide;
   const aiBridge=window.memoNote||window.memoCompose;
+  let customSkillCache=[],skillRefreshAt=0,skillRequest=null;
+  function refreshCustomSkills(force=false){
+    if(!aiBridge?.writingAIInfo)return;if(skillRequest){if(force)skillRequest.finally(()=>refreshCustomSkills(true));return;}if(!force&&Date.now()-skillRefreshAt<30000)return;
+    skillRefreshAt=Date.now();skillRequest=aiBridge.writingAIInfo().then(state=>{customSkillCache=(state.skills||[]).filter(skill=>skill.custom);}).catch(()=>{}).finally(()=>skillRequest=null);
+  }
+  function renderCustomSkills(){
+    customSkills.replaceChildren();
+    for(const skill of customSkillCache){
+      const button=document.createElement('button');button.type='button';button.dataset.aiSkill=skill.id;button.textContent=skill.name;button.title=skill.name;customSkills.append(button);
+    }
+  }
   function launchAI(initialSkill,manage=false){
     if(!aiBridge?.writingAIInfo)return;
     const original=editor.captureFileState().doc,initialSelection=editor.getSelection(),text=editor.selectedText(),html=editor.selectedHTML(),from=Math.min(initialSelection.anchor,initialSelection.head),to=Math.max(initialSelection.anchor,initialSelection.head),key=documentKey();
     if(!manage&&!text.trim())return;
     const canReplace=!/data-image-index|data-writing-inline-math|data-writing-footnote|data-writing-comment|data-writing-reaction|data-memo-id|data-writing-block|<table/i.test(html);
     hide();
-    openWritingAI({bridge:aiBridge,text,initialSkill,manage,canReplace,copy:value=>onCopyAs?.({text:value}),onClose:()=>editor.focus(),apply:(value,mode)=>{
+    openWritingAI({bridge:aiBridge,text,initialSkill,manage,canReplace,copy:value=>onCopyAs?.({text:value}),onClose:()=>{editor.focus();refreshCustomSkills(true);},anchor:()=>editor.selectionRect()||editor.caretRect(),apply:(value,mode)=>{
       if(!value.trim()||editor.captureFileState().doc!==original||documentKey()!==key||!enabled()||mode==='replace'&&!canReplace)return false;
       const selection=mode==='insert'?{anchor:to,head:to}:{anchor:from,head:to};
       const ok=editor.applyWritingRevision(value,selection,mode);if(ok)onFormat();return ok;
@@ -1057,15 +1074,21 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     const active=paragraphs.querySelector('[aria-pressed=true]');
     paragraphs.previousElementSibling.querySelector(".context-menu-label").textContent=active?active.dataset.caption:"普通文本";
     for(const b of menu.querySelectorAll('button[data-color-kind]'))b.setAttribute('aria-pressed',String(editor.getWritingColor(b.dataset.colorKind)===b.dataset.writingColor));
-    const {anchor,head}=editor.getSelection();
-    for(const b of menu.querySelectorAll('[data-ai-skill]'))b.disabled=!aiBridge?.writingAIInfo||anchor===head;const manage=menu.querySelector('[data-writing-action=manageAiSkills]');if(manage)manage.disabled=!aiBridge?.writingAIInfo;
+    const {anchor,head}=editor.getSelection(),selected=anchor!==head;
+    menu.dataset.selection=selected?'true':'false';
+    menu.querySelector('.context-utility-row').hidden=selected;
+    menu.querySelector('.context-more-selected').hidden=!selected;
+    menu.querySelector('.context-ai-group').hidden=!selected;
+    renderCustomSkills();refreshCustomSkills();
+    for(const b of menu.querySelectorAll('[data-ai-skill]'))b.disabled=!aiBridge?.writingAIInfo||!selected;
+    for(const manage of menu.querySelectorAll('[data-writing-action=manageAiSkills]'))manage.disabled=!aiBridge?.writingAIInfo;
     const reaction=menu.querySelector('[data-writing-action=reactionMenu]'),currentReaction=editor.getWritingReaction();if(reaction)reaction.disabled=anchor===head&&!currentReaction;
     for(const b of menu.querySelectorAll('button[data-reaction]'))b.setAttribute('aria-pressed',String(b.dataset.reaction===currentReaction));
-    const comment=menu.querySelector('[data-writing-action=comment]'),existingComment=editor.getWritingComment();if(comment){comment.disabled=anchor===head&&!existingComment;comment.querySelector('.context-menu-label').textContent=existingComment?'编辑批注':'添加批注';}
-    for(const button of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy],[data-writing-action^=copyAs]:not(.context-submenu)'))button.disabled=anchor===head;
+    const comment=menu.querySelector('[data-writing-action=comment]'),existingComment=editor.getWritingComment();if(comment){comment.disabled=anchor===head&&!existingComment;comment.querySelector('.context-menu-label').textContent=existingComment?'编辑批注':'批注';}menu.querySelector('.context-review-row').hidden=!selected&&!existingComment&&!currentReaction;
+    for(const button of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy],[data-more-edit-action=cut],[data-more-edit-action=copy],[data-writing-action^=copyAs]:not(.context-submenu),[data-more-writing-action^=copyAs]'))button.disabled=anchor===head;
     for(const button of codeActions)button.hidden=!editor.codeBlock();
-    menu.querySelector('[data-edit-action=undo]').disabled=!editor.canUndo();
-    menu.querySelector('[data-edit-action=redo]').disabled=!editor.canRedo();
+    for(const b of menu.querySelectorAll('[data-edit-action=undo],[data-more-edit-action=undo]'))b.disabled=!editor.canUndo();
+    for(const b of menu.querySelectorAll('[data-edit-action=redo],[data-more-edit-action=redo]'))b.disabled=!editor.canRedo();
     navigation.show(x,y,keyboard);
     menuViewport=[innerWidth,innerHeight];
     menuScrollPosition=menuScrollers.map(scroller=>[scroller.scrollLeft,scroller.scrollTop]);
@@ -1121,10 +1144,10 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     if(writingAction==='manageAiSkills'){launchAI('ask',true);return;}
     if(writingAction==='comment'){hide();editor.openWritingComment();return;}
     if(colorKind){editor.setWritingColor(colorKind,writingColor);hide();onFormat();editor.focus();return;}
-    if(insertItem)insertAction(insertItem);
-    if(['copyAsMarkdown','copyAsHTML','copyAsPlain','pastePlain'].includes(writingAction))clipboardAction(writingAction);
+    if(insertItem||item.dataset.moreInsertItem)insertAction(insertItem||item.dataset.moreInsertItem);
+    const clipboard=writingAction||item.dataset.moreWritingAction;if(['copyAsMarkdown','copyAsHTML','copyAsPlain','pastePlain'].includes(clipboard))clipboardAction(clipboard);
   });
-  menu.addEventListener('click',e=>{const action=e.target.closest('[data-edit-action]')?.dataset.editAction;if(!action||!enabled())return;hide();editor.focus();if(action==='undo'||action==='redo'){editor.command(action);onFormat();return;}Promise.resolve(onClipboard(action)).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:action+'失败：'+error.message})));});
+  menu.addEventListener('click',e=>{const target=e.target.closest('[data-edit-action],[data-more-edit-action]'),action=target?.dataset.editAction||target?.dataset.moreEditAction;if(!action||!enabled())return;hide();editor.focus();if(action==='undo'||action==='redo'){editor.command(action);onFormat();return;}Promise.resolve(onClipboard(action)).catch(error=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:action+'失败：'+error.message})));});
   element.addEventListener('mousedown',e=>{if(e.button===2&&enabled()&&editor.selectionRect())e.preventDefault();},true);
   element.addEventListener('contextmenu',e=>{if(editor.isComposing()){e.preventDefault();return;}if(!enabled()){hide();return;}e.preventDefault();e.stopImmediatePropagation();show(e.clientX,e.clientY);},true);
   element.addEventListener('keydown',event=>{

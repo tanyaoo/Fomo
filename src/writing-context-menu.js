@@ -60,6 +60,7 @@ export function buildWritingMenu(menu,icon){
 
   // The current block type is always the first row; block formats live here.
   const paragraphs=submenu('paragraphMenu','普通文本',{iconName:'paragraph'});
+  const typeGlyph=document.createElement('span');typeGlyph.className='context-type-glyph';typeGlyph.textContent='T';typeGlyph.setAttribute('aria-hidden','true');paragraphs.previousElementSibling.querySelector('svg')?.replaceWith(typeGlyph);
   formatItem(paragraphs,'paragraph','普通文本');
   for(let level=1;level<=6;level++)formatItem(paragraphs,'heading'+level,'一二三四五六'[level-1]+'级标题');
   for(const [name,label,key] of [['quote','引用'],['list','项目列表','Ctrl+Shift+8'],['number','编号列表','Ctrl+Shift+7'],['taskList','待办列表']])formatItem(paragraphs,name,label,key);
@@ -67,6 +68,7 @@ export function buildWritingMenu(menu,icon){
   // The common inline actions are visible in two icon-only rows.
   const formats=row('context-format-row','常用格式');
 const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,iconName:'type',iconOnly:true});
+  colorMenu.classList.add('context-color-list');colorMenu.previousElementSibling.innerHTML='<span class="context-color-tool-glyph" aria-hidden="true">A</span>';
   const palette=[['gray','灰'],['brown','棕'],['orange','橙'],['yellow','黄'],['green','绿'],['blue','蓝'],['purple','紫'],['pink','粉'],['red','红']];
   function colorSection(kind,label){
     const title=document.createElement('div');title.className='context-color-heading';title.textContent=label;colorMenu.append(title);
@@ -74,12 +76,12 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
     const choices=kind==='text'?[['none','默认'],...palette]:[['none','无'],['default','奶油黄'],...palette];
     for(const [value,name] of choices){
       const swatch=button(grid,'writingColor',value,name);swatch.dataset.colorKind=kind;swatch.title=label+'：'+name;swatch.setAttribute('aria-label',swatch.title);
-      const chip=document.createElement('span');chip.className='context-color-chip';chip.textContent=kind==='text'?'A':value==='none'?'×':'';chip.dataset.colorKind=kind;chip.dataset.colorValue=value;chip.setAttribute('aria-hidden','true');swatch.replaceChildren(chip);
+      const chip=document.createElement('span');chip.className='context-color-chip';chip.textContent=kind==='text'?'A':value==='none'?'×':'';chip.dataset.colorKind=kind;chip.dataset.colorValue=value;chip.setAttribute('aria-hidden','true');const labelText=document.createElement('span');labelText.textContent=name+(value==='none'||value==='default'?'':'色');swatch.replaceChildren(chip,labelText);
     }
   }
   colorSection('text','文字颜色');colorSection('background','背景高亮');
   for(const [name,label,key] of [['bold','加粗','Ctrl+B'],['italic','斜体','Ctrl+I'],['underline','下划线','Ctrl+U'],['clear','清除格式'],['link','链接','Ctrl+K'],['strike','删除线'],['inlineCode','行内代码']]){
-    iconOnly(button(formats,'format',name,label),label,name,key);
+    const item=iconOnly(button(formats,'format',name,label),label,name,key);if(name==='clear')item.innerHTML='<span class="context-clear-glyph" aria-hidden="true">Tₓ</span>';
   }
   const math=button(formats,'insertItem','inlineMath','行内公式');
   math.classList.add('context-icon-button');math.setAttribute('aria-label','行内公式');math.title='行内公式';
@@ -93,7 +95,7 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
   const review=row('context-review-row','写作批注');
   const comment=button(review,'writingAction','comment','');
   comment.insertAdjacentHTML('afterbegin',icon('chat'));
-  const commentLabel=document.createElement('span');commentLabel.className='context-menu-label';commentLabel.textContent='添加批注';comment.append(commentLabel);
+  const commentLabel=document.createElement('span');commentLabel.className='context-menu-label';commentLabel.textContent='批注';comment.append(commentLabel);
   const reactions=submenu('reactionMenu','表情标记',{parent:review,iconName:'',iconOnly:true});
   reactions.previousElementSibling.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 14.5c1.5 2 5.5 2 7 0M9 10h.1M15 10h.1"/></svg>';
   const reactionGrid=row('context-reaction-grid','选择表情',reactions);
@@ -122,12 +124,24 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
     const item=button(insert,'insertItem',name,label,key);
     if(name==='footnote'||name==='before')item.className='context-section';
   }
+  // When text is selected, keep the Notion-style menu compact. Fomo-specific
+  // clipboard and insert operations remain available under the ellipsis.
+  const moreSelected=row('context-more-selected','选区附加操作',more);
+  const additionalTitle=label=>{const h=document.createElement('div');h.className='context-color-heading';h.textContent=label;moreSelected.append(h);};
+  additionalTitle('复制与粘贴');
+  const editCopy=edit.cloneNode(true);for(const b of editCopy.querySelectorAll('[data-edit-action]')){b.dataset.moreEditAction=b.dataset.editAction;delete b.dataset.editAction;}moreSelected.append(editCopy);
+  for(const source of copy.querySelectorAll(':scope > button[data-writing-action]')){const item=source.cloneNode(true);item.dataset.moreWritingAction=item.dataset.writingAction;delete item.dataset.writingAction;moreSelected.append(item);}
+  additionalTitle('插入内容');
+  for(const source of insert.querySelectorAll(':scope > button[data-insert-item]')){const item=source.cloneNode(true);item.dataset.moreInsertItem=item.dataset.insertItem;delete item.dataset.insertItem;moreSelected.append(item);}
+  button(more,'writingAction','manageAiSkills','管理 AI 技能');
   const ai=row('context-ai-group','AI 技能');
   const heading=document.createElement('div');heading.className='context-ai-heading';heading.textContent='技能';ai.append(heading);
   const manager=button(heading,'writingAction','manageAiSkills','管理技能');iconOnly(manager,'管理技能','sliders');
-  for(const [id,label] of [['improve','提升写作'],['proofread','校对'],['explain','解释'],['reformat','重新排版']])button(ai,'aiSkill',id,label);
+  const skillList=row('context-ai-skills','写作技能',ai);
+  const customSkills=row('context-custom-skills','自定义技能',skillList);
+  for(const [id,label] of [['improve','提升写作'],['proofread','校对'],['explain','解释'],['reformat','重新排版']])button(skillList,'aiSkill',id,label);
   const ask=button(ai,'aiSkill','ask','使用 AI 编辑');ask.className='context-ai-ask';ask.insertAdjacentHTML('afterbegin',icon('sparkles'));
-  return {codeActions,paragraphs};
+  return {codeActions,paragraphs,customSkills};
 }
 
 export function installMenuNavigation(menu,editor){
@@ -188,9 +202,9 @@ export function installMenuNavigation(menu,editor){
       else if(selected.top-6-menu.offsetHeight>=8)top=selected.top-6-menu.offsetHeight;
     }
     menu.style.top=top+'px';
-    // Both panels share the same width. Choose the side before displaying the arrows.
-    const root=menu.getBoundingClientRect();
-    menu.dataset.side=root.right+root.width<=innerWidth-8?'right':root.left>=root.width+8?'left':'inside';
+    // The root matches the compact reference, while submenus have room for labels.
+    const root=menu.getBoundingClientRect(),panelWidth=Math.min(216,innerWidth-16);
+    menu.dataset.side=root.right+panelWidth<=innerWidth-8?'right':root.left>=panelWidth+8?'left':'inside';
     if(keyboard)[...menu.querySelectorAll('button:not(:disabled)')].find(button=>button.getClientRects().length)?.focus({preventScroll:true});
   }
   menu.addEventListener('keydown',event=>{
@@ -206,7 +220,7 @@ export function installMenuNavigation(menu,editor){
     event.preventDefault();
     if(!list)closeGroup();
     const items=[...(list||menu).querySelectorAll('button:not([disabled],[hidden],[data-back])')]
-      .filter(item=>item.closest('.context-copy-row')===list);
+      .filter(item=>item.closest('.context-copy-row')===list&&item.getClientRects().length);
     const index=items.indexOf(active),step=['ArrowDown','ArrowRight'].includes(event.key)?1:-1;
     const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+items.length+step)%items.length;
     items[next]?.focus();

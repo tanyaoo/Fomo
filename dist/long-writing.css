@@ -909,3 +909,36 @@ body.fomo-shell span[data-writing-reaction]:hover::after{opacity:1}
 .writing-context-menu .context-utility-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding-block:3px}
 .writing-context-menu .context-utility-row>.context-submenu-group{min-width:0}
 .writing-context-menu .context-utility-row>.context-submenu-group>.context-submenu{padding-inline:6px;gap:5px}
+/* Compact selected-text menu calibrated to Notion's menu hierarchy and density. */
+body.fomo-shell.long-writing .writing-context-menu{width:min(176px,calc(100vw - 16px));padding:5px;border-radius:12px;font-size:12px}
+body.fomo-shell.long-writing .writing-context-menu .context-copy-row{width:min(216px,calc(100vw - 16px));font-size:13px}
+.writing-context-menu .context-type-glyph{width:15px;text-align:center;font-size:15px;font-weight:500}
+.writing-context-menu .context-clear-glyph{font-size:15px;line-height:1}
+body.fomo-shell.long-writing .writing-context-menu .context-format-row{gap:2px;padding-block:3px;margin-block:2px}
+body.fomo-shell.long-writing .writing-context-menu .context-icon-button{min-height:29px;padding:2px;border-radius:5px}
+body.fomo-shell.long-writing .writing-context-menu .context-format-row .context-icon-button svg{width:14px;height:14px}
+body.fomo-shell.long-writing .writing-context-menu .context-review-row{grid-template-columns:minmax(0,1fr) 30px 30px;padding-block:2px;gap:2px}
+body.fomo-shell.long-writing .writing-context-menu .context-review-row>button{min-height:27px;padding-inline:5px}
+body.fomo-shell.long-writing .writing-context-menu .context-review-row .context-icon-button{min-height:27px}
+body.fomo-shell.long-writing .writing-context-menu .context-ai-group{padding-top:2px}
+body.fomo-shell.long-writing .writing-context-menu .context-ai-heading{height:22px;padding-inline:5px}
+body.fomo-shell.long-writing .writing-context-menu .context-ai-skills{max-height:102px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin!important}
+body.fomo-shell.long-writing .writing-context-menu .context-ai-skills button{min-height:25px;padding:3px 6px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+body.fomo-shell.long-writing .writing-context-menu .context-ai-ask{min-height:27px;padding:4px 5px}
+.writing-context-menu .context-more-selected{border-top:1px solid var(--writing-rule);margin-top:3px}
+.writing-context-menu .context-color-list{max-height:min(316px,calc(100dvh - 16px));overflow:auto;scrollbar-width:thin!important}
+.writing-context-menu .context-color-grid{grid-template-columns:minmax(0,1fr);gap:0;padding:1px 0}
+.writing-context-menu .context-color-grid button{justify-content:flex-start;min-height:28px;padding:3px 5px;gap:8px}
+.writing-context-menu .context-color-grid button[aria-pressed=true]::after{inset:auto;position:static;content:'✓';border:0;margin-left:auto;color:var(--writing-muted)}
+.writing-context-menu .context-color-chip{width:21px;height:21px;font-size:14px}
+/* Match Notion's non-blocking anchored AI editor and formula field. */
+body.fomo-shell.long-writing .writing-ai-dialog{position:fixed;inset:auto;margin:0;width:min(438px,calc(100vw - 16px));max-height:min(580px,calc(100dvh - 16px));padding:11px;box-shadow:var(--writing-shadow);z-index:90;overscroll-behavior:contain}
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-head{margin-bottom:6px}
+body.fomo-shell.long-writing .writing-ai-dialog label{margin-block:5px}
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-disclosure{font-size:11px}
+body.fomo-shell.long-writing .writing-ai-dialog button{padding:5px 7px;min-height:29px}
+body.fomo-shell.long-writing .writing-ai-dialog [role=status]{margin:5px 0 0}
+.writing-context-menu .context-color-tool-glyph{display:grid;place-items:center;border:1px solid var(--writing-rule);border-radius:4px;width:17px;height:17px;font:500 12px/1 var(--memo-font-family,system-ui)}
+body.fomo-shell.long-writing .writing-context-menu .context-color-list{max-height:min(430px,calc(100dvh - 16px));scrollbar-width:thin!important;scrollbar-color:var(--writing-quote) transparent;scrollbar-gutter:stable}
+body.fomo-shell.long-writing .writing-context-menu .context-color-list::-webkit-scrollbar{display:block!important;width:5px!important}
+body.fomo-shell.long-writing .writing-context-menu .context-color-list::-webkit-scrollbar-thumb{background:var(--writing-quote);border-radius:5px}

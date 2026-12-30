@@ -152,7 +152,7 @@ export function structureDialog(kind,initial,apply,close){
 
 
 let closeInlineEditor;
-export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,remove,onClose,suggestions=[],preview}){
+export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,remove,onClose,suggestions=[],preview,anchorRect}){
   if(!anchor?.isConnected)return false;
   closeInlineEditor?.(false);
   const form=document.createElement('form');
@@ -184,7 +184,7 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   const scroller=anchor.closest('.note-window-content,#composeEditor');
   const place=()=>{
     if(!anchor.isConnected){close(false);return;}
-    const rect=anchor.getBoundingClientRect();
+    let rect=anchor.getBoundingClientRect();try{rect=anchorRect?.()||rect;}catch{}
     const {width,height}=form.getBoundingClientRect();
     form.style.left=Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px';
     const below=Math.min(rect.bottom,innerHeight)+6;

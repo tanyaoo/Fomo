@@ -271,8 +271,8 @@ body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writi
 }
 
 @media (forced-colors:none){
- body.fomo-shell.long-writing .writing-ai-dialog textarea{min-height:76px;max-height:28dvh}
- body.fomo-shell.long-writing .writing-ai-dialog textarea[data-ai-result]{min-height:118px}
+ body.fomo-shell.long-writing .writing-ai-dialog textarea{min-height:56px;max-height:24dvh}
+ body.fomo-shell.long-writing .writing-ai-dialog textarea[data-ai-result]{min-height:88px}
  body.fomo-shell.long-writing .writing-ai-dialog [role=status]:not(:empty){color:var(--writing-muted)!important}
  body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=error]:not(:empty){color:var(--fomo-status-error)!important}
  body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=warning]:not(:empty){color:var(--fomo-status-warning)!important}
