@@ -78,7 +78,7 @@ if(typeof electron==='string'){
  assert.equal(await ev(compose,'document.querySelectorAll("#composeEditor tr").length'),4);
  console.log('PASS: inline image captions, formula, footnote, code language and table tools in visible editor');
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("待续草稿样本")');
- await ev(note,'document.querySelector(".writing-sidebar-tabs button:last-child").click()');
+ await ev(note,'document.querySelector(".writing-sidebar-tabs [data-tab=library]").click()');
  await wait(()=>ev(note,'document.querySelector(".writing-library-rows").textContent.includes("原有文稿")'));
  await ev(note,'document.querySelector(".writing-library-filters button:last-child").click()');
  await wait(()=>ev(note,'document.querySelector(".writing-library-rows").textContent.includes("原有文稿")'));

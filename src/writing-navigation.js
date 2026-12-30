@@ -128,7 +128,7 @@ export function createSearchBar(element,editor,{menu,enabled,toolPanel,canReplac
  return {open,close};
 }
 
-export function createOutline(element,editor,{enabled,canInsert,editorView,installFiles,beforeOpenWriting=()=>Promise.resolve(),documentKey=()=>null}){
+export function createOutline(element,editor,{enabled,canInsert,editorView,installFiles,beforeOpenWriting=()=>Promise.resolve(),documentKey=()=>null,getMaterialIds=()=>[],setMaterialIds=()=>false}){
  const mode=document.querySelector('#writingMode,#noteWritingMode');if(!mode)return;
  const toggle=document.createElement('button');toggle.type='button';toggle.className='writing-outline-toggle';toggle.title='文稿侧栏（大纲、文件与文稿）';toggle.setAttribute('aria-label','文章大纲与文稿');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','writingOutline');toggle.innerHTML=window.memoIcons.panel;mode.closest('header').prepend(toggle);
  const panel=document.createElement('aside');panel.className='writing-outline';panel.id='writingOutline';panel.hidden=true;panel.setAttribute('aria-label','文章大纲');panel.innerHTML='<div><strong>文章大纲</strong><button type="button" aria-label="关闭大纲"></button></div><nav aria-label="章节"></nav><p>添加标题后，会在这里显示章节。</p>';panel.querySelector('button').innerHTML=window.memoIcons.close;document.body.append(panel);
@@ -143,26 +143,28 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  header.querySelector('strong').remove();
  header.append(tabs);
  const fileTab=document.createElement('button');
- const outlineTab=document.createElement('button'),libraryTab=document.createElement('button');
- for(const [button,label] of [[outlineTab,'大纲'],[libraryTab,'文档']]){
-   button.type='button';button.textContent=label;tabs.append(button);
+ const outlineTab=document.createElement('button'),libraryTab=document.createElement('button'),materialTab=document.createElement('button');
+ for(const [button,label,tab] of [[outlineTab,'大纲','outline'],[materialTab,'素材','materials'],[libraryTab,'文稿','library'],[fileTab,'文件','files']]){
+   button.type='button';button.textContent=label;button.dataset.tab=tab;tabs.append(button);
  }
+ materialTab.dataset.filter='materials';
  const sources=document.createElement('div');
  sources.className='writing-document-sources';sources.hidden=true;
  sources.setAttribute('role','group');sources.setAttribute('aria-label','文档来源');
  const noteSource=document.createElement('button');
  noteSource.type=fileTab.type='button';
- noteSource.textContent='Fomo 文稿';fileTab.textContent='本地 Markdown';
- sources.append(noteSource,fileTab);panel.insertBefore(sources,library);
+ noteSource.textContent='Fomo 文稿';
+ sources.append(noteSource);panel.insertBefore(sources,library);
  const bridge=window.memoCompose||window.memoNote;
  const query=library.querySelector('input'),rows=library.querySelector('.writing-library-rows'),status=library.querySelector('small');
  let libraryComposing=false;
  let savedSidebar={};
  try{const value=JSON.parse(localStorage.getItem('fomo-writing-sidebar')||'{}');if(value&&typeof value==='object')savedSidebar=value;}catch{}
- let materialQuery='';
+ let materialQuery='',materialContext=null,lastDocumentFilter='recent',previewSource=null,previewRevision=0,previewMention=null;
+ const contextKey=()=>JSON.stringify([documentKey?.()??null,element.writingFiles?.active?element.writingFiles.outlineKey:null]);
  let filter=['recent','favorites'].includes(savedSidebar.filter)?savedSidebar.filter:'recent',request=0,searchTimer,limit=60,opening=false;
  query.value=typeof savedSidebar.query==='string'?savedSidebar.query.slice(0,200):'';
- let documentQuery=query.value;
+ let documentQuery=query.value;lastDocumentFilter=filter;
  const scrollPreference='fomo-writing-library-scroll';
  let displayedKey=null,scrollDirty=false;
  let scrollTimer,restoringScroll=false;
@@ -182,8 +184,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  function highlight(node,text,term){
    text=String(text||'');term=term.trim();
    if(!term){node.textContent=text;return;}
-   const lower=text.toLocaleLowerCase(),needle=term.toLocaleLowerCase();let start=0,at;
-   while((at=lower.indexOf(needle,start))>=0){node.append(document.createTextNode(text.slice(start,at)));const mark=document.createElement('mark');mark.textContent=text.slice(at,at+term.length);node.append(mark);start=at+term.length;}
+   const lower=text.toLocaleLowerCase(),terms=[...new Set(term.toLocaleLowerCase().split(/\s+/).filter(Boolean))].sort((a,b)=>b.length-a.length);let start=0;while(start<text.length){let at=-1,needle='';for(const word of terms){const i=lower.indexOf(word,start);if(i>=0&&(at<0||i<at)){at=i;needle=word;}}if(at<0)break;node.append(document.createTextNode(text.slice(start,at)));const mark=document.createElement('mark');mark.textContent=text.slice(at,at+needle.length);node.append(mark);start=at+needle.length;}
    node.append(document.createTextNode(text.slice(start)));
  }
  function relativeTime(value){
@@ -201,6 +202,59 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  more.type=retry.type='button';more.className=retry.className='writing-library-action';
  more.hidden=retry.hidden=true;retry.textContent='重试';status.setAttribute('role','status');
  library.append(more,retry);
+ const materialTools=document.createElement('div');materialTools.className='writing-material-tools';materialTools.hidden=true;
+ const contextButton=document.createElement('button');contextButton.type='button';contextButton.textContent='找相关记录';contextButton.title='根据当前选区或正文段落寻找相关笔记';materialTools.append(contextButton);query.after(materialTools);
+ const preview=document.createElement('section');preview.className='writing-material-preview';preview.hidden=true;library.append(preview);
+ const esc=value=>String(value??'');
+ const getUsed=()=>[...new Set(editorView.getReferenceIds())];let draggedMaterial=null;
+ function closePreview(){previewRevision++;previewSource=null;previewMention=null;preview.hidden=true;library.classList.remove('material-preview-open');preview.replaceChildren();}
+ const canCollect=()=>!element.writingFiles?.active;
+ function toggleMaterial(id){if(!canCollect())return false;const old=getMaterialIds();return setMaterialIds(old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+ function materialButton(label,run,primary=false){const b=document.createElement('button');b.type='button';b.textContent=label;if(primary)b.className='material-primary';b.onpointerdown=e=>e.preventDefault();b.onclick=run;return b;}
+ function showPreviewToolbar(source,content){
+   const actions=document.createElement('div');actions.className='material-preview-actions';
+   const result=document.createElement('small');result.setAttribute('role','status');
+   const report=message=>result.textContent=message;
+   const insert=(mode)=>{
+     if(!canInsert()){if(viewing())document.querySelector('#editNoteHere')?.click();if(!canInsert()){report('当前文稿暂时不可编辑');return;}}
+     let ok;const position=editorView.getSelection();const replacement=previewMention&&editorView.captureFileState().doc===previewMention.doc&&position.anchor===previewMention.to&&position.head===previewMention.to?{from:previewMention.from,to:previewMention.to}:null;
+     if(mode==='link')ok=replacement?editorView.insertReference(source,replacement):editorView.insertMaterial(source);
+     else if(mode==='associate')ok=editorView.associateMaterial?.(source);
+     else{
+       let html;
+       if(mode==='full')html=content.innerHTML;
+       else{
+         const selection=window.getSelection(),range=selection?.rangeCount?selection.getRangeAt(0):null;
+         if(!range||range.collapsed||!content.contains(range.commonAncestorContainer)){const image=content.querySelector('img.material-image-active');if(!image){report('请先选中需要摘录的正文或图片');return;}html=image.outerHTML;}
+         else{const holder=document.createElement('div');holder.append(range.cloneContents());html=holder.innerHTML;}
+       }
+       ok=editorView.insertMaterialExcerpt(source,html,replacement);
+     }
+     if(!ok){report('当前选区无法完成该操作，请在正文中重新定位');return;}
+     previewMention=null;report('已插入，可用 Ctrl+Z 撤销');if(!docked())close();editorView.focus();if(filter==='materials'&&!query.value)void loadLibrary();
+   };
+   const use=materialButton('插入摘录',()=>insert('excerpt'),true),link=materialButton('引用链接',()=>insert('link'));
+   const full=materialButton('插入全文',()=>insert('full')),attach=materialButton('关联所选文字',()=>insert('associate'));
+   const collect=materialButton(getMaterialIds().includes(source.id)?'移出本篇素材':'加入本篇素材',()=>{if(toggleMaterial(source.id)){collect.textContent=getMaterialIds().includes(source.id)?'移出本篇素材':'加入本篇素材';report('本篇素材已更新');}else report('本地 Markdown 不保存本篇素材清单');});
+   collect.disabled=!canCollect();const original=materialButton('打开原笔记 ↗',()=>bridge.openWriting('note',source.id,true).catch(error=>report(error.message)));
+   const locate=materialButton('定位正文引用',()=>{if(!editorView.focusReference(source.id))report('尚未在正文使用');else if(!docked())close();});locate.hidden=!getUsed().includes(source.id);
+   actions.append(use,link,full,attach,collect,locate,original);preview.append(actions,result);const locations=editorView.referenceLocations?.(source.id)||[];if(locations.length>1){const group=document.createElement('details'),summary=document.createElement('summary');group.className='material-reference-locations';summary.textContent='正文引用 · '+locations.length+' 处';group.append(summary);for(const [index,item]of locations.entries())group.append(materialButton((index+1)+'. '+item.text,()=>{if(editorView.focusReference(source.id,index)&&!docked())close();}));preview.append(group);}
+ }
+ async function openMaterialPreview(row,mention=null){
+   const revision=++previewRevision,key=contextKey();preview.replaceChildren();preview.hidden=false;library.classList.add('material-preview-open');
+   const bar=document.createElement('div');bar.className='material-preview-header';const back=materialButton('‹ 返回素材',()=>{closePreview();void loadLibrary();query.focus({preventScroll:true});});bar.append(back);preview.append(bar);
+   const loading=document.createElement('p');loading.textContent='读取中…';preview.append(loading);
+   try{
+     const {source}=await bridge.writingLibrary('material-preview',row.id);
+     if(revision!==previewRevision||key!==contextKey()||panel.hidden||filter!=='materials')return;
+     previewSource=source;previewMention=mention;loading.remove();const title=document.createElement('h3');title.textContent='笔记预览';const stamp=document.createElement('small');stamp.textContent=new Date(source.created).toLocaleDateString('zh-CN');const dates=editorView.referenceVersions?.(source.id)||[];if(dates.some(date=>Date.parse(date)!==Date.parse(source.updated)))stamp.textContent+=' · 原笔记已更新，正文保持原样';
+     const content=document.createElement('div');content.className='material-preview-content memo-content';content.innerHTML=window.MemoMarkup.rich(source,{images:true});
+     for(const img of content.querySelectorAll('img[data-image-index]')){const src=source.images?.[Number(img.dataset.imageIndex)];if(!src){img.remove();continue;}img.src=src;img.addEventListener('click',()=>{content.querySelectorAll('.material-image-active').forEach(n=>n.classList.remove('material-image-active'));img.classList.add('material-image-active');});}
+     content.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});preview.append(title,stamp,content);showPreviewToolbar(source,content);
+   }catch(error){if(revision===previewRevision)loading.textContent=error.message;}
+ }
+ contextButton.onclick=()=>{const text=editorView.contextText().trim();if(!text){status.textContent='先在正文中写下或选中一段想法';return;}closePreview();materialContext=text;query.value='';void loadLibrary();};
+
  const placement=document.createElement('div');
  placement.className='material-placement';placement.hidden=true;
  placement.innerHTML='<span role="status"></span><button type="button" title="在光标处引用（Alt+Enter）" aria-keyshortcuts="Alt+Enter">插入引用</button><button type="button" title="取消引用（Esc）">取消</button>';
@@ -233,14 +287,14 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  }
  async function insertSource(row,button){
    if(opening||!canInsert())return;
-   const placing=button===confirmInsert,revision=request;
-   const valid=()=>placing?pending===row:revision===request&&!panel.hidden&&!library.hidden&&filter==='materials';
+   const placing=button===confirmInsert,revision=request,key=contextKey(),original=editorView.captureFileState().doc,selection=editorView.getSelection();
+   const valid=()=>key===contextKey()&&editorView.captureFileState().doc===original&&(placing?pending===row:revision===request&&!panel.hidden&&!library.hidden&&filter==='materials');
    const feedback=placing?hint:status;
    opening=true;button.disabled=true;
    try{
      const result=await bridge.writingLibrary('material',row.id);
      if(!valid()||!canInsert())return;
-     if(result.current?.id===row.id||!element.memoEditor.insertMaterial(result.source)){
+     editorView.restoreSelection(selection);if(result.current?.id===row.id||!element.memoEditor.insertMaterial(result.source)){
        feedback.textContent='请把光标放在可编辑的正文段落中';editorView.focus();return;
      }
      clearPlacement();syncMaterials();
@@ -254,14 +308,12 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  function materialRow(row,button,current){
    const group=document.createElement('div'),insert=document.createElement('button');
    group.className='writing-material';
-   button.title='在新窗口查看原笔记 · '+row.title;
-   button.setAttribute('aria-label',button.title);
-   button.onclick=async()=>{
-     try{await bridge.openWriting('note',row.id,true);}catch(error){status.textContent=error.message;}
-   };
+   button.title='预览笔记 · '+row.title;
+   button.setAttribute('aria-label',button.title);button.disabled=!!row.missing;
+   button.onclick=async event=>{if(event.shiftKey)try{await bridge.openWriting('note',row.id,true);}catch(error){status.textContent=error.message;}else void openMaterialPreview(row);};
    insert.type='button';insert.className='insert-material';insert.dataset.sourceTitle=row.title;
    if(current)insert.dataset.current='true';
-   insert.disabled=current;
+   insert.disabled=current||!!row.missing;
    insert.onclick=()=>{
      if(opening||current)return;
      if(!viewing()&&!pending)return insertSource(row,insert);
@@ -272,17 +324,22 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      if(!docked())close();
      editorView.focus();
    };
-   group.append(button,insert);
+   const pin=document.createElement('button');pin.type='button';pin.className='material-pin';const pinned=getMaterialIds().includes(row.id);pin.textContent=pinned?'−':'+';pin.setAttribute('aria-label',pinned?'移出本篇素材':'加入本篇素材');pin.title=pin.getAttribute('aria-label');pin.hidden=!canCollect();pin.onclick=()=>{if(toggleMaterial(row.id))void loadLibrary();};if(row.group==='待用素材'&&!row.missing&&canCollect()){group.draggable=true;group.addEventListener('dragstart',event=>{draggedMaterial={id:row.id,key:contextKey()};event.dataTransfer.setData('application/x-fomo-material',row.id);event.dataTransfer.effectAllowed='move';});group.addEventListener('dragover',event=>{if(draggedMaterial?.key!==contextKey()||draggedMaterial.id===row.id)return;event.preventDefault();event.dataTransfer.dropEffect='move';group.classList.add('material-drop-target');});group.addEventListener('dragleave',()=>group.classList.remove('material-drop-target'));group.addEventListener('dragend',()=>{draggedMaterial=null;group.classList.remove('material-drop-target');});group.addEventListener('drop',event=>{event.preventDefault();group.classList.remove('material-drop-target');const drag=draggedMaterial;draggedMaterial=null;if(!drag||drag.key!==contextKey()||drag.id===row.id)return;const ids=getMaterialIds().filter(id=>id!==drag.id),target=ids.indexOf(row.id);if(target>=0){ids.splice(target+(event.clientY>group.getBoundingClientRect().top+group.offsetHeight/2?1:0),0,drag.id);if(setMaterialIds(ids))void loadLibrary();}});}group.append(button,insert,pin);
    return group;
  }
  async function loadLibrary(){
    const revision=++request,focused=document.activeElement?.dataset.writingKey,key=scrollKey(),top=key===displayedKey&&!library.hidden&&rows.clientHeight?rows.scrollTop:Number(readPreference(scrollPreference)?.[key])||0;
    status.textContent='正在读取…';rows.setAttribute('aria-busy','true');retry.hidden=true;more.disabled=true;
    try{
-     const result=await bridge.writingLibrary(filter,query.value,limit);
+     let result=await bridge.writingLibrary(filter==='materials'&&materialContext?'context-materials':filter,filter==='materials'&&materialContext?materialContext:query.value,limit);
      if(revision!==request)return;
-     const fragment=document.createDocumentFragment();
+     if(filter==='materials'&&!query.value.trim()&&!materialContext){
+       const used=getUsed(),picked=canCollect()?getMaterialIds():[],ids=[...new Set([...picked,...used])];
+       if(ids.length){const saved=await bridge.writingLibrary('material-rows',ids);if(revision!==request)return;const selected=saved.rows.map(row=>({...row,group:used.includes(row.id)?'已引用':'待用素材'}));result={...result,total:selected.length,rows:[...selected.filter(x=>x.group==='待用素材'),...selected.filter(x=>x.group==='已引用')]};}
+     }
+     const fragment=document.createDocumentFragment();let lastGroup=null;
      for(const row of result.rows){
+       if(row.group&&row.group!==lastGroup){lastGroup=row.group;const label=document.createElement('div');label.className='material-group-label';label.textContent=row.group;fragment.append(label);}
        const button=document.createElement('button'),title=document.createElement('span');
        button.type='button';highlight(title,row.title,query.value);title.className='writing-library-title';button.append(title);button.title=row.title+'（Shift+单击在新窗口打开）';
        button.dataset.writingKey=row.kind+':'+row.id;
@@ -293,7 +350,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
        if(current)meta.textContent='当前文稿';else{
          if(row.draft||row.starred){const badge=document.createElement('span');badge.className='writing-library-badge';badge.innerHTML=row.draft?window.memoIcons.fileText:window.memoIcons.star;badge.setAttribute('aria-label',row.draft?'草稿':'收藏');badge.title=row.draft?'草稿':'收藏';meta.append(badge,document.createTextNode(row.draft?'草稿 · ':'收藏 · '));}
          if(date){const time=document.createElement('time');time.dateTime=row.updated;time.title=new Date(row.updated).toLocaleString('zh-CN');time.textContent=date;meta.append(time);if(row.summary)meta.append(' · ');}
-         if(row.summary)highlight(meta.appendChild(document.createElement('span')),row.summary,query.value);
+         if(row.summary)highlight(meta.appendChild(document.createElement('span')),row.summary,query.value);if(row.reason){const reason=document.createElement('span');reason.className='material-reason';reason.textContent=row.reason;button.append(reason);}
        }
        if(meta.textContent)button.append(meta);
        if(filter==='materials'){
@@ -324,7 +381,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
      if(focused)[...rows.querySelectorAll('[data-writing-key]')].find(button=>button.dataset.writingKey===focused)?.focus({preventScroll:true});
      more.hidden=!Number.isInteger(result.total)||result.rows.length>=result.total||result.rows.length>=600;
      more.textContent='显示更多（'+result.rows.length+'/'+result.total+'）';
-     status.textContent=result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':filter==='materials'?'没有匹配的短笔记':'没有匹配的文稿';
+     status.textContent=filter==='materials'&&materialContext?(result.rows.length?'按当前正文找到的相关记录':'没有足够相关的记录'):result.failed?'部分草稿无法读取，原文件已保留':result.rows.length?result.total>600&&result.rows.length>=600?'请用搜索缩小范围，以查看其余文稿':'':filter==='materials'?'没有匹配的短笔记':'没有匹配的文稿';
      retry.hidden=!result.failed;
    }catch(error){if(revision===request){restoringScroll=false;status.textContent=error.message;retry.hidden=false;}}
    finally{if(revision===request){rows.setAttribute('aria-busy','false');more.disabled=false;}}
@@ -371,20 +428,20 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  fileTab.className='writing-local-files';
  fileTab.onclick=()=>showTab(false,true);
  const filters=library.querySelector('.writing-library-filters');
- for(const [value,label] of [['recent','最近'],['materials','素材'],['favorites','收藏']]){
+ for(const [value,label] of [['recent','最近'],['favorites','收藏']]){
    const button=document.createElement('button');
    button.type='button';button.textContent=label;button.setAttribute('aria-pressed',String(value===filter));
    button.dataset.filter=value;
    if(value==='materials')button.title='搜索短笔记并引用原文';
    button.onclick=()=>{
-     clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();remember();filter=value;limit=60;
+     clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();remember();filter=value;lastDocumentFilter=value;materialContext=null;closePreview();limit=60;
      query.value=value==='materials'?materialQuery:documentQuery;
      query.placeholder=value==='materials'?'搜索短笔记素材':'搜索文稿';
      query.setAttribute('aria-label',query.placeholder);
      remember();for(const other of filters.children)other.setAttribute('aria-pressed',String(other===button));void loadLibrary();};
    filters.append(button);
  }
- const queueLibrarySearch=()=>{clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
+ const queueLibrarySearch=()=>{materialContext=null;closePreview();clearTimeout(searchTimer);clearTimeout(scrollTimer);rememberScroll();request++;rows.setAttribute('aria-busy','true');limit=60;remember();searchTimer=setTimeout(loadLibrary,130);};
  query.oninput=event=>{if(!libraryComposing&&!event?.isComposing)queueLibrarySearch();};
  query.addEventListener('compositionstart',()=>{libraryComposing=true;clearTimeout(searchTimer);});
  query.addEventListener('compositionend',()=>{libraryComposing=false;queueLibrarySearch();});
@@ -496,16 +553,17 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    try{preferred=Number(localStorage.getItem(widthKey));}catch{}
    resizeRail(preferred);
    tools.hidden=showLibrary||showFiles||headings.length<10;
-   sources.hidden=!showLibrary&&!showFiles;
+   sources.hidden=true;materialTools.hidden=!showLibrary||filter!=='materials';filters.hidden=showLibrary&&filter==='materials';if(!showLibrary)closePreview();
    noteSource.setAttribute('aria-pressed',String(showLibrary));
    fileTab.setAttribute('aria-pressed',String(showFiles));
    if(files)files.side.hidden=!showFiles;
    document.body.classList.toggle('writing-library-open',showLibrary||showFiles);
    library.hidden=!showLibrary;nav.hidden=showLibrary||showFiles;welcome.hidden=nav.hidden||headings.length>0;
-   outlineTab.setAttribute('aria-pressed',String(!showLibrary&&!showFiles));libraryTab.setAttribute('aria-pressed',String(showLibrary||showFiles));
+   outlineTab.setAttribute('aria-pressed',String(!showLibrary&&!showFiles));libraryTab.setAttribute('aria-pressed',String(showLibrary&&filter!=='materials'));materialTab.setAttribute('aria-pressed',String(showLibrary&&filter==='materials'));fileTab.setAttribute('aria-pressed',String(showFiles));
    if(showFiles)files.refresh();else if(showLibrary)void loadLibrary();else refresh();
  };
- outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>showTab(true);noteSource.onclick=()=>showTab(true);
+ const selectLibrary=material=>{rememberScroll();remember();closePreview();materialContext=null;filter=material?'materials':lastDocumentFilter;query.value=material?materialQuery:documentQuery;query.placeholder=material?'搜索笔记素材':'搜索文稿';query.setAttribute('aria-label',query.placeholder);limit=60;for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));showTab(true);};
+ outlineTab.onclick=()=>showTab(false);libraryTab.onclick=()=>selectLibrary(false);materialTab.onclick=()=>selectLibrary(true);noteSource.onclick=()=>selectLibrary(false);
  outlineTab.setAttribute('aria-pressed','true');libraryTab.setAttribute('aria-pressed','false');
  let current=-1, jump=null;
  const foldPreference='fomo-writing-outline-folds';
@@ -685,6 +743,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    welcome.hidden=nav.hidden||headings.length>0;mark();
  };
  const close=()=>{
+   closePreview();
    rememberScroll();displayedKey=null;
    const previous=position();
    document.body.classList.remove('writing-outline-open');
@@ -705,7 +764,7 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
  document.addEventListener('keydown',event=>{
    if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||libraryComposing||headingComposing||files?.composing||panel.hidden)return;
    if(docked()&&!panel.contains(event.target))return;
-   if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden])'))return;
+   if(document.querySelector('dialog[open],.writing-inline-field,.writing-window-tools[open],.writing-context-menu:not([hidden]),.writing-mention-list:not([hidden])'))return;
    if(!tools.hidden&&filterHeading.value&&(event.target===filterHeading||nav.contains(event.target))){
      event.preventDefault();event.stopImmediatePropagation();
      filterHeading.value='';fold();resume();mark();filterHeading.focus({preventScroll:true});return;
@@ -717,8 +776,11 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    if(docked()||panel.hidden||document.querySelector('dialog[open]'))return;
    if(!panel.contains(event.target)&&!toggle.contains(event.target))close();
  });
- element.addEventListener('writing-document-change',()=>{clearTimeout(timer);if(!panel.hidden)timer=setTimeout(refresh,120);});
+ let usedSignature='',materialKey=contextKey();
+ element.addEventListener('writing-document-change',()=>{clearTimeout(timer);if(!panel.hidden)timer=setTimeout(refresh,120);const key=contextKey();if(materialKey!==key){materialKey=key;closePreview();}const signature=getUsed().join(',');if(signature!==usedSignature){usedSignature=signature;if(!panel.hidden&&!library.hidden&&filter==='materials'&&!query.value.trim()&&!materialContext&&!previewSource)void loadLibrary();}});
  scroller.addEventListener('scroll',()=>{if(frame||!document.body.classList.contains('long-writing'))return;frame=requestAnimationFrame(()=>{frame=null;anchor=position();mark();});},{passive:true});
  new MutationObserver(syncMode).observe(document.body,{attributes:true,attributeFilter:['class']});syncMode();
- return {toggle,close,refresh};
+ const previewReference=value=>{if(!enabled())return;const id=typeof value==='string'?value:value?.id;if(!id)return;if(panel.hidden)toggle.click();selectLibrary(true);void openMaterialPreview({id},value?.mention);};
+ element.addEventListener('writing-preview-material',event=>previewReference(event.detail));
+ return {toggle,close,refresh,previewReference};
 }

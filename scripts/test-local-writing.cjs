@@ -275,7 +275,7 @@ if(typeof electron==='string'){
   assert.deepEqual(await store.readComposeDraft(),draft);
   await writing(main,'open:'+doc);
   const note=w=await win('note');await check('document.body.classList.contains("long-writing")');
-  await action('.writing-outline-toggle');await action('.writing-sidebar-tabs button:last-child');await action('.writing-local-files');
+  await action('.writing-outline-toggle');await action('.writing-sidebar-tabs [data-tab=library]');await action('.writing-local-files');
   open=other;await action('#quickOpen');await loaded('山野.markdown');
   await shot(w,'opened');
   const long='---\ntitle: 测试\n---\n# 长文\n'+('一段较长的文字。'.repeat(10)+'\n\n').repeat(240)+'## 下一章\n结语。';
@@ -320,7 +320,7 @@ if(typeof electron==='string'){
   await action(row('另一篇.md','#recentFiles'));assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
   await closeFile();
   assert.ok(await ev(note,'!document.querySelector("#noteEditor").hidden'));
-  await action('.writing-sidebar-tabs button:last-child');
+  await action('.writing-sidebar-tabs [data-tab=library]');
   assert.deepEqual((await store.readState()).memos.filter(m=>before.some(b=>b.id===m.id)),before);assert.deepEqual(await store.readComposeDraft(),draft);
   note.setContentSize(1180,800);await pause(200);
   const sourceId=ids[0];
@@ -357,13 +357,13 @@ if(typeof electron==='string'){
   await action('#returnToWriting');await approveLeave('discard');await check('!document.body.classList.contains("local-active")');
   assert.deepEqual(await ev(note,editor+'.getSelection()'),{...selection,anchor:selection.head-2});
   assert.equal(await ev(note,editor+'.getText()'),originalText);
-  await action('.writing-sidebar-tabs button:last-child');
+  await action('[data-tab=materials]');
   await check('!!document.querySelector(".insert-material")');
   await click(note,'.insert-material');await until(note,editor+'.getReferenceIds().length===1');
   assert.equal(await ev(note,editor+'.getText()'),originalText.replace('第一','第一fomo://note/'+sourceId+' '));
   await shot(note,'material');
   assert.equal(await ev(note,'document.querySelector(".editor-reference-preview").dataset.excerpt'),'晨间随想');
-  await click(note,'[data-filter=recent]');
+  await click(note,'[data-tab=library]');
   assert.equal(await ev(note,'document.querySelector(".writing-library input").value'),'');
   await click(note,material);await until(note,'!!document.querySelector(".insert-material")');
   await ev(note,editor+'.command("undo")');await until(note,editor+'.getReferenceIds().length===0');
@@ -379,7 +379,7 @@ if(typeof electron==='string'){
   await writing(main,'new');const compose=await win('compose');
   await until(compose,'document.body.classList.contains("long-writing")');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("素材测试")');
-  await click(compose,'.writing-outline-toggle');await click(compose,'.writing-sidebar-tabs button:last-child');
+  await click(compose,'.writing-outline-toggle');await click(compose,'.writing-sidebar-tabs [data-tab=library]');
   compose.setSize(530,720);await pause(200);
   await findSource(compose);await shot(compose,'material-narrow');
   assert.ok(await ev(compose,'document.querySelector(".writing-library-filters").scrollWidth<=document.querySelector(".writing-library-filters").clientWidth'));

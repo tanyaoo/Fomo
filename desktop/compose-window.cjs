@@ -41,7 +41,7 @@ class ComposeWindow {
     handle('compose:read-clipboard-text',event=>{authorize(event);return require('./writing-files.cjs').readClipboardText();});
     handle('compose:export-markdown',(event,payload)=>{authorize(event);return require('./writing-files.cjs').exportMarkdown(this.window,payload);});
     handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
-    handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
+    handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images)&&JSON.stringify(saved.materialIds||[])===JSON.stringify(draft.materialIds||[]))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)||JSON.stringify(saved.materialIds||[])!==JSON.stringify(draft.materialIds||[])){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
     handle('compose:discard-changes',async(event,id)=>{
       authorize(event);
       const store=this.getStore(),draft=await store.readComposeDraft();
@@ -110,14 +110,14 @@ class ComposeWindow {
     const manager=this.manager;manager.creating=(manager.creating||0)+1;
     const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
       if(!manager.canOpen())return false;
-      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor);}
+      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length&&!draft.materialIds?.length))return manager.open(null,anchor);}
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
       try{
         if(initial){
-          const {content='',html='',images=[],references=[]}=initial;
+          const {content='',html='',images=[],references=[]}=initial;const materialIds=Core.materialIds(initial.materialIds),startLong=initial.startLong!==false;
           const submissionId=createMemoId();
-          if(!content&&!html&&!images.length&&!references.length)session.placeholderId=submissionId;
-          await session.getStore().composeDraft({content,html,images,references,submissionId,longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
+          if(!content&&!html&&!images.length&&!references.length&&!materialIds.length)session.placeholderId=submissionId;
+          await session.getStore().composeDraft({content,html,images,references,...(materialIds.length?{materialIds}:{}),submissionId,longMode:startLong,startLong,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
         }
         return await session.open(null,anchor);
       }catch(error){session.close();manager.sessions.delete(session);throw error;}
@@ -132,7 +132,7 @@ class ComposeWindow {
     if(active)return active.open(null,anchor);
     const store=new FileStore(path.join(this.getStore().directory,'compose-drafts',id));
     const draft=await store.readComposeDraft();
-    if(!draft||(!draft.content.trim()&&!draft.images.length))throw Error('草稿已不存在');
+    if(!draft||(!draft.content.trim()&&!draft.images.length&&!draft.materialIds?.length))throw Error('草稿已不存在');
     const existing=[...this.sessions].find(session=>session.sessionId===id);
     if(existing)return existing.open(null,anchor);
     const session=new ComposeWindow({...this.options,manager:this,sessionId:id});
@@ -217,12 +217,12 @@ class ComposeWindow {
     if(payload.asCopy===true){
       const store=this.getStore(),state=await store.readState(),now=new Date().toISOString();
       const memo={id:createMemoId(),form:"document",content,html:payload.html,images,created:now,updated:now,deleted:false,starred:false,references:[]};
-      memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
+      if(payload.materialIds?.length)memo.materialIds=Core.materialIds(payload.materialIds,memo.id);memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
       await store.save(state,desired);this.onSaved?.(memo.id);return {copy:true,memo};
     }
-    let documentIntent=this.longMode,extras=[];
+    let documentIntent=this.longMode,extras=[],materialIds=Core.materialIds(payload.materialIds);
     const store=this.getStore(),submissionId=payload.submissionId||createMemoId();
-    if(payload.submissionId){const draft=await store.readComposeDraft();documentIntent ||= !!draft?.startLong;extras=draft?.references||[];if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images))throw Error('草稿已变化，请重新保存');}
+    if(payload.submissionId){const draft=await store.readComposeDraft();documentIntent ||= !!draft?.startLong;extras=draft?.references||[];if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images)||JSON.stringify(draft.materialIds||[])!==JSON.stringify(materialIds))throw Error('草稿已变化，请重新保存');}
     const state=await store.readState(),desired=JSON.parse(JSON.stringify(state)),now=new Date().toISOString(),existing=state.memos.find(item=>item.id===submissionId);
     const continuing=payload.base;
     const checkLatest=latest=>{
@@ -230,8 +230,9 @@ class ComposeWindow {
       if(!target||target.deleted||JSON.stringify(Core.validate({memos:[payload.base]}).memos[0])!==JSON.stringify(target))throw Error('原笔记已在其他窗口修改或移除，当前草稿已保留');
     };
     if(continuing)checkLatest(state);
-    if(!continuing&&existing&&(existing.content!==content||existing.html!==payload.html||JSON.stringify(existing.images)!==JSON.stringify(images)))throw Error('笔记标识冲突，草稿已保留。请关闭并重新打开新建窗口后继续保存');
+    if(!continuing&&existing&&(existing.content!==content||existing.html!==payload.html||JSON.stringify(existing.images)!==JSON.stringify(images)||JSON.stringify(existing.materialIds||[])!==JSON.stringify(materialIds)))throw Error('笔记标识冲突，草稿已保留。请关闭并重新打开新建窗口后继续保存');
     const memo=existing?{...existing}:{id:submissionId,form:documentIntent?'document':'note',content,html:payload.html,created:memoIdCreated(submissionId)||now,updated:now,starred:false,deleted:false,images,references:extras};
+    if(payload.materialIds!==undefined){if(materialIds.length)memo.materialIds=Core.materialIds(materialIds,memo.id);else delete memo.materialIds;}
     let committed=state;
     if(continuing){
       const inline=new Set([...Core.memoIds(memo.content),...Core.memoIds(memo.html)]);
@@ -243,11 +244,11 @@ class ComposeWindow {
       let draftUpdated=false;
       try{
         const draft=await store.readComposeDraft();
-        draftUpdated=await store.replaceComposeDraftIfMatches({submissionId,content,html:payload.html,images},{...draft,base:saved,longMode:this.longMode});
+        draftUpdated=await store.replaceComposeDraftIfMatches({submissionId,content,html:payload.html,images,materialIds},{...draft,base:saved,longMode:this.longMode});
       }catch(error){console.error('文稿恢复草稿更新失败：'+error.message);}
       this.onSaved?.(memo.id);return {id:memo.id,memo:saved,draftUpdated};
     }
-    try{if(payload.submissionId)await store.clearComposeDraftIfMatches({submissionId,content,html:payload.html,images});}
+    try{if(payload.submissionId)await store.clearComposeDraftIfMatches({submissionId,content,html:payload.html,images,materialIds});}
     catch(error){await dialog.showMessageBox(owner,{type:'warning',title:'笔记已保存',message:'笔记已保存，但旧草稿未能清除。',detail:'下次打开新建窗口时可能再次看到旧草稿，请勿重复保存。'});}
     const closeAfterPublish=this.getNewNoteCloseAfterPublish?.()===true;
     if(this.window===owner){

@@ -1034,3 +1034,56 @@ body.fomo-shell.note-window.long-writing .note-reading-meta :is(#noteDate,.note-
 body.fomo-shell.long-writing .writing-document-meta{border-top:1px solid var(--writing-rule);margin:3px 4px 0;padding:7px 5px 3px;color:var(--writing-muted);font:11px/1.6 var(--fl-font-ui);font-variant-numeric:tabular-nums}
 .writing-document-meta>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;white-space:nowrap}
 .writing-document-meta>div[hidden],.writing-document-meta[hidden],body.local-active .writing-document-meta{display:none!important}
+
+/* Quiet, direct material navigation and local note preview. */
+body.long-writing .writing-outline[data-docked=true]{box-shadow:none}
+body.fomo-shell.long-writing .writing-outline .writing-sidebar-tabs button{font-size:13px;padding:4px 2px;min-width:0}
+body.fomo-shell.long-writing .writing-outline .writing-sidebar-tabs{flex:1;min-width:0}
+body.fomo-shell.long-writing .writing-outline .writing-sidebar-tabs .writing-local-files{font:inherit}
+body.fomo-shell.long-writing .writing-outline>.writing-document-sources[hidden],.writing-library-filters[hidden],.writing-material-tools[hidden],.writing-material-preview[hidden]{display:none!important}
+body.fomo-shell.long-writing .writing-material [data-writing-key]:is(:hover,:focus-visible) .writing-library-meta{display:block}
+body.fomo-shell.long-writing .writing-material [data-writing-key]:is(:hover,:focus-visible)::after{content:none}
+body.fomo-shell.long-writing .writing-material .insert-material,.writing-material .material-pin{flex:none;width:25px;height:28px;padding:5px;color:var(--writing-muted);border-radius:6px}
+body.fomo-shell.long-writing .writing-material .material-pin{font:16px/1 system-ui;text-align:center;opacity:.7}
+body.fomo-shell.long-writing .writing-material .material-pin[hidden]{display:none}
+body.fomo-shell.long-writing .writing-material:hover .material-pin,.writing-material .material-pin:focus-visible{opacity:1}
+.material-group-label{font-size:11px;color:var(--writing-muted);padding:11px 7px 4px;font-weight:500}
+.material-reason{display:block;font-size:11px;color:var(--writing-muted);margin-top:2px}
+.writing-material-tools{display:flex;justify-content:flex-end;gap:5px}
+.writing-material-tools button,.material-preview-actions button,.material-preview-header button{font:12px/1.5 var(--fl-font-ui);color:var(--writing-muted);border-radius:6px;padding:5px 7px;min-height:28px}
+.writing-material-tools button:hover,.material-preview-actions button:hover,.material-preview-header button:hover{background:var(--writing-tint);color:var(--writing-ink)}
+.writing-library.material-preview-open>:not(.writing-material-preview){display:none!important}
+.writing-material-preview{display:flex;flex-direction:column;min-height:0;gap:7px;overflow:auto;padding:4px;color:var(--writing-ink)}
+.material-preview-header{position:sticky;top:0;z-index:1;background:var(--writing-page)}
+.writing-material-preview h3{font-size:14px;line-height:1.6;margin:2px 3px;font-weight:600;overflow-wrap:anywhere}
+.writing-material-preview>small{font-size:11px;color:var(--writing-muted);padding:2px 4px}
+.material-preview-content{font:13px/1.75 var(--memo-font-family,system-ui);padding:6px 4px 10px;overflow-wrap:anywhere;user-select:text}
+.material-preview-content p{margin:0 0 8px}.material-preview-content img{max-width:100%;height:auto;cursor:pointer;border-radius:5px}
+.material-preview-content .material-image-active{outline:1px solid var(--writing-muted);outline-offset:2px}
+.material-preview-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border-top:1px solid var(--writing-rule);padding:6px 0}
+.material-preview-actions button{white-space:normal;text-align:center;background:var(--writing-tint);color:var(--writing-ink)}
+.material-preview-actions .material-primary{background:var(--writing-action-fill);color:var(--writing-action-ink)}
+.material-preview-actions button:disabled{opacity:.5}
+.writing-mention-list{position:fixed;z-index:100;width:min(350px,calc(100vw - 16px));max-height:min(48vh,330px);overflow:auto;box-sizing:border-box;padding:5px;border:1px solid var(--writing-rule);background:var(--writing-popover);color:var(--writing-ink);box-shadow:var(--writing-shadow);border-radius:10px;-webkit-app-region:no-drag}
+.writing-mention-list[hidden]{display:none!important}
+.writing-mention-list button{display:block;width:100%;text-align:left;border-radius:6px;padding:7px 9px;color:var(--writing-ink);background:transparent}
+.writing-mention-list button[aria-selected=true],.writing-mention-list button:hover{background:var(--writing-tint)}
+.writing-mention-list strong{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.writing-mention-list small{display:block;font-size:11px;color:var(--writing-muted);line-height:1.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing-mention-list>small{padding:6px}
+body.long-writing .structured-editor [data-writing-source]{text-decoration:underline dotted color-mix(in srgb,var(--writing-muted) 55%,transparent);text-underline-offset:3px}
+
+/* Material rows must reserve the label column, not size action controls to the row width. */
+body.fomo-shell.long-writing .writing-library-rows .writing-material{display:grid;grid-template-columns:minmax(0,1fr) 28px 25px;align-items:center;gap:2px}
+body.fomo-shell.long-writing .writing-library-rows .writing-material>button[data-writing-key]{width:100%;min-width:0;overflow:hidden}
+body.fomo-shell.long-writing .writing-library-rows .writing-material .insert-material{width:28px;height:28px;padding:5px}
+body.fomo-shell.long-writing .writing-library-rows .writing-material .material-pin{width:25px;height:28px;padding:3px;text-align:center;font-size:15px;color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-library-rows .writing-material .material-pin[hidden]{display:none}
+body.fomo-shell.long-writing .writing-material:has(.material-pin[hidden]){grid-template-columns:minmax(0,1fr) 28px}
+body.fomo-shell.long-writing .material-preview-header{background:transparent}
+.material-preview-content{min-height:40px}
+.material-preview-actions .material-primary:disabled{background:var(--writing-tint);color:var(--writing-muted)}
+.writing-mention-list mark{color:inherit;background:var(--writing-selected);border-radius:2px}
+
+.material-drop-target{box-shadow:inset 0 1px 0 var(--writing-muted)}
+.material-reference-locations{font-size:12px;color:var(--writing-muted);padding:6px 2px}.material-reference-locations button{display:block;width:100%;text-align:left;border-radius:5px;padding:5px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.material-reference-locations button:hover{background:var(--writing-tint)}

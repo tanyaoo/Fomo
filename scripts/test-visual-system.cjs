@@ -50,12 +50,12 @@ if(typeof electron==='string'){
   }
   note.focus();
   await ev(peer,`localStorage.setItem('fomo-writing-library-scroll', JSON.stringify({'favorites|other':135}))`);
-  await click(note,'.writing-sidebar-tabs button:last-child');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length>=60'),'library');
+  await click(note,'.writing-sidebar-tabs [data-tab=library]');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length>=60'),'library');
   await wait(()=>ev(note,'(()=>{const r=document.querySelector(".writing-library-rows");return r.clientHeight>0&&r.scrollHeight>r.clientHeight&&r.getAttribute("aria-busy")==="false"})()'),'library layout');await ev(note,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))'); await ev(note,'document.querySelector(".writing-library-rows").scrollTop=260');await pause(180);const libraryTop=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(libraryTop>0,'scrollable library');
   await wait(()=>ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-library-scroll'))['recent|']>0`),'library scroll persisted');
   assert.equal(await ev(peer,`JSON.parse(localStorage.getItem('fomo-writing-library-scroll'))['favorites|other']`),135,'other filter scroll preserved');
   peer.close();note.focus();
-  await click(note,'.writing-sidebar-tabs button:first-child');await click(note,'.writing-sidebar-tabs button:last-child');await pause(350);const restored=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(Math.abs(restored-libraryTop)<=3,'library scroll restored '+libraryTop+' -> '+restored);
+  await click(note,'.writing-sidebar-tabs button:first-child');await click(note,'.writing-sidebar-tabs [data-tab=library]');await pause(350);const restored=await ev(note,'document.querySelector(".writing-library-rows").scrollTop');assert.ok(Math.abs(restored-libraryTop)<=3,'library scroll restored '+libraryTop+' -> '+restored);
   await ev(note,'const q=document.querySelector(".writing-library input");q.value="独特关键词";q.dispatchEvent(new Event("input"));');await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows mark").length>0'),'safe search highlights');assert.equal(await ev(note,'document.querySelector(".writing-library-rows mark").textContent'),'独特关键词');
   await click(note,'.writing-sidebar-tabs button:first-child');
   let matrix=0;

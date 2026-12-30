@@ -6,7 +6,8 @@ const { createMemoId } = require('./memo-id.cjs');
 const Core = require('../dist/core.js');
 const WritingMarkdown=require('./writing-markdown.cjs');
 function validComposeDraft(item) {
-  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
+  let materialsValid=false;try{materialsValid=!!item&&Array.isArray(Core.materialIds(item.materialIds,item.submissionId));}catch{}
+  return materialsValid && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
 }
 function validateMigratedDraft(draft) {
   const valid=value=>value&&typeof value.content==='string'&&Array.isArray(value.images)&&value.images.every(src=>typeof src==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(src));
@@ -50,7 +51,7 @@ function markdown(memo) {
   const tags = Core.tagsOf(memo.content);
   return ['---', 'id: ' + JSON.stringify(memo.id), 'created: ' + JSON.stringify(memo.created),
     'updated: ' + JSON.stringify(memo.updated), 'tags: ' + JSON.stringify(tags),
-    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
+    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.materialIds?.length?['material_ids: '+JSON.stringify(memo.materialIds)]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
 }
 
 class FileStore {
@@ -250,8 +251,8 @@ class FileStore {
       const draft = await this.readJSON(file);
       if (!validComposeDraft(draft) || draft.submissionId !== submissionId ||
           draft.content !== '' || !['', '<p></p>'].includes(draft.html) || draft.images.length ||
-          (draft.references !== undefined && (!Array.isArray(draft.references) || draft.references.length))) return;
-      const fields = ['submissionId','content','html','images','references','selection','scrollTop','longMode','startLong'];
+          (draft.references !== undefined && (!Array.isArray(draft.references) || draft.references.length))||draft.materialIds?.length) return;
+      const fields = ['submissionId','content','html','images','references','materialIds','selection','scrollTop','longMode','startLong'];
       if (Object.keys(draft).some(key => !fields.includes(key))) return;
       await this.io.unlink(file);
       await this.io.rmdir(this.directory).catch(error => {
@@ -264,7 +265,7 @@ class FileStore {
       if (!validComposeDraft(expected) || !expected.submissionId || !validComposeDraft(replacement)) throw Error('草稿标识无效');
       const file=path.join(this.directory,'compose-draft.json'),current=await this.readJSON(file);
       if(current!==undefined&&!validComposeDraft(current))throw Error('新建窗口草稿格式无效，原文件仍然保留');
-      if(!current||current.submissionId!==expected.submissionId||current.content.trim()!==expected.content.trim()||current.html!==expected.html||JSON.stringify(current.images)!==JSON.stringify(expected.images))return false;
+      if(!current||current.submissionId!==expected.submissionId||current.content.trim()!==expected.content.trim()||current.html!==expected.html||JSON.stringify(current.images)!==JSON.stringify(expected.images)||JSON.stringify(current.materialIds||[])!==JSON.stringify(expected.materialIds||[]))return false;
       await atomicWrite(file,JSON.stringify(replacement),this.io);
       return true;
     });

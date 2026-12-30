@@ -76,6 +76,7 @@
     "test:visual-system": "node scripts/test-visual-system.cjs",
     "test:local-writing": "node scripts/test-local-writing.cjs",
     "test:writing-forms": "node scripts/test-writing-forms.cjs",
+    "test:writing-material-flow": "node scripts/test-writing-material-flow.cjs",
     "test:writing-library": "node scripts/test-writing-library.cjs",
     "test:writing-refinement": "node scripts/test-writing-refinement.cjs",
     "test:writing-markdown": "node scripts/test-writing-markdown.cjs",

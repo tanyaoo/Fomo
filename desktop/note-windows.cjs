@@ -54,6 +54,7 @@ class NoteWindows {
       if(payload.images!==undefined)memo.images=[...payload.images];
       const oldInline=new Set([...Core.memoIds(target.content),...Core.memoIds(target.html)]);
       memo.references=payload.references??(target.references||[]).filter(id=>!oldInline.has(id));
+      if(payload.materialIds!==undefined){const ids=Core.materialIds(payload.materialIds,memo.id);if(ids.length)memo.materialIds=ids;else delete memo.materialIds;}
       memo.content=payload.content;memo.html=payload.html;memo.updated=new Date().toISOString();memo.references=Core.refsOf(memo);
       const saved=await this.getStore().save(state,desired);
       if(!asCopy)entry.promotion=payload.promote===true&&!Core.isDocument(target)?saved.memos.find(m=>m.id===entry.id):null;

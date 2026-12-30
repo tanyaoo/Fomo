@@ -243,11 +243,13 @@
     const $ = (selector) => document.querySelector(selector);
     let lastOpenedId, transferredRefs, promote = false, floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
     let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null, draftRevision = 0;
+    let materialIds = [];
+    const materialMatch = () => JSON.stringify(materialIds) === JSON.stringify(currentMemo?.materialIds || []);
     let savedStatusTimer, previewReloading = false, autoTimer = null, autoBlocked = false, autoPending = null, autoSaving = false;
     async function leaveWriting() {
       if (!editing || !dirty) return true;
       const document2 = MemoEditor.imageDocument(memoEditor, editImages);
-      if (!promote && memoEditor.getText().trim() === currentMemo.content.trim() && document2.html === currentMemo.html && JSON.stringify(document2.images) === JSON.stringify(currentMemo.images)) {
+      if (!promote && memoEditor.getText().trim() === currentMemo.content.trim() && document2.html === currentMemo.html && JSON.stringify(document2.images) === JSON.stringify(currentMemo.images) && materialMatch()) {
         clearTimeout(draftTimer);
         await draftWrites;
         if (lastDraft && !await window.memoNote.discardDraft(lastDraft)) throw Error("\u6062\u590D\u8BB0\u5F55\u5DF2\u53D8\u5316");
@@ -281,7 +283,7 @@
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
-      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
+      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, materialIds: [...materialIds], ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
       value.edit = memoEditor.editContext();
       if (longMode) value.viewport = $("#noteEditor").writingViewport.capture();
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
@@ -390,7 +392,18 @@
       const value = owner[key];
       return typeof value === "function" ? value.bind(owner) : value;
     } });
-    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getSourceDocumentId: () => inFile() ? null : currentMemo?.id, getMaterialIds: () => materialIds, setMaterialIds: (ids) => {
+      if (inFile() || !currentMemo || saving || reading) return false;
+      if (!editing) startEditing();
+      if (!editing) return false;
+      materialIds = MemoCore.materialIds(ids, currentMemo.id);
+      dirty = true;
+      draftRevision++;
+      syncNativeState();
+      setNoteSaveStatus("unsaved");
+      scheduleDraft();
+      return true;
+    }, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
@@ -526,6 +539,7 @@
         if (editing) return;
         const m = MemoCore.validate({ memos: [info.memo] }).memos[0];
         currentMemo = m;
+        materialIds = [...m.materialIds || []];
         $("#editNoteHere").hidden = editing;
         $("#noteDate").textContent = absoluteNoteDate(m.created);
         $("#noteWindowTitle").textContent = "";
@@ -607,12 +621,13 @@
           const recovered = info.draft;
           transferredRefs = recovered.references;
           promote = !MemoCore.isDocument(m) && (info.expand || !!recovered.promote);
-          if (!promote && !info.expand && !transferredRefs && recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images)) {
+          if (!promote && !info.expand && !transferredRefs && recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images) && JSON.stringify(recovered.materialIds ?? m.materialIds ?? []) === JSON.stringify(m.materialIds || [])) {
             await window.memoNote.discardDraft(recovered);
             if (longMode) startEditing();
             return;
           }
           currentMemo = recovered.base;
+          materialIds = [...recovered.materialIds ?? currentMemo.materialIds ?? []];
           lastDraft = recovered;
           draftReady = false;
           editImages = [...recovered.images];
@@ -784,7 +799,7 @@
       copy: async () => {
         await flushDraft();
         const document2 = MemoEditor.imageDocument(memoEditor, editImages);
-        const result = await window.memoNote.save({ content: memoEditor.getText(), html: document2.html, images: document2.images, base: currentMemo, draft: lastDraft, asCopy: true });
+        const result = await window.memoNote.save({ content: memoEditor.getText(), html: document2.html, images: document2.images, base: currentMemo, draft: lastDraft, materialIds, asCopy: true });
         $("#noteWindowStatus").textContent = "\u5DF2\u4FDD\u7559\u4E3A\u65B0\u6587\u7A3F\uFF0C\u539F\u6062\u590D\u8349\u7A3F\u4ECD\u4FDD\u7559";
         saveFailure.hide();
         await window.memoNote.openWriting("note", result.memo.id, true);
@@ -833,6 +848,7 @@
           return;
         }
         currentMemo = restored;
+        materialIds = [...restored.materialIds || []];
         showClassification("\u5DF2\u79FB\u56DE\u77ED\u7B14\u8BB0\uFF0C\u6269\u5199\u5185\u5BB9\u5DF2\u4FDD\u7559", false);
         if (dirty) await flushDraft();
       } catch (error) {
@@ -872,7 +888,7 @@
         if (!auto) $("#noteWindowStatus").textContent = "\u6B63\u5728\u4FDD\u5B58\u2026";
         await flushDraft();
         if (auto && version !== draftRevision) return;
-        const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft, promote, references: transferredRefs });
+        const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft, promote, references: transferredRefs, materialIds: [...materialIds] });
         lastDraft = null;
         promote = false;
         transferredRefs = void 0;

@@ -83,7 +83,7 @@ export function installWritingWindowControls(bridge,expansion){
     }
     const files=document.createElement('div');files.className='writing-menu-group';
     for(const button of documentGroup.querySelectorAll('[data-writing-action]')){
-      if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown'].includes(button.dataset.writingAction))files.append(button);
+      if(['newDocument','importMarkdown','viewMarkdown','exportMarkdown','exportCleanMarkdown'].includes(button.dataset.writingAction))files.append(button);
     }
     files.classList.add('fomo-document-actions');
     documentGroup.classList.add('fomo-document-actions');
