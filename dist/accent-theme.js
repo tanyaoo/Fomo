@@ -24,8 +24,8 @@ function apply(id){
   const hover=mix(color,buttonInk==='#ffffff'?'#000000':'#ffffff',.10);
   const paper=isLight?'#fffefa':'#202120';
   const soft=mix(paper,color,isLight?.18:.17),softHover=mix(paper,color,isLight?.28:.26);
-  const tagInk=readable(color,soft,isLight),tagHover=mix(paper,color,isLight?.40:.35);
-  const values={color,ink:buttonInk,'icon-ink':ink(color,3),text:readable(color,surface,isLight),hover,soft,'soft-hover':softHover,'tag-ink':tagInk,'tag-hover-ink':readable(color,softHover,isLight),'tag-hover-fill':tagHover,'tag-hover-text':readable(color,tagHover,isLight),glyph:readable(color,paper,isLight,3)};
+  const tagInk=readable(color,soft,isLight),tagFill=mix(paper,color,isLight?.12:.14),tagHover=mix(paper,color,isLight?.29:.27);
+  const values={color,ink:buttonInk,'icon-ink':ink(color,3),text:readable(color,surface,isLight),hover,soft,'soft-hover':softHover,'tag-ink':tagInk,'tag-hover-ink':readable(color,softHover,isLight),'tag-fill':tagFill,'tag-base-ink':readable(color,tagFill,isLight),'tag-hover-fill':tagHover,'tag-hover-text':readable(color,tagHover,isLight),glyph:readable(color,paper,isLight,3)};
   for(const [key,value] of Object.entries(values))body.style.setProperty('--accent-'+mode+'-'+key,value);
  }
  body.dataset.accentTheme=theme.id;

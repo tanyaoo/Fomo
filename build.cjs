@@ -23,6 +23,7 @@ html=html.replace('<link rel="stylesheet" href="share.css">',()=>'<style>'+fs.re
 html=html.replace('<link rel="stylesheet" href="numbers-font.css">',()=>'<style>'+fs.readFileSync(path.join(root,'dist/numbers-font.css'),'utf8')+'</style>');
 html=html.replace('<link rel="stylesheet" href="image-lightbox.css">',()=>'<style>'+fs.readFileSync(path.join(root,'dist/image-lightbox.css'),'utf8')+'</style>');
 html=html.replace('<link rel="stylesheet" href="accent-theme.css">',()=>'<style>'+fs.readFileSync(path.join(root,'dist/accent-theme.css'),'utf8')+'</style>');
+html=html.replace('<link rel="stylesheet" href="tonal-surfaces.css">',()=>'<style>'+fs.readFileSync(path.join(root,'dist/tonal-surfaces.css'),'utf8')+'</style>');
 for(const file of ['icons.js','image-lightbox.js','classic.js','core.js','accent-theme.js','markup.js','editor.js','interactions.js','store.js','tag-sidebar.js','export.js','app.js']){
  const code=fs.readFileSync(path.join(root,'dist',file),'utf8');
  new Function(code);
