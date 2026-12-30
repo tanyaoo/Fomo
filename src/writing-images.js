@@ -34,9 +34,9 @@ export async function prepareClipboardImages({html,text,files,fetchImage,baseInd
    else if(/^https?:\/\//i.test(source)&&fetchImage)src=await fetchImage(source);
    else throw Error('剪贴板未提供图片内容');
    const data=await checked(src,Math.min(available,perImage));available-=imageBytes(data);
-   const alt=(image.getAttribute('alt')||'').slice(0,2000);
+   const alt=(image.getAttribute('alt')||'').slice(0,2000),width=image.getAttribute('data-image-width');
    for(const attr of [...image.attributes])image.removeAttribute(attr.name);
-   image.dataset.imageIndex=String(baseIndex+sources.length);if(alt)image.alt=alt;
+   image.dataset.imageIndex=String(baseIndex+sources.length);if(alt)image.alt=alt;if(/^(?:[1-9][0-9]|100)$/.test(width||''))image.dataset.imageWidth=width;
    sources.push(data.replace(/^data:image\/(PNG|JPEG|WEBP|GIF);/i,m=>m.toLowerCase()));
   }catch{
    failed++;

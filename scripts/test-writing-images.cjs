@@ -113,6 +113,76 @@ if(typeof electron==='string'){
   assert.ok(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML().includes("示例图表说明")'));
   await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>{const state=JSON.parse(fs.readFileSync(path.join(dir,'data/state.json'),'utf8'));return state.memos.some(m=>m.content.includes('图表前')&&m.images[0]===graphic&&m.html.includes('alt="示例图表说明"'));},'caption and image saved');
+
+  // Exercise the same pointer gestures used in the actual Windows window.
+  await wait(()=>ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"&&!document.querySelector("#imageCompose").disabled'),'previous save settled');
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("");document.querySelector("#composeEditor").memoEditor.focusEnd()');
+  const fixtures=await ev(compose,`[["#e9ece8",480,160],["#d2e3d6",420,140]].map(([color,w,h])=>{const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,w,h);x.fillStyle="#39754e";x.fillRect(20,20,w-40,3);return c.toDataURL()})`);
+  await paste(compose,'#composeEditor','<p>布局前</p><p><img src="'+fixtures[0]+'"></p><p><img src="'+fixtures[1]+'"></p><p>布局后</p>','布局前\\n布局后');
+  await wait(()=>ev(compose,'document.querySelectorAll("#composeEditor .editor-inline-image").length===2'),'two images for layout');
+  compose.focus();await pause(150);
+  let mouseHeld=false;const mouse=async(type,x,y)=>{if(type==='mouseDown')mouseHeld=true;if(type==='mouseUp')mouseHeld=false;compose.webContents.sendInputEvent({type,x:Math.round(x),y:Math.round(y),...(type==='mouseDown'||type==='mouseUp'?{button:'left',clickCount:1}:mouseHeld?{modifiers:['leftButtonDown']}:{} )});await pause(55);};
+  const geom=()=>ev(compose,`[...document.querySelectorAll("#composeEditor .writing-image-frame")].map(f=>{const i=f.querySelector("img").getBoundingClientRect(),h=f.querySelector(".writing-image-resize").getBoundingClientRect(),row=f.parentElement.getBoundingClientRect();return {x:i.x,y:i.y,w:i.width,h:i.height,hx:h.x+h.width/2,hy:h.y+h.height/2,rowW:row.width,opacity:getComputedStyle(f.querySelector(".writing-caption-edit")).opacity}})`);
+  await mouse('mouseMove',10,12);await pause(160);let g=await geom();assert.equal(g[0].opacity,'0','empty caption invisible away from image');
+  await mouse('mouseMove',g[0].x+g[0].w/2,g[0].y+g[0].h/2);await pause(160);g=await geom();assert.equal(g[0].opacity,'1','empty caption shown on image hover');
+  // A pointer gesture handler must not swallow the user's existing double-click preview.
+  const px=Math.round(g[0].x+g[0].w/2),py=Math.round(g[0].y+g[0].h/2);
+  for(const count of [1,2]){compose.webContents.sendInputEvent({type:'mouseDown',x:px,y:py,button:'left',clickCount:count});compose.webContents.sendInputEvent({type:'mouseUp',x:px,y:py,button:'left',clickCount:count});await pause(50);}
+  await wait(()=>ev(compose,'document.querySelector("#lightbox")?.open'),'real double click still opens preview');
+  compose.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});compose.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});await wait(()=>ev(compose,'!document.querySelector("#lightbox").open'),'real preview closes');
+  await mouse('mouseMove',px,py);await pause(150);g=await geom();
+  const beforeWidth=g[0].w;
+  await mouse('mouseMove',g[0].hx,g[0].hy);await mouse('mouseDown',g[0].hx,g[0].hy);await mouse('mouseMove',g[0].hx-160,g[0].hy-50);await mouse('mouseUp',g[0].hx-160,g[0].hy-50);
+  await wait(()=>ev(compose,'/data-image-width=/.test(document.querySelector("#composeEditor").memoEditor.getHTML())'),'resize persists');
+  g=await geom();assert.ok(g[0].w<beforeWidth*.85,JSON.stringify(g));
+  const start={x:g[1].x+g[1].w*.5,y:g[1].y+g[1].h*.5},target={x:g[0].x+g[0].w+4,y:g[0].y+g[0].h*.5};
+  await mouse('mouseMove',start.x,start.y);await mouse('mouseDown',start.x,start.y);await mouse('mouseMove',target.x,target.y);
+  await wait(()=>ev(compose,'document.querySelector(".writing-image-drop-indicator")?.dataset.direction==="vertical"'),'same-row drop indicator');
+  await pause(100);fs.writeFileSync(path.join(dir,'image-drop-guide.png'),(await compose.webContents.capturePage()).toPNG());
+  await mouse('mouseUp',target.x,target.y);
+  await wait(()=>ev(compose,'document.querySelector("#composeEditor .writing-image-row")?.querySelectorAll("img.editor-inline-image").length===2'),'image joins row');
+  g=await geom();assert.ok(Math.abs(g[0].y-g[1].y)<2&&g[1].x>g[0].x+g[0].w,JSON.stringify(g));
+  const rowHtml=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()');
+  assert.match(rowHtml,/<p><img[^>]*data-image-width="\d+"[^>]*><img[^>]*data-image-width="\d+"[^>]*><\/p>/);
+  assert.ok(!await ev(compose,'!!document.querySelector(".writing-image-drop-indicator")'));
+  await mouse('mouseMove',10,12);await pause(160);fs.writeFileSync(path.join(dir,'image-layout-row.png'),(await compose.webContents.capturePage()).toPNG());
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.command("undo")');
+  assert.equal(await ev(compose,'document.querySelectorAll("#composeEditor .writing-image-row").length'),0,'one undo removes grouping');
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.command("redo")');
+  assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()'),rowHtml,'redo restores same image order and width');
+
+  // Move a picture back out of the row using the horizontal block insertion guide.
+  g=await geom();const last=await ev(compose,'(()=>{const p=[...document.querySelectorAll("#composeEditor p")].find(p=>p.textContent.trim()==="布局后"),r=p.getBoundingClientRect();return {x:r.left+r.width/2,y:r.bottom-1}})()');
+  const second={x:g[1].x+g[1].w/2,y:g[1].y+g[1].h/2};
+  await mouse('mouseMove',second.x,second.y);await mouse('mouseDown',second.x,second.y);await mouse('mouseMove',last.x,last.y);
+  await wait(()=>ev(compose,'document.querySelector(".writing-image-drop-indicator")?.dataset.direction==="horizontal"'),'vertical move shows horizontal line');
+  await compose.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});await compose.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});await mouse('mouseUp',last.x,last.y);
+  assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()'),rowHtml,'Escape cancels move without losing image');
+  await mouse('mouseMove',second.x,second.y);await mouse('mouseDown',second.x,second.y);await mouse('mouseMove',last.x,last.y);
+  await wait(()=>ev(compose,'document.querySelector(".writing-image-drop-indicator")?.dataset.direction==="horizontal"'),'horizontal guide on repeat drag');
+  await mouse('mouseUp',last.x,last.y);
+  await wait(()=>ev(compose,'!document.querySelector("#composeEditor .writing-image-row")'),'drop image below text');
+  const moved=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()');assert.match(moved,/<p>布局后<\/p><p><img[^>]*><\/p>/);
+  await ev(compose,'document.querySelector("#composeEditor").memoEditor.command("undo")');assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()'),rowHtml);
+  // Both image captions remain independent after grouping.
+  await ev(compose,'(()=>{const frames=[...document.querySelectorAll("#composeEditor .writing-image-frame")];frames.forEach((frame,i)=>{frame.querySelector(".writing-caption-edit").click();const f=frame.querySelector(".writing-caption-input");f.value="说明"+(i+1);f.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))})})()');
+  const captions=await ev(compose,'[...document.querySelectorAll("#composeEditor .writing-image-frame .writing-caption-edit")].map(x=>x.textContent)');assert.deepEqual(captions,['说明1','说明2']);
+  await mouse('mouseMove',10,12);await pause(150);fs.writeFileSync(path.join(dir,'image-layout-captions.png'),(await compose.webContents.capturePage()).toPNG());
+  // Portable Markdown and rich HTML retain dimensions and two-image row.
+  const Markdown=require('../src/writing-markdown.cjs'),tmpImages=fixtures;
+  const canonical=rowHtml.replace(/data-image-index="\d+"/g,(_m,i)=>'data-image-index="'+(rowHtml.slice(0,i).match(/data-image-index=/g)||[]).length+'"');
+  const exported=Markdown.toMarkdown(canonical,{images:tmpImages});assert.match(exported,/fomo-width:/);
+  const imported=Markdown.fromMarkdown(exported,{tables:true});assert.equal(imported.images.length,2);assert.match(imported.html,/<p><img[^>]*data-image-width="\d+"[^>]*><img[^>]*data-image-width="\d+"[^>]*><\/p>/);
+  await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
+  await wait(()=>{const state=JSON.parse(fs.readFileSync(path.join(dir,'data/state.json'),'utf8'));return state.memos.some(m=>m.content.includes('布局前')&&m.images.length===2&&m.images.every((src,i)=>src===fixtures[i])&&/data-image-width/.test(m.html));},'layout saved without changing original image bytes');
+  const savedLayout=JSON.parse(fs.readFileSync(path.join(dir,'data/state.json'),'utf8')).memos.find(m=>m.content.includes('布局前'));
+  assert.match(savedLayout.html,/alt="说明1"/);assert.match(savedLayout.html,/alt="说明2"/);
+  await wait(()=>ev(compose,'document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"&&!document.querySelector("#imageCompose").disabled'),'layout save settled');
+  await ev(main,'memoDesktop.openNote('+JSON.stringify(savedLayout.id)+')');
+  let reopened;await wait(async()=>{for(const candidate of BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes('/note.html'))){if(await ev(candidate,'document.querySelector("#noteEditor")?.memoEditor?.getText().includes("布局前")')){reopened=candidate;return true;}}return false;},'reopen saved layout in actual note window');
+  const reopenedLayout=await ev(reopened,'(()=>{const e=document.querySelector("#noteEditor"),frames=[...e.querySelectorAll(".writing-image-frame")];return {html:e.memoEditor.getHTML(),count:frames.length,rows:e.querySelectorAll(".writing-image-row").length,src:frames.map(f=>f.querySelector("img").src)}})()');
+  assert.equal(reopenedLayout.rows,1);assert.equal(reopenedLayout.count,2);assert.deepEqual(reopenedLayout.src,fixtures);assert.match(reopenedLayout.html,/alt="说明1"/);assert.match(reopenedLayout.html,/alt="说明2"/);
+  console.log('PASS: hover caption, real corner resize, both drop guides, Escape cancellation, same-row position, undo/redo, independent captions, Markdown round trip, saved/reopened original bytes');
   remote.download=actualDownload;for(const address of ['127.0.0.1','10.0.1.2','169.254.169.254','192.168.1.2','::1'])assert.equal(remote.publicIPv4(address),false);
   await assert.rejects(actualDownload('http://127.0.0.1/picture.png'));await assert.rejects(actualDownload('file:///C:/example.png'));await assert.rejects(actualDownload('https://name:password@example.com/image.png'));
   console.log('PASS: mixed HTML/embedded data, clipboard file, remote bridge, failed image retains text, one-step undo/redo, portable copy, inline caption, zoom and saved original bytes; evidence '+dir);app.exit(0);

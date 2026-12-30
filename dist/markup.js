@@ -57,10 +57,10 @@
       if(!allowed.has(child.tagName)){child.replaceWith(...child.childNodes);continue;}
       const id=child.getAttribute('data-memo-id'),href=child.getAttribute('href'),imageIndex=child.getAttribute('data-image-index'),language=child.getAttribute('data-language')||(/^language-([a-zA-Z0-9_+-]{1,40})$/.exec(child.className||'')||[])[1],align=child.getAttribute('data-align')||(/text-align\s*:\s*(left|center|right)/i.exec(child.getAttribute('style')||'')||[])[1];
       if(child.tagName==='IMG'){
-        const caption=child.getAttribute('alt')||'';
+        const caption=child.getAttribute('alt')||'',width=child.getAttribute('data-image-width');
         if(!images||!/^\d{1,6}$/.test(imageIndex||'')){child.remove();continue;}
         for(const a of [...child.attributes])child.removeAttribute(a.name);
-        child.setAttribute('data-image-index',imageIndex);if(caption)child.setAttribute('alt',caption);continue;
+        child.setAttribute('data-image-index',imageIndex);if(caption)child.setAttribute('alt',caption);if(/^(?:[1-9][0-9]|100)$/.test(width||''))child.setAttribute('data-image-width',width);continue;
       }
       const linkLabel=child.getAttribute('data-writing-ref'),linkTitle=child.getAttribute('title');
       const reference=child.tagName==='A'&&typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);

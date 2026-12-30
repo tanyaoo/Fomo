@@ -1053,3 +1053,46 @@ body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var
 
 /* Shared image preview for editing and independent note windows. */
 .structured-editor .editor-inline-image{cursor:zoom-in}
+
+/* The image node remains inline in the document model. Its editor-only frame
+   contains the individual caption and resize handle without altering old notes. */
+.structured-editor .writing-image-frame,.structured-editor .writing-image-media{display:contents}
+.structured-editor .writing-caption-slot,.structured-editor .writing-image-resize{display:none}
+.structured-editor p.image-paragraph .writing-image-frame .editor-inline-image{display:block!important;margin:0;line-height:normal}
+body.long-writing .structured-editor p.image-paragraph,body.long-writing #noteContent p.image-paragraph{
+ display:flex;align-items:flex-start;justify-content:flex-start;gap:12px;min-width:0;line-height:0!important
+}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame{
+ position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%;width:var(--writing-image-width,auto);vertical-align:top;line-height:normal
+}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true]{flex-basis:var(--writing-image-width)}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame{min-width:0;flex-shrink:1}
+body.long-writing .writing-image-media{display:block;position:relative;min-width:0;max-width:100%;line-height:0}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame :is(.editor-inline-image,.note-inline-image){display:block!important;margin:0;max-width:100%;height:auto;object-fit:contain}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true] :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none}
+body.long-writing .writing-image-frame .writing-caption-slot{display:block;position:relative;min-width:0;width:100%;margin:0;text-align:center;line-height:normal}
+body.long-writing .writing-image-frame .writing-caption-edit[data-empty=true]{opacity:0;transition:opacity 120ms ease;pointer-events:none}
+body.long-writing .writing-image-frame:hover .writing-caption-edit[data-empty=true],body.long-writing .writing-image-frame:focus-within .writing-caption-edit[data-empty=true]{opacity:1;pointer-events:auto}
+body.long-writing .writing-image-frame .writing-caption-edit[data-empty=true]:focus-visible{opacity:1;pointer-events:auto}
+body.long-writing .writing-image-frame :is(.writing-caption-edit,.writing-caption-input){font-size:12px;background:transparent!important;text-align:center}
+body.long-writing #noteContent .writing-image-frame .writing-image-caption{margin:4px 0 0;line-height:1.6;font-size:12px}
+body.long-writing .structured-editor .writing-image-resize{
+ display:block;position:absolute;z-index:2;right:3px;bottom:3px;width:20px;height:20px;padding:0;border:1px solid var(--line,#ddd);border-radius:5px;background:var(--surface,#fff);color:var(--green,#39754e);opacity:0;pointer-events:none;cursor:nwse-resize;transition:opacity 120ms ease;touch-action:none
+}
+body.long-writing .structured-editor .writing-image-resize::before{content:'';position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;border-radius:1px}
+body.long-writing .writing-image-frame:hover .writing-image-resize,body.long-writing .writing-image-frame:focus-within .writing-image-resize,body.long-writing .writing-image-frame.writing-image-gesture .writing-image-resize{opacity:1;pointer-events:auto}
+body.long-writing .structured-editor .writing-image-frame .editor-inline-image{cursor:grab;touch-action:none;user-select:none;-webkit-user-drag:none}
+body.long-writing .structured-editor .writing-image-frame.writing-image-gesture .editor-inline-image{cursor:grabbing;opacity:.88}
+body.long-writing .structured-editor .writing-image-frame.ProseMirror-selectednode{outline:0}
+.writing-image-drop-indicator{position:fixed;z-index:9000;border-radius:3px;pointer-events:none;background:var(--green,#39754e);box-shadow:0 0 0 1px var(--surface,#fff)}
+.writing-image-drop-indicator::before,.writing-image-drop-indicator::after{content:'';position:absolute;width:7px;height:7px;background:inherit;border-radius:50%}
+.writing-image-drop-indicator[data-direction=horizontal]::before{left:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=horizontal]::after{right:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=vertical]::before{left:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=vertical]::after{left:-2px;bottom:-2px}
+body:not(.long-writing) #noteContent .writing-image-frame{display:contents}
+@media(prefers-reduced-motion:reduce){body.long-writing .writing-image-frame .writing-caption-edit,body.long-writing .writing-image-frame .writing-image-resize{transition:none}}
+
+body.long-writing .structured-editor[contenteditable=false] .writing-image-resize{display:none!important}
+body.long-writing .structured-editor[contenteditable=false] .writing-caption-slot:has(.writing-caption-edit[data-empty=true]){display:none!important}
+body.long-writing .structured-editor[contenteditable=false] .writing-image-frame .editor-inline-image{cursor:zoom-in}

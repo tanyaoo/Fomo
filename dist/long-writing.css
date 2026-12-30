@@ -742,7 +742,7 @@ body.long-writing .writing-files.is-file-drop{outline:2px solid var(--writing-ac
 
 /* Empty image caption controls are available on demand; existing captions are always readable. */
 body.long-writing .writing-caption-edit[data-empty=true]{opacity:0}
-body.long-writing :is(.image-paragraph:hover,.image-paragraph:focus-within)+.writing-caption-edit[data-empty=true],body.long-writing .writing-caption-edit[data-empty=true]:is(:hover,:focus-visible){opacity:1}
+body.long-writing .writing-image-frame:hover .writing-caption-edit[data-empty=true],body.long-writing .writing-image-frame:focus-within .writing-caption-edit[data-empty=true]{opacity:1}
 
 .writing-files :is(.item,#recentFiles,.file-controls)[hidden]{display:none!important}
 
@@ -840,7 +840,7 @@ body.fomo-shell.note-window:not(.long-writing) :is(#noteEditor,#noteContent){lin
 /* Captions are edited directly in the document, never in a floating panel. */
 body.long-writing .writing-caption-slot{display:block;width:100%;margin:0 0 1.1em;text-align:center}
 body.long-writing .writing-caption-slot :is(.writing-caption-edit,.writing-caption-input){box-sizing:border-box;display:block;width:100%;max-width:100%;min-height:22px;margin:2px auto 0;padding:0 4px;border:0;border-radius:0;background:transparent!important;box-shadow:none;color:var(--writing-muted,#8a8a87);font:400 12px/1.6 var(--memo-font-family,sans-serif);letter-spacing:0;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
-body.long-writing .writing-caption-slot .writing-caption-edit[data-empty=true]{opacity:.72}
+body.long-writing .writing-caption-slot .writing-caption-edit[data-empty=true]{opacity:0}
 body.long-writing .writing-caption-slot .writing-caption-edit[hidden]{display:none!important}
 body.long-writing .writing-caption-input{resize:none;outline:0;overflow:auto;cursor:text}
 body.long-writing .writing-caption-input::placeholder{color:var(--writing-muted,#8a8a87);opacity:.72}

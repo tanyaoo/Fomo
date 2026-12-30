@@ -62,9 +62,19 @@ export function paintBlock(dom,kind,body,headings=[],edit){
 }
 
 export function renderReadingStructures(root){
- for(const image of root.querySelectorAll('img[data-image-index][alt]')){
-  const caption=image.getAttribute('alt');if(!caption)continue;
-  const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;image.after(label);
+ for(const paragraph of root.querySelectorAll('p')){
+  const pictures=[...paragraph.children].filter(node=>node.matches('img[data-image-index]'));
+  if(!pictures.length||paragraph.textContent.trim()||pictures.length!==paragraph.children.length)continue;
+  paragraph.classList.add('image-paragraph');if(pictures.length>1)paragraph.classList.add('writing-image-row');
+  for(const image of pictures){
+   const frame=document.createElement('span');frame.className='writing-image-frame writing-reading-image';const width=image.dataset.imageWidth;
+   if(/^(?:[1-9][0-9]|100)$/.test(width||'')){frame.dataset.resized='true';frame.style.setProperty('--writing-image-width',width+'%');}
+   image.before(frame);frame.append(image);
+   const caption=image.getAttribute('alt');if(caption){const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;frame.append(label);}
+  }
+ }
+ for(const image of root.querySelectorAll('img[data-image-index][alt]:not(.writing-image-frame img)')){
+  const caption=image.getAttribute('alt');if(!caption)continue;const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;image.after(label);
  }
   const headings=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>({
     text:h.textContent,level:Number(h.tagName[1]),go:()=>h.scrollIntoView({block:'start'})
