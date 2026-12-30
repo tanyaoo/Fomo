@@ -19,7 +19,6 @@ body.fomo-shell:not(.dark),body.fomo-shell.dark{
  --tag:var(--accent-neutral-ink);--tag-pale:var(--accent-neutral);--reading-tag:var(--accent-tag-ink);--reading-tag-bg:var(--accent-soft);--reading-tag-hover:var(--accent-tag-hover-ink);
  --fl-editor-hover-border:var(--accent-neutral-line);--fl-focus-shadow:transparent;--fl-focus-shadow-dark:transparent;
  --fomo-primary-action:var(--accent-color);--fomo-primary-action-hover:var(--accent-hover);--fomo-focus:var(--accent-text);
- --fomo-writing-accent:var(--accent-text);--fomo-writing-selected:var(--accent-neutral-selected);
  --fomo-control-hover:var(--accent-neutral);--fomo-control-pressed:var(--accent-neutral-selected);--fomo-control-muted:var(--accent-neutral-ink);--fomo-meta-ink:var(--accent-meta);
  --accent:var(--accent-color);--fl-accent:var(--accent-color);
  --accent-focus-border:color-mix(in srgb,var(--accent-color) 67%,var(--surface,#fffefa));

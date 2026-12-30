@@ -200,3 +200,72 @@ body.fomo-shell .share-template[aria-selected=true] .share-template-preview{bord
 body.fomo-shell #dialogBody .share-settings-panel select{background:var(--tonal-inset);border-color:var(--tonal-edge)}
 body.fomo-shell #lightbox .lightbox-bar button{border-color:transparent}
 }
+
+/* Long writing has its own neutral palette. The selected workspace theme is
+   retained for small save/drop affordances only. Never tint reading paper,
+   tables, code, outlines, document lists, or auxiliary surfaces with the accent. */
+@media (forced-colors:none){
+body.fomo-shell.long-writing{
+ --green:var(--writing-accent);--green-dark:var(--writing-accent);--green-pale:var(--writing-selected);
+ --fl-green:var(--writing-accent);--fl-green-dark:var(--writing-accent);--fl-green-soft:var(--writing-selected);
+ --text:var(--writing-ink);--muted:var(--writing-muted);--line:var(--writing-rule);--hover:var(--writing-tint);
+ --surface:var(--writing-popover);--bg:var(--writing-page);
+ --tonal-popover:var(--writing-popover);--tonal-card:var(--writing-page);--tonal-card-hover:var(--writing-tint);
+ --tonal-inset:var(--writing-tint);--tonal-inset-hover:var(--writing-selected);--tonal-group:var(--writing-popover);
+ --accent-neutral:var(--writing-tint);--accent-neutral-selected:var(--writing-selected);--accent-neutral-ink:var(--writing-muted);
+ --accent-soft:var(--writing-tint);--accent-soft-hover:var(--writing-selected);--accent-tag-fill:var(--writing-tint);--accent-tag-hover-fill:var(--writing-selected);
+ --accent-tag-ink:var(--writing-accent);--accent-tag-base-ink:var(--writing-accent);--accent-tag-hover-ink:var(--writing-accent);--accent-tag-hover-text:var(--writing-accent);
+ --accent-quiet:var(--writing-tint);--accent-neutral-line:var(--writing-rule);--accent-meta:var(--writing-muted);
+ --fomo-control-muted:var(--writing-muted);--fomo-meta-ink:var(--writing-muted);--fomo-focus:var(--writing-accent);
+}
+/* Header, outline, library and document search. Keep geometry and focus behavior. */
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) button[aria-pressed=true],
+body.fomo-shell.long-writing header .writing-outline-toggle[aria-expanded=true]{
+ color:var(--writing-accent)!important;background:var(--writing-selected)!important;
+}
+body.fomo-shell.long-writing :is(#writingMode,#noteWritingMode)[aria-pressed=true]{background:transparent!important;color:var(--writing-muted)!important}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button{
+ background:transparent!important;border-color:transparent!important;color:var(--accent-text)!important;
+}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:disabled{
+ color:var(--writing-muted)!important;opacity:.45;background:transparent!important;
+}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:enabled:hover{
+ background:var(--writing-selected)!important;color:var(--writing-accent)!important;
+}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]{background:var(--writing-selected);color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{background:var(--writing-accent)}
+body.fomo-shell.long-writing .writing-outline nav button.outline-match:not(:focus-visible){background:var(--writing-selected);outline:none}
+body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);box-shadow:none}
+body.fomo-shell.long-writing .writing-library :is(.insert-material,.writing-local-files),
+body.fomo-shell.long-writing .writing-files #quickOpen,
+body.fomo-shell.long-writing #classificationNotice button{color:var(--writing-accent)!important}
+body.fomo-shell.long-writing .writing-search-bar label:has(:checked){color:var(--writing-accent);background:var(--writing-selected)}
+/* The document itself: neutral paper, rule/quote, code, table, real selection.
+   Explicit inline author colors, highlighter, hyperlinks and syntax token colors remain intact. */
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-left-color:var(--writing-quote)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) table th{background:var(--writing-tint)}
+body.fomo-shell.long-writing .selectedCell::after{background:color-mix(in srgb,var(--writing-accent) 12%,transparent)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) ::selection{background:var(--writing-selected);color:inherit}
+body.fomo-shell.long-writing .writing-search-hit{background:var(--writing-search-match)}
+body.fomo-shell.long-writing .writing-search-current{background:#e6c360;color:#171909}
+/* Auxiliary tools use the same paper roles rather than borrowing note accents. */
+body.fomo-shell.long-writing :is(.writing-context-menu,.selection-toolbar,.format-popover,.writing-inline-field,.writing-code-toolbar,.writing-window-tools>div,.outline-copy,.writing-reading-settings,.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.file-dialogs dialog,.writing-footnote-reading[open]>span){
+ background-color:var(--writing-popover);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow);
+}
+body.fomo-shell.long-writing :is(.writing-context-menu,.selection-toolbar,.format-popover,.writing-inline-field,.writing-code-toolbar,.writing-reading-settings) button[aria-pressed=true]{
+ color:var(--writing-ink);background:var(--writing-selected)
+}
+body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.file-dialogs,.writing-inline-field) :is(.primary,.primary-button):not(.danger):not(:disabled){
+ background:var(--writing-action-fill)!important;border-color:transparent!important;color:var(--writing-action-ink)!important;
+}
+body.fomo-shell.long-writing .writing-table-grid button[data-selected=true]{background:var(--writing-selected);border-color:var(--writing-quote)}
+body.fomo-shell.long-writing .writing-table-grid button[data-selected=true]:focus-visible{outline-color:var(--fomo-focus)}
+body.fomo-shell.long-writing :is(button,summary,[role=button],a[href]):focus-visible{outline-color:var(--fomo-focus)!important}
+body.fomo-shell.long-writing .writing-image-drop-indicator{background:var(--accent-text)!important}
+}
+
+@media (forced-colors:none){
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item][data-checked=true]::before,
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-task-check[aria-pressed=true]{background:var(--writing-action-fill);border-color:var(--writing-action-fill);color:var(--writing-action-ink)}
+}

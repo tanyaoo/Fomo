@@ -1007,10 +1007,10 @@ body.fomo-shell.dark{--fomo-compose-tool-ink:#bcbcbc;--fomo-focus:#9ad5ae;--fomo
    surface variants, but all writing consumers use the same role definitions. */
 body.fomo-shell{
  --fomo-page:var(--bg);--fomo-surface:var(--surface);--fomo-ink:var(--text);--fomo-muted:var(--muted);--fomo-accent:var(--green);--fomo-rule:var(--line);--fomo-selected:var(--green-pale);
- --fomo-writing-page:#fcfbf7;--fomo-writing-ink:#292e2b;--fomo-writing-muted:#606961;--fomo-writing-rule:#e2e4dc;--fomo-writing-tint:#f1f2ec;--fomo-writing-rail:#f5f5ef;--fomo-writing-accent:#306646;--fomo-writing-selected:#e0ede2;--fomo-writing-popover:#fffefa;--fomo-writing-shadow:0 10px 32px #22302517,0 2px 5px #2230250a;
+ --fomo-writing-page:#fbfaf8;--fomo-writing-ink:#2c2a28;--fomo-writing-muted:#6e6a65;--fomo-writing-rule:#e2dfda;--fomo-writing-tint:#f1f0ed;--fomo-writing-rail:#f2f1ee;--fomo-writing-accent:#514c45;--fomo-writing-selected:#e6e3df;--fomo-writing-popover:#fffefc;--fomo-writing-shadow:0 10px 32px #29262117,0 2px 5px #2926210a;--fomo-writing-quote:#c7c3bb;--fomo-writing-match:#e6e1d8;--fomo-writing-action-fill:#514c45;--fomo-writing-action-ink:#ffffff;
 }
 body.fomo-shell.dark{
- --fomo-writing-page:#1c1e1d;--fomo-writing-ink:#e2e5e1;--fomo-writing-muted:#b1b9b2;--fomo-writing-rule:#3a403c;--fomo-writing-tint:#2b302d;--fomo-writing-rail:#232724;--fomo-writing-accent:#a2d4b4;--fomo-writing-selected:#2d4436;--fomo-writing-popover:#282c29;--fomo-writing-shadow:0 12px 36px #0004,0 1px 5px #0002;
+ --fomo-writing-page:#1c1b1a;--fomo-writing-ink:#e5e2dd;--fomo-writing-muted:#b2ada5;--fomo-writing-rule:#393632;--fomo-writing-tint:#2b2927;--fomo-writing-rail:#252422;--fomo-writing-accent:#d2ccc3;--fomo-writing-selected:#373430;--fomo-writing-popover:#292725;--fomo-writing-shadow:0 12px 36px #0004,0 1px 5px #0002;--fomo-writing-quote:#55504a;--fomo-writing-match:#514b42;--fomo-writing-action-fill:#c6c0b6;--fomo-writing-action-ink:#24211e;
 }
 body.fomo-shell :is(.topbar,.account-row,.tag-heading,.sidebar-bottom,.filter-popover) button:not(.profile):not(.tag-select) svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var(--fomo-radius-control)}
