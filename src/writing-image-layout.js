@@ -7,22 +7,16 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const long=()=>document.body.classList.contains('long-writing');
 const MAX_ROW=6;
 
-// Percentages are stored in the image node. Bytes and captions remain unchanged.
-function fitRow(tr,rowPos,preferredPos=null,preferredWidth=null){
- const row=tr.doc.nodeAt(rowPos);if(!isImageRow(row)||row.childCount<2)return tr;
- const entries=[];row.forEach((node,offset)=>entries.push({node,pos:rowPos+1+offset,width:imageWidth(node.attrs.width)||100}));
- const target=entries.find(entry=>entry.pos===preferredPos);
- if(target&&preferredWidth!==null)target.width=clamp(preferredWidth,10,100-10*(entries.length-1));
- const others=entries.filter(entry=>entry!==target);
- const remaining=100-(target?.width||0),sum=others.reduce((n,entry)=>n+entry.width,0);
- if(sum>remaining){
-  const extra=Math.max(0,remaining-10*others.length);
-  let used=0;
-  for(let i=0;i<others.length;i++){
-   const entry=others[i];entry.width=i===others.length-1?remaining-used:10+Math.floor(extra*entry.width/sum);used+=entry.width;
-  }
- }
- for(const entry of entries)if(entry.node.attrs.width!==entry.width)tr.setNodeMarkup(entry.pos,undefined,{...entry.node.attrs,width:entry.width});
+// The row owns its layout: every picture gets an equal share. The CSS
+// divides the available width after gaps exactly, while integer percentages
+// preserve a portable size in Markdown and when a picture leaves the row.
+function fitRow(tr,rowPos){
+ const row=tr.doc.nodeAt(rowPos);if(!isImageRow(row)||row.childCount<2||row.childCount>10)return tr;
+ const count=row.childCount,base=Math.floor(100/count),remainder=100-base*count;
+ row.forEach((node,offset,index)=>{
+  const width=base+(index<remainder?1:0);
+  if(node.attrs.width!==width)tr.setNodeMarkup(rowPos+1+offset,undefined,{...node.attrs,width});
+ });
  return tr;
 }
 
@@ -75,6 +69,9 @@ export function createImageLayout(element,{editable,commit,source}){
    const at=tr.mapping.map(target.at,1);
    tr.insert(at,state.schema.nodes.paragraph.create(null,sourceNode));inserted=at+1;
   }
+  // Reflow the source row after insertion, not before: changing inline node
+  // markup before resolving the destination can remap an adjacent boundary.
+  if(!whole&&sourceRowPos!==null&&isImageRow(sourceRow)&&sourceRow.childCount>2&&!(target.kind==='side'&&target.row===sourceRowPos))fitRow(tr,tr.mapping.map(sourceRowPos,1));
   if(tr.doc.eq(state.doc))return;
   if(tr.doc.nodeAt(inserted)?.type.name==='memo_image')tr.setSelection(NodeSelection.create(tr.doc,inserted));
   if(commit(tr))view.focus();
@@ -89,8 +86,7 @@ export function createImageLayout(element,{editable,commit,source}){
    if(save&&g.moved&&canEdit()&&g.view.state.doc===g.doc){
     const current=g.view.state.doc.nodeAt(g.position);
     if(current?.type.name==='memo_image'&&current.attrs.width!==g.width){
-     const tr=g.view.state.tr.setNodeMarkup(g.position,undefined,{...current.attrs,width:g.width}),resolved=tr.doc.resolve(g.position);
-     if(resolved.depth&&isImageRow(resolved.parent))fitRow(tr,resolved.before(),g.position,g.width);
+     const tr=g.view.state.tr.setNodeMarkup(g.position,undefined,{...current.attrs,width:g.width});
      commit(tr);
     }
    }
@@ -105,7 +101,7 @@ export function createImageLayout(element,{editable,commit,source}){
   const position=getPos();if(!Number.isInteger(position))return;
   const node=view.state.doc.nodeAt(position);if(node?.type.name!=='memo_image')return;
   const $pos=view.state.doc.resolve(position),rowDom=$pos.depth?view.nodeDOM($pos.before()):null;
-  if(!rowDom||!isImageRow($pos.parent))return;
+  if(!rowDom||!isImageRow($pos.parent)||kind==='resize'&&$pos.parent.childCount>1)return;
   event.preventDefault();event.stopPropagation();
   const control=event.currentTarget,rect=img.getBoundingClientRect(),rowWidth=Math.max(1,rowDom.getBoundingClientRect().width);
   const g={kind,frame,img,view,position,doc:view.state.doc,id:event.pointerId,x:event.clientX,y:event.clientY,control,rowWidth,rect,moved:false,target:null,oldWidth:imageWidth(node.attrs.width)?node.attrs.width+'%':''};
@@ -122,8 +118,7 @@ export function createImageLayout(element,{editable,commit,source}){
   if(g.kind==='resize'){
    // The corner can be dragged on either axis while always preserving aspect ratio.
    const delta=Math.abs(dx)>=Math.abs(dy*g.rect.width/Math.max(1,g.rect.height))?dx:dy*g.rect.width/Math.max(1,g.rect.height);
-   const row=g.doc.resolve(g.position).parent,max=100-10*Math.max(0,row.childCount-1);
-   g.width=clamp(Math.round((g.rect.width+delta)*100/g.rowWidth),10,max);g.frame.dataset.resized='true';g.frame.style.setProperty('--writing-image-width',g.width+'%');
+   g.width=clamp(Math.round((g.rect.width+delta)*100/g.rowWidth),10,100);g.frame.dataset.resized='true';g.frame.style.setProperty('--writing-image-width',g.width+'%');
   }else{
    const scroller=element.closest('.note-window-content')||element;const r=scroller.getBoundingClientRect();
    if(event.clientY<Math.max(0,r.top)+30)scroller.scrollTop-=12;

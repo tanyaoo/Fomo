@@ -141,9 +141,9 @@ if(typeof electron==='string'){
   await pause(100);fs.writeFileSync(path.join(dir,'image-drop-guide.png'),(await compose.webContents.capturePage()).toPNG());
   await mouse('mouseUp',target.x,target.y);
   await wait(()=>ev(compose,'document.querySelector("#composeEditor .writing-image-row")?.querySelectorAll("img.editor-inline-image").length===2'),'image joins row');
-  g=await geom();assert.ok(Math.abs(g[0].y-g[1].y)<2&&g[1].x>g[0].x+g[0].w,JSON.stringify(g));
+  g=await geom();assert.ok(Math.abs(g[0].y-g[1].y)<2&&g[1].x>g[0].x+g[0].w&&Math.abs(g[0].w-g[1].w)<1&&Math.abs(g[0].h-g[1].h)<1&&Math.abs(g[0].w+g[1].w+12-g[0].rowW)<2,JSON.stringify(g));
   const rowHtml=await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML()');
-  assert.match(rowHtml,/<p><img[^>]*data-image-width="\d+"[^>]*><img[^>]*data-image-width="\d+"[^>]*><\/p>/);
+  assert.match(rowHtml,/<p><img[^>]*data-image-width="50"[^>]*><img[^>]*data-image-width="50"[^>]*><\/p>/);
   assert.ok(!await ev(compose,'!!document.querySelector(".writing-image-drop-indicator")'));
   await mouse('mouseMove',10,12);await pause(160);fs.writeFileSync(path.join(dir,'image-layout-row.png'),(await compose.webContents.capturePage()).toPNG());
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.command("undo")');
@@ -182,6 +182,21 @@ if(typeof electron==='string'){
   let reopened;await wait(async()=>{for(const candidate of BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes('/note.html'))){if(await ev(candidate,'document.querySelector("#noteEditor")?.memoEditor?.getText().includes("布局前")')){reopened=candidate;return true;}}return false;},'reopen saved layout in actual note window');
   const reopenedLayout=await ev(reopened,'(()=>{const e=document.querySelector("#noteEditor"),frames=[...e.querySelectorAll(".writing-image-frame")];return {html:e.memoEditor.getHTML(),count:frames.length,rows:e.querySelectorAll(".writing-image-row").length,src:frames.map(f=>f.querySelector("img").src)}})()');
   assert.equal(reopenedLayout.rows,1);assert.equal(reopenedLayout.count,2);assert.deepEqual(reopenedLayout.src,fixtures);assert.match(reopenedLayout.html,/alt="说明1"/);assert.match(reopenedLayout.html,/alt="说明2"/);
+  // Even older rows with unequal stored percentages render as equal-width columns,
+  // including when three/four pictures must fit a narrow document.
+  const fitExpression=`(()=>{const root=document.querySelector("#noteEditor"),row=root.querySelector(".writing-image-row"),rr=row.getBoundingClientRect(),images=[...row.querySelectorAll("img.editor-inline-image")].map(i=>{const r=i.getBoundingClientRect();return {x:r.x,right:r.right,w:r.width,h:r.height,ratio:i.naturalWidth/i.naturalHeight}});return {width:rr.width,left:rr.left,right:rr.right,images,handles:[...row.querySelectorAll(".writing-image-resize")].every(h=>getComputedStyle(h).display==="none")}})()`;
+  const assertFit=(result,count)=>{assert.equal(result.images.length,count);assert.ok(result.handles);assert.ok(Math.abs(result.images[0].x-result.left)<2);assert.ok(Math.abs(result.images.at(-1).right-result.right)<2);for(const img of result.images){assert.ok(Math.abs(img.w-result.images[0].w)<1,JSON.stringify(result));assert.ok(Math.abs(img.w/img.h-img.ratio)<.03,JSON.stringify(result));}assert.ok(Math.abs(result.images.reduce((sum,img)=>sum+img.w,0)+12*(count-1)-result.width)<2,JSON.stringify(result));};
+  assertFit(await ev(reopened,fitExpression),2);
+  // The test uses the same available image references twice only in the isolated
+  // editor. Source bytes are not altered, and the original saved doc is untouched.
+  for(const count of [3,4]){
+   await ev(reopened,`(()=>{const e=document.querySelector("#noteEditor").memoEditor;e.setHTML("<p>"+Array.from({length:${count}},(_,i)=>'<img data-image-index="'+(i%2)+'" data-image-width="'+(i===0?75:15)+'">').join("")+"</p>")})()`);
+   await wait(()=>ev(reopened,`document.querySelectorAll("#noteEditor .writing-image-row img.editor-inline-image").length===${count}&&[...document.querySelectorAll("#noteEditor .writing-image-row img.editor-inline-image")].every(i=>i.naturalWidth>0)`),'legacy row images decoded');
+   for(const size of [380,1000]){reopened.setContentSize(size,760);await pause(120);assertFit(await ev(reopened,fitExpression),count);}
+  }
+  await ev(reopened,'document.querySelector("#noteEditor").memoEditor.setHTML('+JSON.stringify(reopenedLayout.html)+')');
+  assertFit(await ev(reopened,fitExpression),2);
+  console.log('PASS: equal-width two, three and four image rows fill narrow and wide document widths after gutters, preserve aspect ratio, and hide grouped resize handles');
   console.log('PASS: hover caption, real corner resize, both drop guides, Escape cancellation, same-row position, undo/redo, independent captions, Markdown round trip, saved/reopened original bytes');
   remote.download=actualDownload;for(const address of ['127.0.0.1','10.0.1.2','169.254.169.254','192.168.1.2','::1'])assert.equal(remote.publicIPv4(address),false);
   await assert.rejects(actualDownload('http://127.0.0.1/picture.png'));await assert.rejects(actualDownload('file:///C:/example.png'));await assert.rejects(actualDownload('https://name:password@example.com/image.png'));

@@ -1066,7 +1066,8 @@ body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame{
  position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%;width:var(--writing-image-width,auto);vertical-align:top;line-height:normal
 }
 body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true]{flex-basis:var(--writing-image-width)}
-body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame{min-width:0;flex-shrink:1}
+/* A row automatically distributes its available width, excluding the gutter. */
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame{min-width:0;flex:1 1 0;flex-basis:0;width:0}
 body.long-writing .writing-image-media{display:block;position:relative;min-width:0;max-width:100%;line-height:0}
 body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame :is(.editor-inline-image,.note-inline-image){display:block!important;margin:0;max-width:100%;height:auto;object-fit:contain}
 body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true] :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none}
@@ -1096,3 +1097,6 @@ body:not(.long-writing) #noteContent .writing-image-frame{display:contents}
 body.long-writing .structured-editor[contenteditable=false] .writing-image-resize{display:none!important}
 body.long-writing .structured-editor[contenteditable=false] .writing-caption-slot:has(.writing-caption-edit[data-empty=true]){display:none!important}
 body.long-writing .structured-editor[contenteditable=false] .writing-image-frame .editor-inline-image{cursor:zoom-in}
+
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none;height:auto}
+body.long-writing .structured-editor .writing-image-row .writing-image-resize{display:none!important}
