@@ -678,14 +678,6 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell .bulk-tag-preview:empty {display:none}
 .fomo-shell .bulk-tag-preview p {margin:4px 0;overflow-wrap:anywhere}
 .fomo-shell .memo-selection input {accent-color:var(--green);width:16px;height:16px;cursor:pointer}
-.fomo-shell .lightbox-stage {position:relative;height:calc(82dvh - 64px);min-height:220px;max-height:calc(92dvh - 96px);overflow:auto;overscroll-behavior:contain;touch-action:none;cursor:grab;user-select:none}
-.fomo-shell .lightbox-stage.is-dragging {cursor:grabbing}
-.fomo-shell #lightboxImage {height:auto;flex-shrink:0;user-select:none;-webkit-user-drag:none}
-.fomo-shell #lightboxImage[hidden] {display:none}
-.fomo-shell #lightboxStatus {margin:32px 16px;color:#aaa;font-size:13px}
-.fomo-shell #lightboxStatus:empty {display:none}
-.fomo-shell #lightboxScale {min-width:40px;font-size:12px;text-align:center;color:#aaa;font-variant-numeric:tabular-nums}
-@media(max-width:520px){.fomo-shell .lightbox-bar {gap:2px;padding:6px}.fomo-shell .lightbox-bar button {min-width:28px;padding:0 5px}.fomo-shell #lightboxCount {min-width:36px}.fomo-shell #lightboxScale {min-width:36px}}
 .fomo-shell #dialogDiscardPrompt {position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:#0005;border-radius:inherit}
 .fomo-shell #dialogDiscardPrompt section {width:min(360px,100%);padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 12px 40px #0003}
 .fomo-shell #dialogDiscardPrompt h3 {margin:0 0 12px;font-size:16px;font-weight:600}
@@ -1060,12 +1052,4 @@ body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var
 @media(prefers-reduced-motion:reduce){.fomo-shell #dialog .settings-row input[type=checkbox],.fomo-shell #dialog .settings-row input[type=checkbox]::after{transition:none!important}}
 
 /* Shared image preview for editing and independent note windows. */
-.writing-image-preview{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:none;background:#161718;color:#eee;overflow:hidden;z-index:1000}
-.writing-image-preview::backdrop{background:#161718}
-.writing-image-preview-stage{position:absolute;inset:0;overflow:auto;display:grid;align-content:safe center;justify-content:safe center;box-sizing:border-box;padding:24px 24px 70px}
-.writing-image-preview-stage>img{display:block;max-width:none!important;max-height:none!important;height:auto;object-fit:contain;cursor:zoom-in;user-select:none}
-.writing-image-preview-controls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 24px);padding:6px;border:1px solid #ffffff26;border-radius:10px;background:#252628f2;box-shadow:0 4px 16px #0004}
-.writing-image-preview-controls button{min-width:32px;min-height:32px;padding:4px 10px;border:0;border-radius:6px;background:transparent;color:#eee;font:12px/1.4 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.writing-image-preview-controls button:hover,.writing-image-preview-controls button:focus-visible{background:#ffffff20;outline:none}
-.writing-image-preview-controls button[data-close]{font-size:19px}
 .structured-editor .editor-inline-image{cursor:zoom-in}

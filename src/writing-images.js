@@ -55,30 +55,13 @@ export async function prepareClipboardImages({html,text,files,fetchImage,baseInd
  const clean=window.MemoMarkup.clean(template.innerHTML,{images:true,tables});
  return {html:clean,sources,failed,notionMissing};
 }
-let viewer=null;
-export function previewWritingImage(src,origin=document.activeElement){
+export function previewWritingImage(src,origin=document.activeElement,selectedImage=null){
  if(!src)return false;
- if(!viewer){
-  const dialog=document.createElement('dialog');dialog.className='writing-image-preview';dialog.setAttribute('aria-label','图片预览');
-  dialog.innerHTML='<div class="writing-image-preview-stage"><img alt="图片预览"></div><div class="writing-image-preview-controls"><button type="button" data-zoom="-1" aria-label="缩小">−</button><button type="button" data-fit aria-label="适应窗口">适应窗口</button><button type="button" data-zoom="1" aria-label="放大">+</button><button type="button" data-actual aria-label="原始大小">100%</button><button type="button" data-close aria-label="关闭预览">×</button></div>';
-  document.body.append(dialog);
-  const img=dialog.querySelector('img'),stage=dialog.querySelector('.writing-image-preview-stage');let scale=1,restoring=null;
-  const fit=()=>Math.min(1,Math.max(80,stage.clientWidth-48)/(img.naturalWidth||1),Math.max(80,stage.clientHeight-48)/(img.naturalHeight||1));
-  const render=()=>{if(img.naturalWidth)img.style.width=Math.round(img.naturalWidth*fit()*scale)+'px';};
-  const zoom=value=>{scale=Math.min(16,Math.max(.25,value));render();};
-  img.onload=()=>{zoom(1);stage.scrollTo(0,0);};
-  img.onerror=()=>{img.removeAttribute('src');img.alt='图片无法加载';};
-  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.querySelector('[data-fit]').onclick=()=>{zoom(1);stage.scrollTo(0,0);};
-  dialog.querySelector('[data-actual]').onclick=()=>zoom(1/fit());
-  dialog.querySelectorAll('[data-zoom]').forEach(button=>button.onclick=()=>zoom(scale*Math.pow(1.25,Number(button.dataset.zoom))));
-  stage.addEventListener('wheel',event=>{event.preventDefault();zoom(scale*Math.exp(-event.deltaY*.0015));},{passive:false});
-  img.ondblclick=()=>zoom(scale===1?1/fit():1);
-  stage.onclick=event=>{if(event.target===stage)dialog.close();};
-  dialog.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='+'||event.key==='='){event.preventDefault();zoom(scale*1.25);}else if(event.key==='-'){event.preventDefault();zoom(scale/1.25);}else if(event.key==='0'){event.preventDefault();zoom(1);}});
-  dialog.addEventListener('close',()=>{img.removeAttribute('src');if(restoring?.isConnected)restoring.focus({preventScroll:true});restoring=null;});
-  window.addEventListener('resize',()=>{if(dialog.open)render();});
-  viewer={show(value,focus){restoring=focus;img.alt='图片预览';img.src=value;scale=1;if(!dialog.open)dialog.showModal();render();dialog.querySelector('[data-close]').focus({preventScroll:true});}};
- }
- viewer.show(src,origin);return true;
+ const pictures=origin?.querySelectorAll?.('img.editor-inline-image,img.note-inline-image')||[];
+ const ready=[...pictures].filter(image=>image.getAttribute('src'));
+ const sources=ready.map(image=>image.getAttribute('src'));
+ const index=selectedImage?ready.indexOf(selectedImage):sources.indexOf(src);
+ const scroller=origin?.closest?.('.note-window-content')||origin;
+ window.MemoLightbox?.open(index>=0?sources:[src],Math.max(index,0),origin,scroller);
+ return true;
 }

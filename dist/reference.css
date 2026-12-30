@@ -325,19 +325,6 @@
 .fomo-shell .memo-day:first-child {margin-top:2px}
 .fomo-shell .memo-day i {flex:1;height:1px;background:var(--line)}
 .fomo-shell .empty-actions {display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px}
-.fomo-shell #lightbox {width:min(94vw,1100px);max-width:calc(100vw - 20px);max-height:92dvh;padding:0;border:0;border-radius:12px;background:#141414;overflow:hidden;color:#eee}
-.fomo-shell #lightbox::backdrop {background:#000b;backdrop-filter:blur(4px)}
-.fomo-shell .lightbox-bar {display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:8px 10px;background:#1d1d1d;color:#ddd;font-size:12px}
-.fomo-shell .lightbox-bar button {min-width:32px;height:32px;padding:0 8px;border-radius:6px;color:#ddd;font-size:15px;flex-shrink:0}
-.fomo-shell .lightbox-bar button:hover {background:#333;color:#fff}
-.fomo-shell .lightbox-bar button:focus-visible {outline:2px solid #6ee7a8;outline-offset:2px;border-radius:6px}
-.fomo-shell .lightbox-bar button:disabled {opacity:.35}
-.fomo-shell .lightbox-bar #closeLightbox {position:static;right:auto;top:auto;background:transparent;border-radius:6px;padding:0 8px}
-.fomo-shell .lightbox-bar #closeLightbox svg {width:15px;height:15px;fill:currentColor;stroke:none}
-.fomo-shell .lightbox-spacer {flex:1;min-width:8px}
-.fomo-shell #lightboxCount {min-width:54px;text-align:center;color:#aaa;font-variant-numeric:tabular-nums}
-.fomo-shell .lightbox-stage {min-height:50dvh;max-height:calc(92dvh - 48px);overflow:auto;display:block;text-align:center;background:#0d0d0d;padding:10px}
-.fomo-shell #lightboxImage {display:block;width:100%;height:auto;max-width:none;max-height:none;object-fit:contain;transform-origin:top center;margin:0 auto}
 @media (max-width:780px) {
  .fomo-shell .tag-select .count {opacity:1}
 }

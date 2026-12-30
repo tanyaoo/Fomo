@@ -318,7 +318,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     finally{saving=false;memoEditor.setEditable(editing);syncEditControls();}
   }
   $('#editNoteHere').onclick=()=>startEditing();
-  $('#noteContent').ondblclick=event=>{const image=event.target.closest('img.note-inline-image');if(image){event.preventDefault();event.stopPropagation();previewWritingImage(image.src,$('#noteContent'));return;}if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
+  $('#noteContent').ondblclick=event=>{const image=event.target.closest('img.note-inline-image');if(image){event.preventDefault();event.stopPropagation();previewWritingImage(image.src,$('#noteContent'),image);return;}if(event.target.closest('a,button,input,textarea'))return;startEditing(textblockPosition(event,$('#noteContent')));};
   $('#noteContent').onclick=event=>{const link=event.target.closest('a[data-memo-id]');if(link){event.preventDefault();open(link.dataset.memoId);}};
   $('#floatNote').onclick=async()=>{try{await window.memoNote.setFloating(!floating);await load();}catch(error){$('#noteWindowStatus').textContent=error.message;}};
   let longMode=false;

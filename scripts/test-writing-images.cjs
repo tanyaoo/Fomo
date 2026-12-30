@@ -26,6 +26,15 @@ if(typeof electron==='string'){
   assert.equal(await ev(main,'document.querySelector("#editor").memoEditor.getImageIndexes().length'),0);
   await ev(main,'document.querySelector("#editor").memoEditor.command("redo")');
   assert.equal(await ev(main,'document.querySelector("#editor").memoEditor.getImageIndexes().length'),1);
+  // The note-card viewer and both writing windows use one shared modal and style.
+  const viewerStyle=()=>{const d=document.querySelector('#lightbox'),stage=d.querySelector('.lightbox-stage'),bar=d.querySelector('.lightbox-bar');return {bg:getComputedStyle(d).backgroundColor,backdrop:getComputedStyle(d,'::backdrop').backgroundColor,stage:getComputedStyle(stage).backgroundColor,padding:getComputedStyle(stage).padding,bar:getComputedStyle(bar).backgroundColor,radius:getComputedStyle(bar).borderRadius,height:getComputedStyle(bar).height}};
+  const styleExpression='('+viewerStyle.toString()+')()';
+  await ev(main,'document.querySelector("#editor .editor-inline-image").dispatchEvent(new MouseEvent("dblclick",{bubbles:true,cancelable:true}))');
+  await wait(()=>ev(main,'document.querySelector("#lightbox[open] #lightboxImage")?.naturalWidth===1'),'main shared preview');
+  const mainStyle=await ev(main,styleExpression);
+  assert.equal(mainStyle.bg,'rgba(0, 0, 0, 0)');assert.equal(mainStyle.stage,'rgba(0, 0, 0, 0.58)');assert.equal(mainStyle.backdrop,'rgba(0, 0, 0, 0)');
+  await ev(main,'document.querySelector("#lightbox .lightbox-stage").click()');
+  await wait(()=>ev(main,'!document.querySelector("#lightbox").open'),'main preview closes');
   // Capture internal mixed copy without touching the user's system clipboard.
   const copied=await ev(main,'(()=>{const e=document.querySelector("#editor"),data=new DataTransfer();e.memoEditor.selectAll();e.dispatchEvent(new ClipboardEvent("copy",{clipboardData:data,bubbles:true,cancelable:true}));return data.getData("text/html")})()');
   assert.ok(copied.includes('data:image/gif')&&!copied.includes('data-image-index'),copied);
@@ -68,6 +77,11 @@ if(typeof electron==='string'){
   await paste(note,'#noteEditor','','',true);
   await wait(()=>ev(note,'document.querySelector("#noteEditor").memoEditor.getImageIndexes().length===1'),'replace attachment marker by actual image');
   assert.match(await ev(note,'document.querySelector("#noteEditor").memoEditor.getHTML()'),/^<p>前文<\/p><p><img data-image-index="\d+"[^>]*><\/p><p>后文<\/p>$/);
+  await ev(note,'document.querySelector("#noteEditor .editor-inline-image").dispatchEvent(new MouseEvent("dblclick",{bubbles:true,cancelable:true}))');
+  await wait(()=>ev(note,'document.querySelector("#lightbox[open] #lightboxImage")?.naturalWidth===1'),'note shared preview');
+  assert.deepEqual(await ev(note,styleExpression),mainStyle);
+  await ev(note,'document.querySelector("#lightbox .lightbox-stage").click()');
+  await wait(()=>ev(note,'!document.querySelector("#lightbox").open'),'note preview closes');
   assert.ok(tray);tray.emit('click');const compose=await host('compose');await wait(()=>ev(compose,'document.querySelector("#composeEditor")?.getAttribute("contenteditable")==="true"'),'compose editable');
   await ev(compose,'document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'long mode');
   const graphic=await ev(compose,'(()=>{const c=document.createElement("canvas");c.width=1200;c.height=600;const x=c.getContext("2d");x.fillStyle="#f8f8f8";x.fillRect(0,0,1200,600);x.strokeStyle="#39754e";x.lineWidth=5;x.beginPath();x.moveTo(40,480);x.lineTo(320,300);x.lineTo(600,410);x.lineTo(1150,100);x.stroke();return c.toDataURL()})()');
@@ -81,12 +95,22 @@ if(typeof electron==='string'){
   assert.equal(await ev(compose,'document.querySelector(".writing-caption-edit").textContent'),'示例图表说明');
   await pause(100);fs.writeFileSync(path.join(dir,'caption.png'),(await compose.webContents.capturePage()).toPNG());
   await ev(compose,'document.querySelector(".editor-inline-image").dispatchEvent(new MouseEvent("dblclick",{bubbles:true,cancelable:true}))');
-  await wait(()=>ev(compose,'document.querySelector(".writing-image-preview[open] img")?.naturalWidth===1200'),'preview loaded');
-  const before=await ev(compose,'parseFloat(document.querySelector(".writing-image-preview[open] img").style.width)');
-  await ev(compose,'document.querySelectorAll(".writing-image-preview[open] [data-zoom]")[1].click()');
-  assert.ok(await ev(compose,'parseFloat(document.querySelector(".writing-image-preview[open] img").style.width)')>before);
+  await wait(()=>ev(compose,'document.querySelector("#lightbox[open] #lightboxImage")?.naturalWidth===1200'),'preview loaded');
+  const before=await ev(compose,'parseFloat(document.querySelector("#lightbox[open] #lightboxImage").style.width)');
+  await ev(compose,'document.querySelector("#lightbox[open] #lightboxZoomIn").click()');
+  await wait(async()=>await ev(compose,'parseFloat(document.querySelector("#lightbox[open] #lightboxImage").style.width)')>before,'shared animated zoom');
+  assert.deepEqual(await ev(compose,styleExpression),mainStyle);
+  await ev(compose,'document.querySelector("#lightboxReset").click();document.querySelector("#lightboxImage").dispatchEvent(new PointerEvent("pointerenter",{bubbles:true}))');
+  await pause(250);fs.writeFileSync(path.join(dir,'shared-preview-light.png'),(await compose.webContents.capturePage()).toPNG());
+  await ev(compose,'document.body.classList.add("dark")');
+  assert.deepEqual(await ev(compose,styleExpression),mainStyle);
+  await pause(150);fs.writeFileSync(path.join(dir,'shared-preview-dark.png'),(await compose.webContents.capturePage()).toPNG());
+  await ev(compose,'document.body.classList.remove("dark")');
   await pause(100);fs.writeFileSync(path.join(dir,'preview.png'),(await compose.webContents.capturePage()).toPNG());
-  await ev(compose,'document.querySelector(".writing-image-preview[open] [data-close]").click()');
+  compose.focus();await pause(150);
+  compose.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});compose.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+  await wait(()=>!compose.isDestroyed()&&ev(compose,'!document.querySelector("#lightbox").open'),'Escape closes only the preview');
+  assert.ok(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML().includes("示例图表说明")'));
   await ev(compose,'document.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}))');
   await wait(()=>{const state=JSON.parse(fs.readFileSync(path.join(dir,'data/state.json'),'utf8'));return state.memos.some(m=>m.content.includes('图表前')&&m.images[0]===graphic&&m.html.includes('alt="示例图表说明"'));},'caption and image saved');
   remote.download=actualDownload;for(const address of ['127.0.0.1','10.0.1.2','169.254.169.254','192.168.1.2','::1'])assert.equal(remote.publicIPv4(address),false);
