@@ -1,7 +1,8 @@
 import katex from 'katex';
 import {load,JSON_SCHEMA} from 'js-yaml';
+import {bindImageRatio} from './writing-images.js';
 
-export const kinds={caption:'图片说明',footnote:'脚注',linkref:'链接引用',math:'公式块',yaml:'YAML Front Matter',toc:'内容目录'};
+export const kinds={caption:'图片说明',footnote:'脚注',linkref:'链接引用',math:'公式块',inlineMath:'行内公式',yaml:'YAML Front Matter',toc:'内容目录'};
 
 export const blockSpec={
   group:'block',atom:true,attrs:{kind:{},body:{default:''}},
@@ -18,10 +19,17 @@ export const footnoteSpec={
   toDOM:node=>['span',{'data-writing-footnote':node.attrs.label,'data-body':node.attrs.body},'['+node.attrs.label+']']
 };
 
+export const inlineMathSpec={
+  inline:true,group:'inline',atom:true,selectable:true,marks:'',attrs:{body:{}},
+  parseDOM:[{tag:'span[data-writing-inline-math]',getAttrs:dom=>dom.textContent.length<=30000?{body:dom.textContent}:false}],
+  toDOM:node=>['span',{'data-writing-inline-math':'true'},node.attrs.body],
+  leafText:node=>node.attrs.body
+};
+
 export function validateStructure(kind,body){
-  if(kind==='math'){
+  if(kind==='math'||kind==='inlineMath'){
     if(/^\s*\$\$\s*$/m.test(body))throw Error('请输入公式内容，外围无需添加 $$');
-    formula(body);
+    formula(body,kind!=='inlineMath');
   }
   if(kind==='yaml'){
     if(/^\s*(?:---|\.\.\.)\s*$/m.test(body))throw Error('请输入 YAML 内容，外围分隔线由编辑器添加');
@@ -30,10 +38,14 @@ export function validateStructure(kind,body){
   }
 }
 
-function formula(body){
-  return katex.renderToString(body,{displayMode:true,output:'mathml',trust:false,maxExpand:300,maxSize:20});
+function formula(body,displayMode=true){
+  return katex.renderToString(body,{displayMode,output:'mathml',trust:false,maxExpand:300,maxSize:20});
 }
 
+export function paintInlineMath(dom,body){
+  dom.replaceChildren();dom.classList.add('writing-inline-math');dom.title=body;
+  try{dom.innerHTML=formula(body,false);}catch{dom.textContent=body;}
+}
 export function paintBlock(dom,kind,body,headings=[],edit){
   dom.replaceChildren();
   dom.className='writing-structure writing-structure-'+kind;
@@ -62,14 +74,25 @@ export function paintBlock(dom,kind,body,headings=[],edit){
 }
 
 export function renderReadingStructures(root){
- for(const image of root.querySelectorAll('img[data-image-index][alt]')){
-  const caption=image.getAttribute('alt');if(!caption)continue;
-  const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;image.after(label);
+ for(const paragraph of root.querySelectorAll('p')){
+  const pictures=[...paragraph.children].filter(node=>node.matches('img[data-image-index]'));
+  if(!pictures.length||paragraph.textContent.trim()||pictures.length!==paragraph.children.length)continue;
+  paragraph.classList.add('image-paragraph');if(pictures.length>1)paragraph.classList.add('writing-image-row');
+  for(const image of pictures){
+   const frame=document.createElement('span');frame.className='writing-image-frame writing-reading-image';const width=image.dataset.imageWidth;
+   if(/^(?:[1-9][0-9]|100)$/.test(width||'')){frame.dataset.resized='true';frame.style.setProperty('--writing-image-width',width+'%');}
+   image.before(frame);frame.append(image);bindImageRatio(frame,image);
+   const caption=image.getAttribute('alt');if(caption){const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;frame.append(label);}
+  }
+ }
+ for(const image of root.querySelectorAll('img[data-image-index][alt]:not(.writing-image-frame img)')){
+  const caption=image.getAttribute('alt');if(!caption)continue;const label=document.createElement('span');label.className='writing-image-caption';label.textContent=caption;image.after(label);
  }
   const headings=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>({
     text:h.textContent,level:Number(h.tagName[1]),go:()=>h.scrollIntoView({block:'start'})
   }));
   for(const dom of root.querySelectorAll('[data-writing-block]'))paintBlock(dom,dom.dataset.writingBlock,dom.textContent,headings);
+  for(const dom of root.querySelectorAll('[data-writing-inline-math]'))paintInlineMath(dom,dom.textContent);
   for(const dom of root.querySelectorAll('[data-writing-footnote]')){
     const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('span');
     details.className='writing-footnote-reading';summary.textContent=dom.textContent;body.textContent=dom.dataset.body;
@@ -98,12 +121,12 @@ export function structureDialog(kind,initial,apply,close){
   dialog.setAttribute('aria-label',kinds[kind]);
   dialog.innerHTML='<form><label><span></span></label><p role="status"></p><div><button type="button">取消</button><button type="submit" class="primary-button">确定</button></div></form>';
   const label=dialog.querySelector('label'),field=document.createElement(kind==='linkref'?'input':'textarea');
-  label.firstChild.textContent={caption:'图片说明',footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',yaml:'YAML 内容'}[kind];
+  label.firstChild.textContent={caption:'图片说明',footnote:'脚注内容',linkref:'链接地址',math:'LaTeX 公式',inlineMath:'LaTeX 行内公式',yaml:'YAML 内容'}[kind];
   field.value=initial.body||'';field.maxLength=30000;label.append(field);
-  if(kind==='math'){
+  if(kind==='math'||kind==='inlineMath'){
     field.placeholder='例如 x^2 + y^2 = z^2';
     const preview=document.createElement('div');preview.className='writing-inline-preview';preview.setAttribute('aria-label','公式预览');label.after(preview);
-    field.oninput=()=>{try{validateStructure('math',field.value);paintBlock(preview,'math',field.value);preview.classList.add('writing-inline-preview');dialog.querySelector('[role=status]').textContent='';}catch(error){preview.textContent='';dialog.querySelector('[role=status]').textContent=error.message;}};
+    field.oninput=()=>{try{validateStructure(kind,field.value);if(kind==='inlineMath')paintInlineMath(preview,field.value);else paintBlock(preview,'math',field.value);preview.classList.add('writing-inline-preview');dialog.querySelector('[role=status]').textContent='';}catch(error){preview.textContent='';dialog.querySelector('[role=status]').textContent=error.message;}};
     field.oninput();
   }
   let linkText;
@@ -129,7 +152,7 @@ export function structureDialog(kind,initial,apply,close){
 
 
 let closeInlineEditor;
-export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,onClose,suggestions=[],preview}){
+export function editWritingField(anchor,{label,value,multiline=true,maxLength=30000,apply,remove,onClose,suggestions=[],preview,anchorRect}){
   if(!anchor?.isConnected)return false;
   closeInlineEditor?.(false);
   const form=document.createElement('form');
@@ -161,7 +184,7 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   const scroller=anchor.closest('.note-window-content,#composeEditor');
   const place=()=>{
     if(!anchor.isConnected){close(false);return;}
-    const rect=anchor.getBoundingClientRect();
+    let rect=anchor.getBoundingClientRect();try{rect=anchorRect?.()||rect;}catch{}
     const {width,height}=form.getBoundingClientRect();
     form.style.left=Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px';
     const below=Math.min(rect.bottom,innerHeight)+6;
@@ -193,6 +216,11 @@ export function editWritingField(anchor,{label,value,multiline=true,maxLength=30
   scroller?.addEventListener('scroll',place,{passive:true});
   window.addEventListener('keydown',onKey,true);
   form.querySelector('button').onclick=()=>close();
+  if(remove){
+    const button=document.createElement('button');button.type='button';button.className='writing-comment-delete';button.dataset.removeComment='true';button.textContent='删除批注';
+    form.querySelector('div:last-child').prepend(button);
+    button.onclick=()=>{try{if(!remove())throw Error('无法删除当前批注，请重新选择');close();}catch(error){feedback.textContent=error.message;place();}};
+  }
   form.onsubmit=event=>{
     event.preventDefault();
     try{

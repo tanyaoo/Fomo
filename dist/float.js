@@ -28,7 +28,7 @@
     if(!has){const p=document.createElement('p');p.id='empty';p.textContent='浮窗里还没有笔记';$('#cards').append(p);}
     $('#status').textContent='';
   }
-  async function load(){try{current=await api.read();render();}catch(error){console.error(error);}}
+  async function load(){try{current=await api.read();window.MemoAccent?.apply(current.accentTheme);render();}catch(error){console.error(error);}}
   $('#expand').onclick=()=>api.expand().catch(error=>console.error(error));
   $('#copy').onclick=()=>api.copy().then(()=>status('已复制全部 ' + current.items.length + ' 条笔记')).catch(error=>status(error.message));
   $('#undo').onclick=()=>api.restore().then(count=>{hideUndo();if(count)status('撤销成功');}).catch(error=>status(error.message));

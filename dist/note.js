@@ -1,4 +1,17 @@
 (() => {
+  // src/writing-images.js
+  var MB = 1024 * 1024;
+  function previewWritingImage(src, origin = document.activeElement, selectedImage = null) {
+    if (!src) return false;
+    const pictures = origin?.querySelectorAll?.("img.editor-inline-image,img.note-inline-image") || [];
+    const ready = [...pictures].filter((image) => image.getAttribute("src"));
+    const sources = ready.map((image) => image.getAttribute("src"));
+    const index = selectedImage ? ready.indexOf(selectedImage) : sources.indexOf(src);
+    const scroller = origin?.closest?.(".note-window-content") || origin;
+    window.MemoLightbox?.open(index >= 0 ? sources : [src], Math.max(index, 0), origin, scroller);
+    return true;
+  }
+
   // src/writing-navigation.js
   function createReadingSearch(root, scroller) {
     let query = "", caseSensitive = false, matches = [], active = -1, truncated = false;
@@ -183,6 +196,7 @@
   // src/display-preferences.js
   function applyDisplayPreferences(value) {
     const p = window.MemoCore.displayPreferences(value), body = document.body;
+    window.MemoAccent?.apply(p.accentTheme);
     const local = p.font.startsWith("local:") ? p.font.slice(6) : "";
     const pingfang = /^PingFang SC (Thin|Ultralight|Light|Regular|Medium|Semibold)$/i.exec(local), weights = { thin: 200, ultralight: 100, light: 300, regular: 400, medium: 500, semibold: 600 };
     const fonts = { default: "var(--fl-font-memo)", harmony: '"Fomo HarmonyOS Sans","HarmonyOS Sans SC","Microsoft YaHei",sans-serif', "source-han": '"Fomo Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Microsoft YaHei",sans-serif', system: '-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif', serif: '"Songti SC","SimSun",serif' };
@@ -229,11 +243,13 @@
     const $ = (selector) => document.querySelector(selector);
     let lastOpenedId, transferredRefs, promote = false, floating = false, activeTheme = "light", loadRevision = 0, currentMemo = null, editing = false, saving = false, reading = false, editRevision = 0, editImages = [], dirty = false;
     let draftReady = false, draftTimer = null, draftWrites = Promise.resolve(), draftError = null, lastDraft = null, draftRevision = 0;
+    let materialIds = [];
+    const materialMatch = () => JSON.stringify(materialIds) === JSON.stringify(currentMemo?.materialIds || []);
     let savedStatusTimer, previewReloading = false, autoTimer = null, autoBlocked = false, autoPending = null, autoSaving = false;
     async function leaveWriting() {
       if (!editing || !dirty) return true;
       const document2 = MemoEditor.imageDocument(memoEditor, editImages);
-      if (!promote && memoEditor.getText().trim() === currentMemo.content.trim() && document2.html === currentMemo.html && JSON.stringify(document2.images) === JSON.stringify(currentMemo.images)) {
+      if (!promote && memoEditor.getText().trim() === currentMemo.content.trim() && document2.html === currentMemo.html && JSON.stringify(document2.images) === JSON.stringify(currentMemo.images) && materialMatch()) {
         clearTimeout(draftTimer);
         await draftWrites;
         if (lastDraft && !await window.memoNote.discardDraft(lastDraft)) throw Error("\u6062\u590D\u8BB0\u5F55\u5DF2\u53D8\u5316");
@@ -267,7 +283,7 @@
       clearTimeout(draftTimer);
       draftTimer = null;
       if (!editing || !dirty || !draftReady) return;
-      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
+      const revision = draftRevision, doc = MemoEditor.imageDocument(memoEditor, editImages), value = { base: currentMemo, references: transferredRefs, materialIds: [...materialIds], ...promote ? { promote: true } : {}, content: memoEditor.getText(), html: doc.html, images: doc.images, selection: memoEditor.getSelection(), scrollTop: noteScroller.scrollTop, longMode };
       value.edit = memoEditor.editContext();
       if (longMode) value.viewport = $("#noteEditor").writingViewport.capture();
       draftWrites = draftWrites.then(() => window.memoNote.writeDraft(value)).then((saved) => {
@@ -293,6 +309,7 @@
       if (draftError) throw draftError;
     }
     async function requestClose() {
+      if (document.activeElement?.matches(".writing-caption-input")) document.activeElement.blur();
       if (autoPending) await autoPending;
       if (saving || reading) return;
       if ($("#noteEditor").writingFiles && !await $("#noteEditor").writingFiles.leave()) return;
@@ -326,7 +343,7 @@
         }
       });
     }
-    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { preserveTablesOnPaste: true, imageSource: (index) => editImages[index] || "", onMessage: (message) => {
+    const memoEditor = window.MemoEditor?.create($("#noteEditor"), { preserveTablesOnPaste: true, imageSource: (index) => editImages[index] || "", imageCollection: () => editImages, canPasteImages: () => editing && !saving && !reading && draftReady, onMessage: (message) => {
       $("#noteWindowStatus").textContent = message;
     }, onFiles: (files) => addImages(files), onChange: () => {
       if (editing) {
@@ -375,7 +392,18 @@
       const value = owner[key];
       return typeof value === "function" ? value.bind(owner) : value;
     } });
-    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
+    const formatting = MemoEditor.createFormatMenu($("#noteEditor"), memoEditor, { getImages: () => editImages, documentKey: () => currentMemo?.id || null, getSourceDocumentId: () => inFile() ? null : currentMemo?.id, getMaterialIds: () => materialIds, setMaterialIds: (ids) => {
+      if (inFile() || !currentMemo || saving || reading) return false;
+      if (!editing) startEditing();
+      if (!editing) return false;
+      materialIds = MemoCore.materialIds(ids, currentMemo.id);
+      dirty = true;
+      draftRevision++;
+      syncNativeState();
+      setNoteSaveStatus("unsaved");
+      scheduleDraft();
+      return true;
+    }, getDocument: () => editing ? MemoEditor.imageDocument(memoEditor, editImages) : { html: currentMemo.html || MemoEditor.plainHTML(currentMemo.content), images: currentMemo.images, title: longDocumentTitle() }, onMarkdown: (parsed) => {
       editImages = parsed.images;
       memoEditor.insertHTML(parsed.html);
       renderEditImages();
@@ -419,6 +447,32 @@
       available: () => currentMemo && !currentMemo.deleted && !promote && !MemoCore.isDocument(currentMemo),
       run: expandWriting
     });
+    const writingMenu = $(".writing-window-tools"), documentMeta = document.createElement("div");
+    documentMeta.className = "writing-document-meta";
+    documentMeta.hidden = true;
+    documentMeta.setAttribute("aria-label", "\u6587\u7A3F\u65F6\u95F4");
+    const dateRows = [["\u521B\u5EFA\u4E8E", "created"], ["\u6700\u540E\u4FEE\u6539", "updated"]].map(([label, key]) => {
+      const row = document.createElement("div"), caption = document.createElement("span"), time = document.createElement("time");
+      caption.textContent = label;
+      time.dataset.documentTime = key;
+      row.append(caption, time);
+      documentMeta.append(row);
+      return { row, time, key };
+    });
+    writingMenu?.querySelector(":scope > div")?.append(documentMeta);
+    function syncDocumentMeta() {
+      documentMeta.hidden = !currentMemo || inFile() || !document.body.classList.contains("long-writing");
+      for (const { row, time, key } of dateRows) {
+        const value = currentMemo?.[key], formatted = absoluteNoteDate(value);
+        row.hidden = !formatted;
+        time.textContent = formatted;
+        if (formatted) time.dateTime = value;
+        else time.removeAttribute("datetime");
+      }
+    }
+    writingMenu?.addEventListener("toggle", () => {
+      if (writingMenu.open) syncDocumentMeta();
+    });
     const fontZoom = MemoEditor.createFontZoom();
     MemoEditor.installReadingSettings(fontZoom);
     document.addEventListener("keydown", (event) => {
@@ -441,10 +495,12 @@
       const revision = ++loadRevision;
       try {
         const info = await window.memoNote.read();
-        if (revision !== loadRevision || inFile()) return;
-        floating = info.floating;
+        if (revision !== loadRevision) return;
         activeTheme = info.theme;
         applyTheme();
+        window.MemoAccent?.apply(info.display?.accentTheme);
+        if (inFile()) return;
+        floating = info.floating;
         applyDisplayPreferences(info.display);
         fontZoom.setBase(MemoCore.displayPreferences(info.display).fontSize);
         document.dispatchEvent(new Event("writing-preferences-applied"));
@@ -483,6 +539,7 @@
         if (editing) return;
         const m = MemoCore.validate({ memos: [info.memo] }).memos[0];
         currentMemo = m;
+        materialIds = [...m.materialIds || []];
         $("#editNoteHere").hidden = editing;
         $("#noteDate").textContent = absoluteNoteDate(m.created);
         $("#noteWindowTitle").textContent = "";
@@ -564,12 +621,13 @@
           const recovered = info.draft;
           transferredRefs = recovered.references;
           promote = !MemoCore.isDocument(m) && (info.expand || !!recovered.promote);
-          if (!promote && !info.expand && !transferredRefs && recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images)) {
+          if (!promote && !info.expand && !transferredRefs && recovered.content === m.content && recovered.html === (m.html || "") && JSON.stringify(recovered.images) === JSON.stringify(m.images) && JSON.stringify(recovered.materialIds ?? m.materialIds ?? []) === JSON.stringify(m.materialIds || [])) {
             await window.memoNote.discardDraft(recovered);
             if (longMode) startEditing();
             return;
           }
           currentMemo = recovered.base;
+          materialIds = [...recovered.materialIds ?? currentMemo.materialIds ?? []];
           lastDraft = recovered;
           draftReady = false;
           editImages = [...recovered.images];
@@ -741,7 +799,7 @@
       copy: async () => {
         await flushDraft();
         const document2 = MemoEditor.imageDocument(memoEditor, editImages);
-        const result = await window.memoNote.save({ content: memoEditor.getText(), html: document2.html, images: document2.images, base: currentMemo, draft: lastDraft, asCopy: true });
+        const result = await window.memoNote.save({ content: memoEditor.getText(), html: document2.html, images: document2.images, base: currentMemo, draft: lastDraft, materialIds, asCopy: true });
         $("#noteWindowStatus").textContent = "\u5DF2\u4FDD\u7559\u4E3A\u65B0\u6587\u7A3F\uFF0C\u539F\u6062\u590D\u8349\u7A3F\u4ECD\u4FDD\u7559";
         saveFailure.hide();
         await window.memoNote.openWriting("note", result.memo.id, true);
@@ -790,6 +848,7 @@
           return;
         }
         currentMemo = restored;
+        materialIds = [...restored.materialIds || []];
         showClassification("\u5DF2\u79FB\u56DE\u77ED\u7B14\u8BB0\uFF0C\u6269\u5199\u5185\u5BB9\u5DF2\u4FDD\u7559", false);
         if (dirty) await flushDraft();
       } catch (error) {
@@ -829,12 +888,13 @@
         if (!auto) $("#noteWindowStatus").textContent = "\u6B63\u5728\u4FDD\u5B58\u2026";
         await flushDraft();
         if (auto && version !== draftRevision) return;
-        const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft, promote, references: transferredRefs });
+        const result = await window.memoNote.save({ content, html, images: document2.images, base: currentMemo, draft: lastDraft, promote, references: transferredRefs, materialIds: [...materialIds] });
         lastDraft = null;
         promote = false;
         transferredRefs = void 0;
         if (keepEditing) {
           currentMemo = result.memo;
+          syncDocumentMeta();
           dirty = version !== draftRevision;
           syncNativeState();
           rememberReadingView();
@@ -898,6 +958,13 @@
     }
     $("#editNoteHere").onclick = () => startEditing();
     $("#noteContent").ondblclick = (event) => {
+      const image = event.target.closest("img.note-inline-image");
+      if (image) {
+        event.preventDefault();
+        event.stopPropagation();
+        previewWritingImage(image.src, $("#noteContent"), image);
+        return;
+      }
       if (event.target.closest("a,button,input,textarea")) return;
       startEditing(textblockPosition(event, $("#noteContent")));
     };
@@ -953,6 +1020,7 @@
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
       $("#noteWindowTitle").textContent = longMode ? longDocumentTitle() : "";
+      syncDocumentMeta();
       setNoteSaveStatus(editing ? draftError ? "error" : dirty ? "unsaved" : "" : "");
     }
     $("#noteSaveStatus").onclick = () => {

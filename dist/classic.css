@@ -163,7 +163,7 @@
 #scopebar:not([hidden]){display:flex;align-items:center;flex:none;gap:3px;padding:4px 0 12px;flex-wrap:wrap}
 #scopebar.content-scope:not([hidden]){padding:8px 0 3px}
 #scopebar button{border-radius:7px;font-size:13px;height:30px;padding:0 11px;display:flex;align-items:center;gap:6px;color:var(--muted)}
-#scopebar button:hover,.docline:hover{background:#87978d10}#scopebar .on{color:#245337;background:#dfefe3;font-weight:600}.dark #scopebar .on{background:#264132;color:#c2edcc}
+#scopebar button:hover,.docline:is(:hover,:focus-within){background:var(--fomo-control-hover)}#scopebar .on{color:#245337;background:#dfefe3;font-weight:600}.dark #scopebar .on{background:#264132;color:#c2edcc}
 #scopebar .createDoc{background:#438459;color:white;margin-left:auto}#scopebar .createDoc:hover{background:#38774d}#scopebar .createDoc svg{width:15px;height:15px}
 .documentLibrary #composer:not(dialog *),.documentLibrary #searchComposerHint,.documentLibrary #sortButton,.documentLibrary #aiFindFab{display:none!important}
 body.fomo-shell.documentList #memos{display:block;padding-top:3px}
@@ -184,7 +184,7 @@ body.fomo-shell.documentList #memos{display:block;padding-top:3px}
 .doc-copy{display:grid;min-width:0;gap:4px}
 .doc-title-row{display:flex;align-items:baseline;min-width:0;gap:12px}
 .doc-open strong,.doc-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.doc-open small,.doc-open time{font-size:13px;color:var(--muted);font-weight:400;line-height:20px}
+.doc-open small,.doc-open time{font-size:13px;color:var(--fomo-meta-ink,var(--muted));font-weight:400;line-height:20px}
 .doc-open small{margin:0}
 .doc-open strong{flex:1;font-size:15px;font-weight:600;line-height:22px}
 .doc-open time{flex:none;min-width:8ch;text-align:end;white-space:nowrap;font-size:12px;line-height:22px;font-variant-numeric:tabular-nums}
@@ -230,19 +230,11 @@ body.writing-enabled.dark #scopebar button:not(.createDoc,.on){color:#b7c0bc}
 
 /* Focused desktop workspace */
 /* Keep capture, search and the library on the same reading-width grid. */
-body.writing-enabled[data-view=all] .app-shell > .main,
-body.writing-enabled[data-view=tag] .app-shell > .main{
- width:100%;max-width:720px;margin-inline:auto;
-}
-/* The note feed uses more of the available canvas, while documents keep their reading-width grid. */
-body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
- max-width:860px;
+body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
+ width:100%;max-width:860px;margin-inline:auto;
 }
 @media(min-width:781px){
  body.writing-enabled:is([data-view=all],[data-view=tag]) .app-shell > .main{
-  width:calc(100% - 40px);
- }
- body.writing-enabled:not(.documentLibrary):is([data-view=all],[data-view=tag]) .app-shell > .main{
   width:calc(100% - 16px);
  }
 }

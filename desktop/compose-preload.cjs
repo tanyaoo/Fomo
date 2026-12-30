@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const {contextBridge,ipcRenderer,webUtils}=require('electron');
 contextBridge.exposeInMainWorld('localFiles',{
   request:(op,data)=>ipcRenderer.invoke('local:action',op,data),
@@ -6,6 +6,15 @@ contextBridge.exposeInMainWorld('localFiles',{
   onResult:fn=>ipcRenderer.on('local:open-result',(_,id)=>fn(id))
 });
 contextBridge.exposeInMainWorld('memoCompose',{
+  fetchClipboardImage:url=>ipcRenderer.invoke('writing:clipboard-image',url),
+  writingAIInfo:()=>ipcRenderer.invoke('writing:ai-info'),
+  writingAISaveSkill:payload=>ipcRenderer.invoke('writing:ai-save-skill',payload),
+  writingAIRemoveSkill:id=>ipcRenderer.invoke('writing:ai-remove-skill',id),
+  writingAIPreview:payload=>ipcRenderer.invoke('writing:ai-preview',payload),
+  writingAICancel:()=>ipcRenderer.invoke('writing:ai-cancel'),
+  writingDisplay:legacy=>ipcRenderer.invoke('writing:display-get',legacy),
+  updateWritingDisplay:patch=>ipcRenderer.invoke('writing:display-update',patch),
+  onWritingDisplayChanged:callback=>ipcRenderer.on('writing:display-changed',(_,value)=>callback(value)),
   writingLibrary:(filter,query,limit)=>ipcRenderer.invoke('compose:writing-library',filter,query,limit),
   openWriting:(kind,id,newWindow=false)=>ipcRenderer.invoke('compose:open-writing',kind,id,newWindow),
   onWindowState:callback=>ipcRenderer.on('writing-window:state',(_event,state)=>callback(state)),

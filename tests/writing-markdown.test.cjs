@@ -37,3 +37,13 @@ test('table column alignment survives Markdown export',()=>{
  const source='| 左 | 中 | 右 |\n| --- | :---: | ---: |\n| A | B | C |';
  assert.equal(toMarkdown(fromMarkdown(source,{tables:true}).html),source);
 });
+
+test('resized images in one row preserve each occurrence, caption and bounded width',()=>{
+ const image='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+ const layout='<p><img data-image-index="0" alt="第一张" data-image-width="35"><img data-image-index="1" alt="第二张" data-image-width="65"></p>';
+ const md=toMarkdown(layout,{images:[image,image]}),parsed=fromMarkdown(md);
+ assert.deepEqual(parsed.images,[image,image]);assert.match(parsed.html,/<p><img data-image-index="0" alt="第一张" data-image-width="35"><img data-image-index="1" alt="第二张" data-image-width="65"><\/p>/);
+ assert.equal(toMarkdown(parsed.html,{images:parsed.images}),md);
+ const invalid=fromMarkdown('![坏尺寸]('+image+' "fomo-width:101")');
+ assert.doesNotMatch(invalid.html,/data-image-width/);
+});

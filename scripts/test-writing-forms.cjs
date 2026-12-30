@@ -24,7 +24,7 @@ if(typeof electron==='string'){
  const store=new FileStore(data),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const state=()=>store.readState(),memo=async id=>(await state()).memos.find(m=>m.id===id);
  const ev=(w,code)=>w.webContents.executeJavaScript(code,true);
- const click=(w,s)=>ev(w,'document.querySelector('+JSON.stringify(s)+').click()');
+ const click=(w,s)=>ev(w,'(()=>{const el=document.querySelector('+JSON.stringify(s)+');if(!el)throw Error("Missing control: "+'+JSON.stringify(s)+');el.click()})()');
  const wait=async(fn,label)=>{for(let i=0;i<180;i++){if(await fn())return;await pause(45);}throw Error('timeout '+(label||fn.toString()));};
  const until=(w,code)=>wait(()=>ev(w,code),code);
  const win=async page=>{let found;await wait(()=>found=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/'+page+'.html')),page);return found;};
@@ -77,7 +77,9 @@ if(typeof electron==='string'){
   main.setContentSize(993,850);await until(main,'innerWidth===993');await pause(100);await shot(main,'docs-aligned-desktop');
   main.setContentSize(1050,850);await until(main,'innerWidth===1050');main.setMinimumSize(...previousMinimum);
 
-  await ev(main,'document.querySelector("#search").value="不会匹配";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
+  const saveDialog=dialog.showSaveDialog,exportNames=[];let exportTarget=path.join(directory,'中文文稿导出.md');dialog.showSaveDialog=async(_win,options)=>{exportNames.push(path.basename(options.defaultPath));return {canceled:false,filePath:exportTarget};};await writing(main,'rowMenu:'+doc);await until(main,"!!document.querySelector('#writingActions:popover-open')");await writing(main,'exportDoc:'+doc);await wait(()=>fs.existsSync(exportTarget),'Chinese document export');assert.equal(exportNames[0],'写作时的节奏.md');assert.match(fs.readFileSync(exportTarget,'utf8'),/# 写作时的节奏/);assert.equal(await ev(main,'memoDesktop.exportFile("../escape.md","must not write").then(()=>false,()=>true)'),true);assert.equal(exportNames.length,1,'path-like input never opens the save dialog');exportTarget=path.join(directory,'reserved-export.md');assert.equal(await ev(main,'memoDesktop.exportFile("CON.md","reserved name test")'),true);assert.equal(exportNames[1],'_CON.md');assert.equal(fs.readFileSync(exportTarget,'utf8'),'reserved name test');dialog.showSaveDialog=saveDialog;console.log('PASS: Chinese titled row export and filename safety including traversal and reserved device names');
+   await ev(main,'document.querySelector("#search").focus()');main.webContents.sendInputEvent({type:'char',keyCode:'x'});await pause(25);main.webContents.sendInputEvent({type:'char',keyCode:'z'});const menuPoint=await ev(main,'(()=>{const r=document.querySelector("[data-writing=libraryMenu]").getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};})()');for(const type of ['mouseMove','mouseDown','mouseUp'])main.webContents.sendInputEvent({type,x:menuPoint.x,y:menuPoint.y,...(type==='mouseMove'?{}:{button:'left',clickCount:1})});await pause(300);assert.ok(await ev(main,'document.querySelector("#search").value==="xz"&&document.querySelector("#writingActions")?.matches(":popover-open")'),'a real library-menu click after rapid search stays open when search settles');await ev(main,'document.querySelector("#writingActions").hidePopover()');
+   await ev(main,'document.querySelector("#search").value="不会匹配";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await until(main,'document.querySelectorAll(".docline").length===0');
   await ev(main,'document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await until(main,'document.querySelectorAll(".docline").length===1');
@@ -119,7 +121,7 @@ if(typeof electron==='string'){
   await writing(main,'rowMenu:'+short);await writing(main,'demote:'+short);await wait(async()=>(await memo(short)).form==='note');
   assert.equal((await memo(short)).content,saved.content);
   await writing(main,'rowMenu:'+doc);await writing(main,'trashDoc:'+doc);await wait(async()=>(await memo(doc)).deleted);
-  await click(main,'[data-view=trash]');await click(main,'[data-id="'+doc+'"] [data-action=restore]');
+  await until(main,'!document.querySelector('+JSON.stringify('[data-writing="open:'+doc+'"]')+')&&document.querySelector("#toast").textContent.includes("移入回收站")');await click(main,'[data-view=trash]');await until(main,'document.body.dataset.view==="trash"&&!!document.querySelector('+JSON.stringify('[data-id="'+doc+'"] [data-action=restore]')+')');await click(main,'[data-id="'+doc+'"] [data-action=restore]');
   await wait(async()=>!(await memo(doc)).deleted);
   assert.equal((await memo(doc)).html,initial.memos[1].html);
   await writing(main,'short');await click(main,'[data-id="'+inline+'"] [data-action=edit]');

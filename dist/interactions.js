@@ -11,6 +11,7 @@
   // src/display-preferences.js
   function applyDisplayPreferences(value) {
     const p = window.MemoCore.displayPreferences(value), body = document.body;
+    window.MemoAccent?.apply(p.accentTheme);
     const local = p.font.startsWith("local:") ? p.font.slice(6) : "";
     const pingfang = /^PingFang SC (Thin|Ultralight|Light|Regular|Medium|Semibold)$/i.exec(local), weights = { thin: 200, ultralight: 100, light: 300, regular: 400, medium: 500, semibold: 600 };
     const fonts = { default: "var(--fl-font-memo)", harmony: '"Fomo HarmonyOS Sans","HarmonyOS Sans SC","Microsoft YaHei",sans-serif', "source-han": '"Fomo Source Han Sans","Source Han Sans CN","Noto Sans CJK SC","Microsoft YaHei",sans-serif', system: '-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif', serif: '"Songti SC","SimSun",serif' };
@@ -555,7 +556,7 @@
     const settings = options();
     let selected = "memo", revision = 0, epoch = 0, current = null, closed = false, working = false, thumbTask = 0;
     const cache = /* @__PURE__ */ new Map(), thumbnailCache = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Set();
-    api.modal("\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u8BF7\u53F3\u952E\u70B9\u51FB\u56FE\u7247\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}</button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}</button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
+    api.modal("\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u9009\u62E9\u6A21\u677F\u540E\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}<span>\u4FDD\u5B58</span></button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}<span>\u590D\u5236</span></button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
     const dialog = $("#dialog"), sheet = $(".share-sheet"), stage = $(".share-preview-stage"), preview = $("#sharePreview"), status = $("#shareImageStatus"), save = $("#shareSave"), copy = $("#shareCopy");
     const gear = document.createElement("button");
     gear.id = "shareSettings";
@@ -1135,13 +1136,11 @@
           if (window.MemoCore.isDocument(m)) add(menu, "demote", "\u79FB\u56DE\u77ED\u7B14\u8BB0");
           else add(menu, "expand-writing", "\u5C55\u5F00\u5199\u4F5C");
         }
-        if (window.memoDesktop) add(menu, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
         add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
         const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");
         star.setAttribute("aria-pressed", String(!!m.starred));
-        if (window.memoDesktop) add(menu, "float", "\u52A0\u5165\u6D6E\u7A97");
         add(menu, "related", "\u76F8\u5173\u7B14\u8BB0");
-        add(menu, "copy-link", "\u590D\u5236\u94FE\u63A5");
+        add(menu, "discover", "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55");
         add(menu, "annotate", "\u6279\u6CE8");
       } else add(menu, "restore", "\u6062\u590D\u7B14\u8BB0", "refresh");
       const more = add(menu, "more", "\u66F4\u591A");
@@ -1153,6 +1152,14 @@
       sub.setAttribute("role", "menu");
       sub.setAttribute("aria-label", "\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C");
       sub.hidden = true;
+      if (!m.deleted) {
+        if (window.memoDesktop) {
+          add(sub, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
+          add(sub, "float", "\u52A0\u5165\u6D6E\u7A97");
+        }
+        add(sub, "copy-link", "\u590D\u5236\u94FE\u63A5");
+        sub.append(document.createElement("hr"));
+      }
       add(sub, "history", "\u5386\u53F2\u7248\u672C");
       if (!m.deleted) add(sub, "change-date", "\u4FEE\u6539\u65E5\u671F");
       menu.append(sub);
@@ -1696,6 +1703,16 @@
         panel.scrollTop = position?.scroll || 0;
         if (innerWidth < 760) $2("#dialogBody").scrollTop = position?.body || 0;
       };
+      if (!m.deleted) {
+        const discovery = document.createElement("button");
+        discovery.type = "button";
+        discovery.id = "detailDiscover";
+        discovery.textContent = "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55";
+        discovery.className = "discovery-link";
+        discovery.onclick = () => showDiscovery(m.id);
+        $2("#dialog .detail-section-row")?.append(discovery);
+        discoveryHint(discovery, id, "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55");
+      }
       const selectTab = (key, focus = false, force = false) => {
         const selected2 = tabs.find((item) => item.key === key) || tabs[0];
         const current = selected2?.key || "";
@@ -1926,6 +1943,120 @@
       if (showRows) html += `<div class="related-list">${outgoing.map((item) => relationRow(item, "outgoing")).join("")}${incoming.map((item, index) => relationRow(item, "incoming", index === 0 && (!collapse || !simple))).join("")}</div>`;
       return html + "</div>";
     }
+    async function startMaterialWriting(ids, startLong = true) {
+      const chosen = [...new Set(ids)].filter((id) => {
+        const m = note(id);
+        return m && !m.deleted && !MemoCore.isDocument(m);
+      });
+      if (!chosen.length) {
+        api.toast("\u8BF7\u9009\u62E9\u53EF\u7528\u7684\u77ED\u7B14\u8BB0");
+        return false;
+      }
+      if (chosen.length > 200) {
+        api.toast("\u4E00\u6B21\u6700\u591A\u9009\u62E9 200 \u6761\u7D20\u6750");
+        return false;
+      }
+      if (!window.memoDesktop?.newDocument) {
+        api.toast("\u5F53\u524D\u73AF\u5883\u65E0\u6CD5\u6253\u5F00\u5199\u4F5C\u7A97\u53E3");
+        return false;
+      }
+      try {
+        if (!await window.memoDesktop.newDocument(startLong ? { materialIds: chosen } : { startLong: false, references: chosen })) throw Error("\u6682\u65F6\u65E0\u6CD5\u6253\u5F00\u65B0\u7A97\u53E3");
+        return true;
+      } catch (error) {
+        api.toast(error.message);
+        return false;
+      }
+    }
+    let discoveryList = null;
+    const discoveryCache = /* @__PURE__ */ new Map();
+    function discoveryCandidates(id) {
+      const list = api.state().memos;
+      if (list !== discoveryList) {
+        discoveryList = list;
+        discoveryCache.clear();
+      }
+      if (!discoveryCache.has(id)) discoveryCache.set(id, MemoCore.recommendMemos(list, id, { limit: 12, minimum: 0.12 }).filter((x) => !MemoCore.isDocument(x.memo)).slice(0, 5));
+      return discoveryCache.get(id);
+    }
+    function discoveryHint(button, id, label) {
+      if (!button || button.dataset.discoveryChecked) return;
+      button.dataset.discoveryChecked = "true";
+      const run = () => {
+        if (!button.isConnected) return;
+        const rows = discoveryCandidates(id);
+        if (rows.length) {
+          button.textContent = label + " \xB7 " + rows.length;
+          button.title = "\u6709 " + rows.length + " \u6761\u53EF\u4F9B\u53C2\u8003\u7684\u65E7\u8BB0\u5F55";
+        }
+      };
+      if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 450 });
+      else setTimeout(run, 35);
+    }
+    function showDiscovery(id) {
+      const source = note(id);
+      if (!source || source.deleted) return;
+      api.closeMenu();
+      api.modal("\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55", '<div id="discoveryPanel" class="discovery-panel"><p class="discovery-intro">\u4ECE\u8FD9\u6761\u8BB0\u5F55\u51FA\u53D1\uFF0C\u770B\u770B\u4EE5\u524D\u6709\u54EA\u4E9B\u76F8\u8FD1\u7684\u601D\u8003\u3002\u9009\u62E9\u503C\u5F97\u653E\u5728\u4E00\u8D77\u7684\u5185\u5BB9\uFF0C\u4E0D\u5FC5\u73B0\u5728\u51B3\u5B9A\u5199\u4EC0\u4E48\u3002</p><div id="discoveryRows"></div><p id="discoveryStatus" role="status">\u6B63\u5728\u5BFB\u627E\u76F8\u5173\u8BB0\u5F55\u2026</p><div class="dialog-actions discovery-actions"><button id="discoveryNote" type="button">\u8BB0\u5F55\u65B0\u60F3\u6CD5</button><button id="discoveryWrite" type="button" class="primary-button">\u5F00\u59CB\u5199\u4F5C</button></div></div>');
+      const panel = $2("#discoveryPanel"), root = $2("#discoveryRows"), status = $2("#discoveryStatus"), chosen = /* @__PURE__ */ new Set([id]);
+      function card(m, label, checked = false) {
+        const item = document.createElement("article");
+        item.className = "discovery-card";
+        const line = document.createElement("label"), check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = checked;
+        check.setAttribute("aria-label", "\u9009\u62E9\u7B14\u8BB0 " + title(m));
+        check.onchange = () => {
+          check.checked ? chosen.add(m.id) : chosen.delete(m.id);
+          update();
+        };
+        const info = document.createElement("span");
+        info.textContent = label + " \xB7 " + shortDate(m.created);
+        line.append(check, info);
+        const body = document.createElement("div");
+        body.className = "memo-content discovery-text";
+        body.textContent = tokenText(m.content || "\u56FE\u7247\u7B14\u8BB0");
+        item.append(line, body);
+        if (body.textContent.length > 220) {
+          body.classList.add("is-collapsed");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "discovery-expand";
+          button.textContent = "\u5C55\u5F00\u5168\u6587";
+          button.onclick = () => {
+            body.classList.toggle("is-collapsed");
+            button.textContent = body.classList.contains("is-collapsed") ? "\u5C55\u5F00\u5168\u6587" : "\u6536\u8D77";
+          };
+          item.append(button);
+        }
+        root.append(item);
+      }
+      function update() {
+        status.textContent = chosen.size ? "\u5DF2\u9009 " + chosen.size + " \u6761\u8BB0\u5F55" : "\u672A\u9009\u62E9\u8BB0\u5F55";
+        panel.querySelectorAll(".discovery-actions button").forEach((b) => b.disabled = !chosen.size);
+      }
+      card(source, "\u5F53\u524D\u8BB0\u5F55", true);
+      const run = async (long) => {
+        panel.querySelectorAll("button").forEach((b) => b.disabled = true);
+        const opened = await startMaterialWriting([...chosen], long);
+        if (opened && $2("#discoveryPanel") === panel) $2("#dialog").close();
+        else if ($2("#discoveryPanel") === panel) panel.querySelectorAll("button").forEach((b) => b.disabled = false);
+      };
+      $2("#discoveryWrite").onclick = () => run(true);
+      $2("#discoveryNote").onclick = () => run(false);
+      setTimeout(() => {
+        if ($2("#discoveryPanel") !== panel) return;
+        const candidates = discoveryCandidates(id);
+        for (const entry of candidates) card(entry.memo, entry.reasons.map((reason) => reason === "\u8BED\u4E49\u76F8\u8FD1" ? "\u6587\u5B57\u76F8\u4F3C" : reason).join(" \xB7 "));
+        if (!candidates.length) {
+          const empty = document.createElement("p");
+          empty.className = "detail-empty";
+          empty.textContent = "\u6682\u672A\u53D1\u73B0\u8DB3\u591F\u76F8\u5173\u7684\u8BB0\u5F55\uFF0C\u7EE7\u7EED\u8BB0\u5F55\u5373\u53EF\u3002";
+          root.append(empty);
+        }
+        update();
+      }, 0);
+    }
     function showSimilar(id) {
       openDetail(id, "similar");
     }
@@ -2134,25 +2265,19 @@
       }
     }
     function positionMenu(menu) {
-      menu.style.position = "fixed";
-      menu.style.top = "0";
-      menu.style.left = "0";
-      const rect = menu.closest(".memo").querySelector(".memo-menu-button").getBoundingClientRect(), size = menu.getBoundingClientRect();
-      menu.style.left = Math.max(8, Math.min(innerWidth - size.width - 8, rect.right - size.width)) + "px";
-      menu.style.top = Math.max(8, Math.min(innerHeight - size.height - 8, rect.bottom + 5)) + "px";
-      menu.style.maxHeight = innerHeight - 16 + "px";
-      menu.style.overflowY = "auto";
-      if (menu.querySelector(".memo-more-menu:not([hidden])")) toggleMore(menu, true);
+      const rect = menu.closest(".memo").querySelector(".memo-menu-button").getBoundingClientRect();
+      positionMenuAt(menu, rect.right - menu.getBoundingClientRect().width, rect.bottom + 5);
     }
     function positionMenuAt(menu, left, top) {
       if (!menu) return;
       menu.style.position = "fixed";
       menu.style.top = "0";
       menu.style.left = "0";
-      const size = menu.getBoundingClientRect();
-      menu.style.left = Math.max(8, Math.min(innerWidth - size.width - 8, left)) + "px";
-      menu.style.top = Math.max(8, Math.min(innerHeight - size.height - 8, top)) + "px";
       menu.style.maxHeight = innerHeight - 16 + "px";
+      const size = menu.getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - size.width - 8, left)), fab = document.querySelector("#aiFindFab"), r = fab?.getBoundingClientRect(), bottom = r && r.width && x + size.width > r.left - 6 && x < r.right + 6 ? Math.min(innerHeight - 8, r.top - 6) : innerHeight - 8;
+      menu.style.left = x + "px";
+      menu.style.maxHeight = Math.max(80, bottom - 8) + "px";
+      menu.style.top = Math.max(8, Math.min(bottom - menu.getBoundingClientRect().height, top)) + "px";
       menu.style.overflowY = "auto";
       if (menu.querySelector(".memo-more-menu:not([hidden])")) toggleMore(menu, true);
     }
@@ -2187,6 +2312,19 @@
       $2("#bulkScope").textContent = `\u5F53\u524D\u7ED3\u679C ${count} \u6761${count > loaded ? " \xB7 \u5DF2\u52A0\u8F7D " + loaded + " \u6761" : ""} \xB7 \u5168\u9009\u5305\u542B\u672A\u52A0\u8F7D\u7B14\u8BB0`;
       $2("#bulkSelectAll").disabled = !count || api.busy();
       for (const name of ["bulkTag", "bulkCopy", "bulkDelete"]) $2("#" + name).disabled = !selected.size || api.busy();
+      let write = $2("#bulkMaterialWriting");
+      if (!write) {
+        write = document.createElement("button");
+        write.id = "bulkMaterialWriting";
+        write.type = "button";
+        write.textContent = "\u5F00\u59CB\u5199\u4F5C";
+        $2("#bulkCopy").after(write);
+        write.onclick = async () => {
+          if (await startMaterialWriting([...selected], true)) exitSelection();
+        };
+      }
+      write.hidden = api.view() === "trash";
+      write.disabled = !selected.size || api.busy();
       $2("#bulkTag").hidden = api.view() === "trash";
       $2("#bulkDelete").textContent = api.view() === "trash" ? "\u6279\u91CF\u6062\u590D" : "\u79FB\u5165\u56DE\u6536\u7AD9";
       document.querySelectorAll(".memo").forEach((article) => {
@@ -2444,6 +2582,10 @@
           showRelated(m.id);
           return true;
         }
+        if (action === "discover") {
+          showDiscovery(m.id);
+          return true;
+        }
         if (action === "similar") {
           api.modal("\u76F8\u5173\u7B14\u8BB0", '<div id="similarNotes"></div>');
           const list = MemoCore.related(api.state().memos, m.id), root = $2("#similarNotes");
@@ -2482,6 +2624,10 @@
           showRelated(m.id);
           return true;
         }
+        if (action === "discover") {
+          showDiscovery(m.id);
+          return true;
+        }
         return false;
       },
       render() {
@@ -2501,6 +2647,7 @@
           if (article.classList.contains("inline-edit-card")) return;
           const m = note(article.dataset.id);
           if (!m) return;
+          if (api.view() === "review") discoveryHint(article.querySelector(".review-actions [data-action=discover]"), m.id, "\u76F8\u5173\u8BB0\u5F55");
           MemoMarkup.highlight(article.querySelector(".memo-content"), api.query());
           const menu = article.querySelector(".memo-menu");
           if (menu && !menu.dataset.refined) {

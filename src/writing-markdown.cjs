@@ -3,7 +3,7 @@ const MarkdownIt=require('markdown-it'),{parseDocument}=require('htmlparser2');
 const validImage=src=>typeof src==='string'&&src.length<=12000000&&/^data:image\/(png|jpeg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(src);
 const safeURL=href=>typeof href==='string'&&!/[\u0000-\u0020\u007f]/.test(href)&&/^(?:https?:\/\/|mailto:|fomo:\/\/note\/[a-zA-Z0-9-]{1,100}$)/i.test(href);
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const escapeText=value=>String(value).replace(/([\\`*_[\]<>~#])/g,'\\$1');
+const escapeText=value=>String(value).replace(/([\\`*_[\]<>~#$])/g,'\\$1');
 const text=node=>node.type==='text'?node.data:(node.children||[]).map(text).join('');
 const parser=new MarkdownIt({html:true,linkify:false,typographer:false,breaks:false});
 parser.renderer.rules.softbreak=()=> ' ';
@@ -12,6 +12,7 @@ parser.validateLink=url=>safeURL(url)||validImage(url)||!/^\s*(?:javascript|vbsc
 const labelPattern=/^[^\[\]\r\n]{1,120}$/;
 const normalizeLabel=label=>label.trim().replace(/\s+/g,' ').toUpperCase();
 const structureHTML=(kind,body='')=>'<div data-writing-block="'+kind+'">'+escapeHTML(body)+'</div>';
+const inlineMathHTML=body=>'<span data-writing-inline-math="true">'+escapeHTML(body)+'</span>';
 const footnoteHTML=(label,body)=>'<span data-writing-footnote="'+escapeHTML(label)+'" data-body="'+escapeHTML(body)+'">['+escapeHTML(label)+']</span>';
 const sourceLine=(state,line)=>state.src.slice(state.bMarks[line]+state.tShift[line],state.eMarks[line]);
 parser.block.ruler.before('fence','writing_blocks',(state,start,end,silent)=>{
@@ -60,6 +61,13 @@ parser.inline.ruler.before('link','writing_footnote',(state,silent)=>{
  state.pos+=match[0].length;
  return true;
 });
+parser.inline.ruler.before('emphasis','writing_inline_math',(state,silent)=>{
+ const tail=state.src.slice(state.pos),match=/^\$(?![\s$])((?:\\.|[^$\n\\])+?)\$(?![\d$])/.exec(tail);
+ if(!match||/\s$/.test(match[1])||match[1].length>30000)return false;
+ if(!silent){const token=state.push('writing_inline_math','span',0);token.content=match[1];}
+ state.pos+=match[0].length;return true;
+});
+parser.renderer.rules.writing_inline_math=(tokens,i)=>inlineMathHTML(tokens[i].content);
 parser.renderer.rules.writing_footnote=(tokens,i)=>footnoteHTML(tokens[i].meta,tokens[i].content);
 // Wrap Markdown It's link rule so relative source syntax survives its normal URL validation.
 const linkRule=parser.inline.ruler.__rules__.find(rule=>rule.name==='link').fn;
@@ -73,6 +81,10 @@ parser.inline.ruler.at('link',(state,silent)=>{
  if(labelPattern.test(label))state.tokens.slice(firstToken).find(token=>token.type==='link_open')?.attrSet('data-writing-ref',label);
  return true;
 });
+const reviewDate=value=>typeof value==='string'&&value.length<=30&&Number.isFinite(Date.parse(value))?value:null;
+const writingReactionPattern=/^(?:like|heart|idea|done|question|star|fire|note|emoji-[a-f0-9]{1,6}(?:-[a-f0-9]{1,6}){0,15})$/;
+const safeReactions=attrs=>[...new Set([attrs['data-writing-reaction'],...String(attrs['data-writing-reaction-values']||'').split(',')].filter(key=>writingReactionPattern.test(key)))].slice(0,8);
+const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
 const allowed=new Set('p h1 h2 h3 h4 h5 h6 strong b em i u mark s del blockquote ul ol li pre code hr br a img table thead tbody tr th td'.split(' '));
 const forbidden=new Set('script style iframe object embed svg math template form input textarea select'.split(' '));
 function fromMarkdown(source,{images=[],tables=false,local}={}){
@@ -83,7 +95,13 @@ function fromMarkdown(source,{images=[],tables=false,local}={}){
   if(forbidden.has(node.name))return '';
   const children=(node.children||[]).map(sanitize).join(''),name=node.name,attrs=node.attribs||{};
   if(name==='div'&&['math','toc','yaml'].includes(attrs['data-writing-block']))return structureHTML(attrs['data-writing-block'],text(node));
+  if(name==='span'&&attrs['data-writing-inline-math']==='true')return inlineMathHTML(text(node).slice(0,30000));
   if(name==='span'&&labelPattern.test(attrs['data-writing-footnote']||''))return footnoteHTML(attrs['data-writing-footnote'],attrs['data-body']||'');
+  if(name==='span'&&/^fomo:\/\/note\/[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-source']||''))return '<span data-writing-source="'+attrs['data-writing-source']+'"'+(reviewDate(attrs['data-writing-source-date'])?' data-writing-source-date="'+escapeHTML(attrs['data-writing-source-date'])+'"':'')+'>'+children+'</span>';
+  if(name==='span'&&writingReactionPattern.test(attrs['data-writing-reaction']||''))return '<span data-writing-reaction="'+attrs['data-writing-reaction']+'"'+(/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-reaction-id']||'')?' data-writing-reaction-id="'+attrs['data-writing-reaction-id']+'"':'')+(safeReactions(attrs).length>1?' data-writing-reaction-values="'+safeReactions(attrs).join(',')+'"':'')+'>'+children+'</span>';
+  if(name==='span'&&/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-comment']||'')&&attrs['data-writing-comment-body']?.trim()&&attrs['data-writing-comment-body'].length<=1000)return '<span data-writing-comment="'+attrs['data-writing-comment']+'" data-writing-comment-body="'+escapeHTML(attrs['data-writing-comment-body'])+'"'+(reviewDate(attrs['data-writing-comment-created'])?' data-writing-comment-created="'+escapeHTML(attrs['data-writing-comment-created'])+'"':'')+'>'+children+'</span>';
+  if(name==='span'&&writingColorPattern.test(attrs['data-writing-color']||''))return '<span data-writing-color="'+attrs['data-writing-color']+'">'+children+'</span>';
+  if(name==='mark'&&writingColorPattern.test(attrs['data-writing-highlight']||''))return '<mark data-writing-highlight="'+attrs['data-writing-highlight']+'">'+children+'</mark>';
   if(!allowed.has(name))return children;
   if(name==='ul'){
    const items=(node.children||[]).filter(child=>child.name==='li');
@@ -96,7 +114,7 @@ function fromMarkdown(source,{images=[],tables=false,local}={}){
   if(name==='th'||name==='td'){const align=attrs.align||attrs['data-align']||'';const style=/text-align\s*:\s*(left|center|right)/i.exec(attrs.style||'');const value=['left','center','right'].includes(align)?align:(style?style[1].toLowerCase():'');const attributes=value&&value!=='left'?' data-align="'+value+'" style="text-align:'+value+'"':'';return '<'+name+attributes+'>'+children+'</'+name+'>';}
   if(name==='img'){
    const src=attrs.src||'';if(!validImage(src)&&!(local&&src)){warnings.push('图片未嵌入：'+(attrs.alt||src));return '<p>'+escapeHTML('图片：'+(attrs.alt||'')+' '+src)+'</p>';}
-   let index=output.indexOf(src);if(index<0){index=output.length;output.push(src);}return '<img data-image-index="'+index+'" alt="'+escapeHTML(attrs.alt||'')+'">';
+   const index=output.push(src)-1;const width=/^fomo-width:([1-9][0-9]|100)$/.exec(attrs.title||'')?.[1];return '<img data-image-index="'+index+'" alt="'+escapeHTML(attrs.alt||'')+'"'+(width?' data-image-width="'+width+'"':'')+'>';
   }
   if(name==='a'){
    let href=attrs.href||'';
@@ -154,10 +172,16 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index],reu
   if(name==='strong'||name==='b')return wrap(value,'**');
   if(name==='em'||name==='i')return wrap(value,'*');
   if(name==='s'||name==='del')return wrap(value,'~~');
+  if(name==='span'&&/^fomo:\/\/note\/[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-source']||''))return '<span data-writing-source="'+attrs['data-writing-source']+'"'+(reviewDate(attrs['data-writing-source-date'])?' data-writing-source-date="'+escapeHTML(attrs['data-writing-source-date'])+'"':'')+'>'+value+'</span>';
+  if(name==='span'&&writingReactionPattern.test(attrs['data-writing-reaction']||''))return '<span data-writing-reaction="'+attrs['data-writing-reaction']+'"'+(/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-reaction-id']||'')?' data-writing-reaction-id="'+attrs['data-writing-reaction-id']+'"':'')+(safeReactions(attrs).length>1?' data-writing-reaction-values="'+safeReactions(attrs).join(',')+'"':'')+'>'+value+'</span>';
+  if(name==='span'&&/^[a-zA-Z0-9-]{1,100}$/.test(attrs['data-writing-comment']||'')&&attrs['data-writing-comment-body']?.trim()&&attrs['data-writing-comment-body'].length<=1000)return '<span data-writing-comment="'+attrs['data-writing-comment']+'" data-writing-comment-body="'+escapeHTML(attrs['data-writing-comment-body'])+'"'+(reviewDate(attrs['data-writing-comment-created'])?' data-writing-comment-created="'+escapeHTML(attrs['data-writing-comment-created'])+'"':'')+'>'+value+'</span>';
+  if(name==='span'&&writingColorPattern.test(attrs['data-writing-color']||''))return '<span data-writing-color="'+attrs['data-writing-color']+'">'+value+'</span>';
+  if(name==='mark'&&writingColorPattern.test(attrs['data-writing-highlight']||''))return '<mark data-writing-highlight="'+attrs['data-writing-highlight']+'">'+value+'</mark>';
   if(name==='u'||name==='mark')return '<'+name+'>'+value+'</'+name+'>';
   if(name==='code'){const raw=text(node),fence='`'.repeat(Math.max(1,...Array.from(raw.matchAll(/`+/g),m=>m[0].length+1)));return fence+' '+raw+' '+fence;}
   if(name==='br')return '\\'+'\n';
 
+  if(name==='span'&&attrs['data-writing-inline-math']==='true'){const body=text(node);return body.includes(String.fromCharCode(10))?inlineMathHTML(body):'$'+body+'$';}
   const footnote=attrs['data-writing-footnote'],reference=attrs['data-writing-ref'];
   if(name==='span'&&labelPattern.test(footnote||'')){
    const body=attrs['data-body']||'';
@@ -176,7 +200,7 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index],reu
   if(name==='a'&&safeURL(attrs.href))return '['+value+'](<'+attrs.href.replace(/>/g,'%3E')+'>'+linkTitle(attrs.title)+')';
   if(name==='img'){
    const index=Number(attrs['data-image-index']);if(!Number.isInteger(index)||index<0||!imageURL(index))return '';
-   used.add(index);return '!['+escapeText(attrs.alt||'')+']('+destination(imageURL(index))+')';
+   used.add(index);const width=/^(?:[1-9][0-9]|100)$/.test(attrs['data-image-width']||'')?attrs['data-image-width']:null;return '!['+escapeText(attrs.alt||'')+']('+destination(imageURL(index))+(width?' "fomo-width:'+width+'"':'')+')';
   }
   return value;
  };

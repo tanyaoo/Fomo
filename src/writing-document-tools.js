@@ -1,4 +1,4 @@
-export function createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages}){
+export function createDocumentTools(element,editor,{toolPanel,enabled,navigationEnabled,onMarkdown,getDocument,getImages,getSourceDocumentId=()=>null}){
  const bridge=window.memoCompose||window.memoNote;
  const tools=toolPanel.parentElement;
  const notify=detail=>element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail}));
@@ -71,9 +71,10 @@ export function createDocumentTools(element,editor,{toolPanel,enabled,navigation
  create.onclick=()=>importDocument(true);
  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();importDocument(!selection);};
 
- function markdown(){
-  const doc=getDocument();
-  return {content:window.MemoMarkdown.toMarkdown(doc.html,{images:doc.images}),name:doc.title||editor.getTitle()||editor.getDisplayText().trim().split('\n')[0]||'文稿'};
+ function markdown(publishing=false){
+  const doc=getDocument();let html=doc.html;
+  if(publishing){const holder=document.createElement('div');holder.innerHTML=html;holder.querySelectorAll('a[data-memo-id],a[href^="fomo://note/"]').forEach(link=>{const parent=link.parentElement;link.remove();if(parent?.matches('p')&&!parent.textContent.trim()&&!parent.querySelector('img,br'))parent.remove();});holder.querySelectorAll('[data-writing-source],[data-writing-comment],[data-writing-reaction]').forEach(mark=>mark.replaceWith(...mark.childNodes));html=holder.innerHTML;}
+  return {content:window.MemoMarkdown.toMarkdown(html,{images:doc.images}),name:doc.title||editor.getTitle()||editor.getDisplayText().trim().split('\n')[0]||'文稿'};
  }
  function viewSource(){
   const source=document.createElement('dialog');
@@ -95,7 +96,9 @@ export function createDocumentTools(element,editor,{toolPanel,enabled,navigation
   ['newDocument','新建长文','N',()=>newDocument()],
   ['importMarkdown','导入 Markdown…','Alt+M',open],
   ['viewMarkdown','查看 Markdown 源码','',viewSource],
-  ['exportMarkdown','导出当前文稿…','Shift+S',async()=>{if(await bridge.exportMarkdown(markdown()))notify('Markdown 已导出');}]
+  ['exportMarkdown','导出当前文稿…','Shift+S',async()=>{if(await bridge.exportMarkdown(markdown()))notify('Markdown 已导出');}],
+  ['exportCleanMarkdown','导出发布稿…','',async()=>{const output=markdown(true);output.name+='-发布稿';if(await bridge.exportMarkdown(output))notify('发布稿已导出，不包含内部笔记链接或批注');}],
+  ['extractNote','将选中文字存为笔记','',async()=>{const id=getSourceDocumentId();if(!id)throw Error('请先保存文稿，再将新的想法存为笔记');const text=editor.selectedText().trim();if(!text)throw Error('请先选中需要记录的新想法');const holder=document.createElement('p');holder.textContent=text;await newDocument({startLong:false,content:text,html:holder.outerHTML,references:[id]});}]
  ];
  const shortcuts=new Map();
  for(const [action,label,key,run]of actions){

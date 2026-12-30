@@ -18,7 +18,7 @@ class FloatTray {
     ipcMain.handle('float:copy',async event=>{authorize(event);const items=await this.read();clipboard.writeText(items.items.map(x=>x.content).join('\n\n---\n\n'));return true;});
   }
   async read(){
-    if(!this.window||!this.window.isDestroyed()){const state=await this.getStore().readState();const items=[];for(const id of this.ids){const memo=state.memos.find(m=>m.id===id&&!m.deleted);if(memo)items.push({id:memo.id,content:memo.content,created:memo.created,updated:memo.updated});}return {expanded:this.expanded,theme:state.theme,items};}
+    if(!this.window||!this.window.isDestroyed()){const state=await this.getStore().readState();const items=[];for(const id of this.ids){const memo=state.memos.find(m=>m.id===id&&!m.deleted);if(memo)items.push({id:memo.id,content:memo.content,created:memo.created,updated:memo.updated});}return {expanded:this.expanded,theme:state.theme,accentTheme:state.display?.accentTheme||'green',items};}
     return {expanded:false,theme:'light',items:[]};
   }
   async add(id){

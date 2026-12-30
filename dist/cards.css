@@ -240,19 +240,6 @@ body.fomo-shell.dark .filter-popover .filter-tag-selected{background:#29354c;col
 .filter-cal-head{display:flex;align-items:center;justify-content:space-between;height:34px;gap:2px}.filter-cal-head button{width:26px;height:28px;border:0;background:transparent;color:#999;font-size:16px;cursor:pointer;border-radius:5px}.filter-cal-head button:hover{background:#f4f4f4;color:#333}.filter-cal-head strong{font-size:13px;font-weight:600;color:#333}
 .filter-cal-week,.filter-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.filter-cal-week{padding:5px 0;color:#999;font-size:12px}.filter-cal-day{height:34px;border:0;background:transparent;border-radius:6px;color:#444;font-size:12px;cursor:pointer}.filter-cal-day:hover{background:#f3f3f3}.filter-cal-day.other{color:#ddd}.filter-cal-day.today{color:#20b45d;font-weight:600}.filter-cal-day.in-range{background:#eef9f2}.filter-cal-day.selected{background:#2bc764;color:#fff;font-weight:600}
 
-/* Image lightbox follows the app theme and centers the image in its own content height. */
-.fomo-shell #lightbox{--lb-bar:#f7f7f7;--lb-stage:#f1f1f1;--lb-text:#333;--lb-muted:#888;display:flex;flex-direction:column;height:fit-content;max-height:92dvh;background:#fff;color:var(--lb-text)}
-.fomo-shell.dark #lightbox{--lb-bar:#1d1d1d;--lb-stage:#0d0d0d;--lb-text:#eee;--lb-muted:#aaa;background:#141414}
-.fomo-shell #lightbox::backdrop{background:rgba(0,0,0,.42);backdrop-filter:blur(4px)}
-.fomo-shell.dark #lightbox::backdrop{background:rgba(0,0,0,.72)}
-.fomo-shell #lightbox .lightbox-bar{position:relative;z-index:2;flex:0 0 auto;background:var(--lb-bar);color:var(--lb-muted)}.fomo-shell #lightbox #closeLightbox{position:relative;z-index:3;width:36px;height:36px;min-width:36px;pointer-events:auto}
-.fomo-shell #lightbox .lightbox-bar button{color:var(--lb-text)}
-.fomo-shell #lightbox .lightbox-bar button:hover{background:rgba(127,127,127,.16);color:var(--lb-text)}
-.fomo-shell #lightbox #lightboxCount,.fomo-shell #lightbox #lightboxScale{color:var(--lb-muted)}
-.fomo-shell #lightbox .lightbox-stage{display:flex;align-items:safe center;justify-content:safe center;width:100%;height:auto;min-height:0;max-height:calc(92dvh - 50px);overflow:auto;padding:10px;background:var(--lb-stage)}
-.fomo-shell #lightbox #lightboxImage{display:block;flex:0 0 auto;margin:auto;max-width:none;max-height:none;object-fit:contain;transform-origin:center center}
-.fomo-shell #lightbox #lightboxStatus{color:var(--lb-muted)}
-
 /* Zen focus: blur the surrounding workspace while the composer is active. */
 .fomo-shell .sidebar,.fomo-shell .topbar,.fomo-shell .workspace-header,.fomo-shell .list-heading,.fomo-shell #filterBar,.fomo-shell #searchResultsStatus,.fomo-shell #memos>.memo:not(.inline-edit-card),.fomo-shell #specialPanel,.fomo-shell #memos>.empty,.fomo-shell #memos>.load-more{transition:filter var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1)),opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
 body.fomo-shell.zen-focus .sidebar,
@@ -289,29 +276,6 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell .reference-incoming .ref-arrow{color:var(--muted)}
 .fomo-shell .annotation-parent .memo-token{display:inline-flex!important;align-items:center;justify-content:center;width:14px!important;height:14px!important;background:none!important;color:var(--fl-blue)!important;border-radius:0!important;font-size:0!important}
 .fomo-shell .annotation-parent .memo-token svg{display:block!important;width:14px;height:14px;fill:currentColor}
-
-/* Full-screen image viewer, matching Element UI behavior. */
-.fomo-shell #lightbox{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;overflow:hidden!important}
-.fomo-shell #lightbox::backdrop{background:transparent!important;backdrop-filter:none!important}
-.fomo-shell #lightbox .lightbox-stage{position:absolute!important;inset:0!important;display:flex!important;align-items:safe center!important;justify-content:safe center!important;width:100vw!important;height:100dvh!important;max-height:none!important;min-height:0!important;padding:70px 48px!important;overflow:auto!important;background:rgba(0,0,0,.58)!important;backdrop-filter:none!important}
-.fomo-shell #lightbox .lightbox-bar{position:absolute!important;left:0!important;right:0!important;bottom:24px!important;top:auto!important;margin:0 auto!important;transform:none!important;width:min(540px,calc(100vw - 40px))!important;height:44px!important;min-height:44px!important;padding:0 14px!important;background:#606266!important;border:0!important;border-radius:22px!important;z-index:5!important;display:flex!important;align-items:center!important;justify-content:center!important;color:#fff!important}
-.fomo-shell #lightbox .lightbox-bar{opacity:0;pointer-events:none;transition:opacity var(--motion-standard,180ms) var(--motion-ease,cubic-bezier(.2,0,0,1))}
-.fomo-shell #lightbox.show-controls .lightbox-bar,.fomo-shell #lightbox .lightbox-bar:focus-within{opacity:1;pointer-events:auto}
-.fomo-shell #lightbox .lightbox-bar .lightbox-spacer{display:none!important}
-.fomo-shell #lightbox .lightbox-bar button{color:#fff!important;background:transparent!important;min-width:32px!important;height:32px!important;padding:0 6px!important}
-.fomo-shell #lightbox .lightbox-bar button:hover{background:rgba(255,255,255,.14)!important;color:#fff!important}
-.fomo-shell #lightbox .lightbox-bar #lightboxCount,.fomo-shell #lightbox .lightbox-bar #lightboxScale{color:#fff!important}
-.fomo-shell #lightbox .lightbox-bar{width:max-content!important;max-width:calc(100vw - 32px)!important;height:38px!important;min-height:38px!important;padding:3px 6px!important;gap:2px!important;border:1px solid rgba(255,255,255,.15)!important;border-radius:12px!important;background:rgba(35,35,35,.94)!important;box-shadow:0 4px 16px rgba(0,0,0,.22)!important}
-.fomo-shell #lightbox .lightbox-bar button{min-width:28px!important;height:28px!important;padding:0 6px!important;border-radius:6px!important;font-size:13px!important}
-.fomo-shell #lightbox .lightbox-bar #lightboxCount{min-width:38px!important;font-size:12px!important}
-.fomo-shell #lightbox .lightbox-bar #lightboxScale{min-width:38px!important;font-size:12px!important}
-.fomo-shell #lightboxDownload svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.fomo-shell #lightbox #closeLightbox{position:fixed!important;top:40px!important;right:40px!important;left:auto!important;width:40px!important;height:40px!important;min-width:40px!important;border:0!important;border-radius:50%!important;background:#606266!important;color:#fff!important;z-index:7!important;display:grid!important;place-items:center!important;padding:0!important}
-.fomo-shell #lightbox #closeLightbox:hover{background:#73767a!important;color:#fff!important}.fomo-shell #lightbox #closeLightbox:focus,.fomo-shell #lightbox #closeLightbox:focus-visible{outline:none!important;box-shadow:none!important}
-.fomo-shell #lightbox #closeLightbox svg{width:18px!important;height:18px!important}
-.fomo-shell #lightbox #lightboxImage{position:relative;z-index:1;max-width:none!important;max-height:none!important;margin:auto!important;object-fit:contain!important;transform-origin:center center}
-.fomo-shell #lightbox #lightboxStatus{position:relative;z-index:1;color:#ddd!important}
-.fomo-shell #lightbox:not([open]){display:none!important}
 
 /* Annotation editor must scroll inside its fixed-height dialog instead of spilling over the footer. */
 .fomo-shell #dialog.reference-compose-dialog #editor{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
@@ -365,8 +329,8 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell :is(.memo-content,.relation-body) a.blank-memo-link{color:var(--tag);text-decoration:none;overflow-wrap:anywhere}
 .fomo-shell :is(.memo-content,.relation-body) a.blank-memo-link:hover{text-decoration:underline;text-underline-offset:2px}
 .fomo-shell :is(.memo-content,.relation-body) .tag-link{display:inline;margin:0 2px 0 0;box-decoration-break:slice;-webkit-box-decoration-break:slice}
-.fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:#ffffb4;color:var(--reading-text);padding:1px 0 2px;border-radius:0}
-.fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:#595947;color:var(--reading-text)}
+.fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#f5e39a);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) mark:not(.search-hit){background:var(--fomo-highlight-fill,#574c32);color:inherit}
 .fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) blockquote{margin:0 0 .5em;padding-left:10px;border-left:2px solid #efefef;color:inherit;background:transparent}
 .fomo-shell.dark :is(.memo-content,.relation-body,#editor.structured-editor) blockquote{border-left-color:#9d9d9d}
 .fomo-shell :is(.memo-content,.relation-body,#editor.structured-editor) blockquote :is(p,li){line-height:1.5!important}
@@ -381,8 +345,8 @@ body.fomo-shell.zen-focus #memos>.load-more{filter:blur(2.5px);opacity:.28}
 .fomo-shell .note-editor.structured-editor li{margin:0;line-height:inherit}
 .fomo-shell .note-editor.structured-editor li>p{margin-bottom:0}
 .fomo-shell .note-editor.structured-editor :is(p,ul,ol,blockquote,pre):last-child{margin-bottom:0}
-.fomo-shell .note-editor.structured-editor mark:not(.search-hit){background:#ffffb4;color:inherit;padding:1px 0 2px;border-radius:0}
-.fomo-shell.dark .note-editor.structured-editor mark:not(.search-hit){background:#595947;color:inherit}
+.fomo-shell .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#f5e39a);color:inherit;padding:1px 0 2px;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.fomo-shell.dark .note-editor.structured-editor mark:not(.search-hit){background:var(--fomo-highlight-fill,#574c32);color:inherit}
 .fomo-shell .note-editor.structured-editor blockquote{margin:0 0 .5em;padding-left:10px;border-left:2px solid #efefef;color:inherit;background:transparent}
 .fomo-shell.dark .note-editor.structured-editor blockquote{border-left-color:#9d9d9d}
 .fomo-shell .note-editor.structured-editor blockquote :is(p,li){line-height:1.5!important}
@@ -1160,7 +1124,7 @@ body.fomo-shell.dark #tagSuggestions .tag-match{color:var(--reading-tag)}
 .fomo-shell .tag-custom-icon svg{width:16px;height:16px;fill:currentColor}
 .tag-edit-floating{position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:visible;width:min(316px,calc(100vw - 16px));max-height:calc(100vh - 16px)}
 .tag-edit-header,.tag-picker{box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0002;padding:12px}.tag-floating-preview{grid-column:1/-1;font-size:12px;max-height:120px;overflow:auto}.tag-floating-preview:empty{display:none}.tag-floating-merge{grid-column:1/-1;justify-self:start;border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
-.tag-edit-header{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}.tag-edit-header input,.tag-picker-search{box-sizing:border-box;width:100%;min-width:0;border:0;border-radius:8px;background:var(--hover);color:var(--text);padding:8px}.tag-edit-header p,.tag-edit-error{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}.tag-edit-error:empty{display:none}.tag-edit-icon{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--hover);font-size:20px;color:var(--text)}.tag-edit-icon svg,.tag-picker-item svg{width:21px;height:21px;fill:currentColor}.tag-edit-save{border:0;border-radius:8px;background:#2bc975;color:white;padding:8px 12px}.tag-picker{margin-top:8px}.tag-picker[hidden]{display:none}.tag-picker-tabs{display:flex;gap:14px;margin-bottom:8px}.tag-picker-tabs button{border:0;background:none;color:var(--muted);padding:4px 0;cursor:pointer}.tag-picker-tabs button[aria-pressed=true]{color:var(--text);border-bottom:2px solid currentColor}.tag-picker-tabs [data-remove]{margin-left:auto}.tag-picker-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-height:min(300px,45vh);overflow:auto;margin-top:10px}.tag-picker-category{grid-column:1/-1;color:var(--muted);font-size:12px;padding:8px 0 4px}.tag-picker-item{display:grid;place-items:center;width:100%;height:34px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:22px;cursor:pointer}.tag-picker-item:hover,.tag-picker-item:focus-visible{background:var(--hover)}
+.tag-edit-header{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}.tag-edit-header input,.tag-picker-search{box-sizing:border-box;width:100%;min-width:0;border:0;border-radius:8px;background:var(--hover);color:var(--text);padding:8px}.tag-edit-header p,.tag-edit-error{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}.tag-edit-error:empty{display:none}.tag-edit-icon{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--hover);font-size:20px;color:var(--text)}.tag-edit-icon svg,.tag-picker-item svg{width:21px;height:21px;fill:currentColor}.tag-edit-save{border:0;border-radius:8px;background:var(--fomo-primary-action,#39754e);color:white;padding:8px 12px;transition:background-color .12s ease,transform .1s ease}.tag-picker{margin-top:8px}.tag-picker[hidden]{display:none}.tag-picker-tabs{display:flex;gap:14px;margin-bottom:8px}.tag-picker-tabs button{border:0;background:none;color:var(--muted);padding:4px 0;cursor:pointer}.tag-picker-tabs button[aria-pressed=true]{color:var(--text);border-bottom:2px solid currentColor}.tag-picker-tabs [data-remove]{margin-left:auto}.tag-picker-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-height:min(300px,45vh);overflow:auto;margin-top:10px}.tag-picker-category{grid-column:1/-1;color:var(--muted);font-size:12px;padding:8px 0 4px}.tag-picker-item{display:grid;place-items:center;width:100%;height:34px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:22px;cursor:pointer}.tag-picker-item:hover,.tag-picker-item:focus-visible{background:var(--hover)}
 .fomo-shell .tag-emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-height:180px;overflow:auto}
 .fomo-shell .tag-emoji-grid button{display:grid;place-items:center;min-width:0;height:34px;padding:0;border:0;border-radius:7px;background:transparent;font-size:22px;cursor:pointer}
 .fomo-shell .tag-emoji-grid button:hover,.fomo-shell .tag-emoji-grid button:focus-visible{background:var(--hover)}
@@ -1177,7 +1141,7 @@ body.fomo-shell .topbar .search-wrap kbd{display:none}
 /* Logo sits on the same baseline as the view title and the search field. */
 @media (min-width:781px){body.fomo-shell #sidebar .account-row{padding-top:8px}}
 /* Shared timing for short, user-initiated state changes. */
-:root{--motion-fast:120ms;--motion-standard:180ms;--motion-ease:cubic-bezier(.2,0,0,1)}
+/* Timing tokens are supplied by fidelity.css for every window. */
 @media(prefers-reduced-motion:no-preference){
   .fomo-shell #dialog[open]{animation:fomo-dialog-enter var(--motion-standard) var(--motion-ease) backwards}
   .fomo-shell #dialog[open]::backdrop{animation:fomo-backdrop-enter var(--motion-standard) var(--motion-ease) backwards}
@@ -1200,3 +1164,139 @@ body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos>.memo .ex
 body.fomo-shell #sidebar .docs-entry > button > span:first-child{display:flex;align-items:center;justify-content:center}
 body.fomo-shell #sidebar .docs-entry > button svg[data-ui-icon=sidebarDocument]{width:17px;height:17px;flex:0 0 17px}
 body.fomo-shell #sidebar .docs-entry > button svg[data-ui-icon=sidebarDocument]>g{stroke-width:1.35}
+
+/* Text-only cards have no empty media/footer reserve; long, annotated and image
+   cards retain their established content spacing. */
+body.fomo-shell:is([data-view=all],[data-view=tag],[data-view=untagged]) #memos.memo-list>.memo:not(.inline-edit-card,.annotation-card):not(:has(.memo-images,.memo-content.collapsed,.memo-footer.has-detail,.annotation-source,.source-link)){
+ padding-block:12px;
+}
+body.fomo-shell:is([data-view=all],[data-view=tag],[data-view=untagged]) #memos.memo-list>.memo:not(.inline-edit-card,.annotation-card):not(:has(.memo-images,.memo-content.collapsed,.memo-footer.has-detail,.annotation-source,.source-link)) .memo-head{margin-bottom:6px}
+body.fomo-shell:is([data-view=all],[data-view=tag],[data-view=untagged]) #memos.memo-list>.memo:not(.inline-edit-card,.annotation-card):not(:has(.memo-images,.memo-content.collapsed,.memo-footer.has-detail,.annotation-source,.source-link)) .memo-content>:last-child{margin-bottom:0}
+body.fomo-shell #composer .send:disabled{background:var(--fomo-disabled-fill);color:var(--fomo-disabled-ink)}
+body.fomo-shell.dark .ai-find-fab{color:var(--fomo-status-success)}
+body.fomo-shell.dark .ai-find-fab:is(:hover,:focus-visible){color:var(--text)}
+@media(prefers-reduced-motion:reduce){.fomo-shell .ai-find-fab{transition:none!important}.fomo-shell .ai-find-fab:hover{transform:none}}
+
+/* Actual secondary actions and data disclosures must stay readable. */
+body.fomo-shell:not(.dark) .filter-popover :is(.filter-label,.filter-label svg,.filter-reset,.filter-date-row,.filter-date-button:not(.has-value)){color:var(--fomo-meta-ink)}
+body.fomo-shell.dark .filter-popover :is(.filter-label,.filter-label svg,.filter-reset,.filter-date-row,.filter-date-button:not(.has-value)){color:var(--fomo-meta-ink)}
+body.fomo-shell .filter-bar :is(.querybar-count,.querybar-chip-label,.querybar-chip-close,.querybar-filter-btn),body.fomo-shell.dark .filter-bar :is(.querybar-count,.querybar-chip-label,.querybar-chip-close,.querybar-filter-btn),
+body.fomo-shell :is(.search-results-status,.empty:not(.discovery-empty) p,.related-memo-text,.note-list-menu small,.agent-empty p,.agent-disclaimer,.agent-history){color:var(--fomo-meta-ink)}
+body.fomo-shell .agent-head-actions button:not(:disabled),body.fomo-shell .agent-tools button:not(:disabled){color:var(--fomo-meta-ink)}
+body.fomo-shell .agent-head-actions button:disabled{opacity:.4;cursor:default}
+body.fomo-shell .agent-head-actions button:disabled:hover{background:none}
+body.fomo-shell .agent-tools #agentSend:not(:disabled){color:#fff;background:#39754e}
+body.fomo-shell .agent-tools #agentSend:not(:disabled):hover{background:#306646}
+body.fomo-shell .agent-tools #agentSend:disabled{background:var(--fomo-disabled-fill);color:var(--fomo-disabled-ink);opacity:1}
+body.fomo-shell .agent-disclaimer{font-size:12px;line-height:1.5}
+body.fomo-shell.dark :is(.memo-menu,.writing-actions) button.danger,body.fomo-shell.dark .note-detail #detailDelete{color:var(--fomo-status-error)}
+body.fomo-shell.dark #dialog.note-detail-dialog .tag-link{background:var(--reading-tag-bg);color:var(--reading-tag)}
+body.fomo-shell #scopebar .createDoc{background:#39754e;color:#fff}
+body.fomo-shell #scopebar .createDoc:hover{background:#306646}
+
+/* Readable instructional copy, counts and metadata on secondary workflow screens. */
+body.fomo-shell #dialogBody :is(.dialog-hint,.settings-row-note,#buildIdentity,#updateStatus,#autoBackupStatus,.ai-section-label,#aiMemoryCount,.ai-chevron),
+body.fomo-shell #dialogBody .settings-content :is(p,small,label):not(.danger,.primary-button),
+body.fomo-shell #dialogBody .settings-content :is(#aiTabMcp,#aiTabSettings,#transferExportTab):not([aria-selected=true]),
+body.fomo-shell #dialogBody :is(.detail-section-label,.relation-count,.detail-meta,.detail-switcher,.detail-switcher button,.detail-switcher span,.relation-body time),
+body.fomo-shell :is(#reviewProgress,#reviewPage,.trash-expiry){color:var(--fomo-meta-ink)}
+body.fomo-shell:not(.dark) #dialogBody :is(#downloadCsvSample,#importBackupFolder,#importData){color:#306646}
+body.fomo-shell.dark #dialogBody :is(#downloadCsvSample,#importBackupFolder,#importData){color:#a2d4b4}
+
+body.fomo-shell #dialogBody .fomo-help-copy p{color:var(--fomo-meta-ink);line-height:1.75}
+
+/* The base stylesheet marks danger text !important. Match its priority only
+   for dark-mode destructive actions, where the base red is unreadable. */
+body.fomo-shell.dark :is(.memo-menu,.native-tag-menu,.writing-actions,.detail-actions-menu,.relation-actions-menu) button.danger,
+body.fomo-shell.dark :is(#detailDelete,.backup-delete,.storage-warning){color:var(--fomo-status-error)!important}
+
+/* The review pager is a primary action; on narrow windows its next button
+   must not sit underneath the floating AI entry. The entry remains in Notes. */
+@media(max-width:780px){body.fomo-shell[data-view=review] #aiFindFab{display:none}}
+
+/* Semantic controls: existing brand green, optically balanced and legible states. */
+body.fomo-shell{--fomo-primary-action:#39754e;--fomo-primary-action-hover:#306646;--fomo-control-muted:#676e68;--fomo-focus:#39754e}
+body.fomo-shell.dark{--fomo-primary-action:#39754e;--fomo-primary-action-hover:#47855d;--fomo-control-muted:#a5aca6;--fomo-focus:#8fc9a5}
+body.fomo-shell #scopebar .createDoc{background:var(--fomo-primary-action)}
+body.fomo-shell :is(#scopebar .createDoc,.tag-edit-save):hover{background:var(--fomo-primary-action-hover)}
+body.fomo-shell .tag-edit-save:active:not(:disabled){transform:scale(.97)}
+body.fomo-shell .tag-edit-save:disabled{opacity:.55;cursor:default}
+body.fomo-shell :is(.tag-edit-header input,.tag-picker-search):focus-visible{outline:2px solid var(--fomo-focus);outline-offset:1px}
+body.fomo-shell :is(#searchFilter,.memo-menu-button,.docmore,.docfav,#reviewDetail,#reviewShare,#reviewEdit,#reviewMore,#reviewReviewed,#reviewReflect):not(:disabled){color:var(--fomo-control-muted)}
+body.fomo-shell .docfav.chosen:not(:disabled){color:var(--fomo-primary-action)}
+body.fomo-shell.dark .docfav.chosen:not(:disabled){color:#a5d6af}
+body.fomo-shell :is(#sidebarTheme,.memo-menu-button,#searchFilter,.docmore,.docfav){transition:background-color .12s ease,color .12s ease,transform .09s ease}
+body.fomo-shell :is(#sidebarTheme,.memo-menu-button,#searchFilter,.docmore,.docfav):active:not(:disabled){transform:scale(.94)}
+body.fomo-shell #sidebarTheme svg{transition:transform .14s cubic-bezier(.2,.7,.3,1)}
+body.fomo-shell #sidebarTheme:active svg{transform:scale(.86)}
+@media(prefers-reduced-motion:reduce){body.fomo-shell :is(#sidebarTheme,#sidebarTheme svg,.memo-menu-button,#searchFilter,.docmore,.docfav,.tag-edit-save){transition:none!important}}
+
+/* Local interaction hierarchy, rather than a new global look. */
+body.fomo-shell .agent-disclaimer{display:grid;justify-items:start;gap:2px;text-align:left;padding:8px 12px 10px}
+body.fomo-shell .agent-disclaimer label{font-weight:500;color:var(--text)}
+body.fomo-shell .agent-data-notice{display:block;font-size:11px;line-height:1.5;color:var(--fomo-meta-ink)}
+body.fomo-shell #reviewReviewed:not(:disabled){color:var(--fomo-primary-action);background:color-mix(in srgb,var(--fomo-primary-action) 10%,var(--surface))}
+body.fomo-shell.dark #reviewReviewed:not(:disabled){color:#a5d6af}
+body.fomo-shell #reviewReviewed:not(:disabled):hover{background:color-mix(in srgb,var(--fomo-primary-action) 17%,var(--surface))}
+body.fomo-shell .memo-more-menu hr{margin:4px 6px;border:0;border-top:1px solid var(--line)}
+body.fomo-shell :is(.tag-edit-header,.tag-picker) button{transition:background-color .12s cubic-bezier(.2,0,0,1),color .12s cubic-bezier(.2,0,0,1)}
+body.fomo-shell .tag-edit-floating:popover-open{animation:fomo-feedback-enter 120ms cubic-bezier(.2,0,0,1) both}
+@media(max-width:780px){body.fomo-shell .doc-title-row time{font-size:11px;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell :is(.tag-edit-floating,.tag-edit-header button,.tag-picker button){animation:none!important;transition:none!important}}
+
+/* A new native writing window must not fade from the initial light page into dark. */
+body.fomo-shell:not(.note-window,.compose-window){transition:background-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready){background:var(--fomo-primary-action)}
+body.fomo-shell :is(.filter-search,.agent-tools #agentSend.is-ready):hover{background:var(--fomo-primary-action-hover)}
+body.fomo-shell.dark .filter-more-toggle{color:#a5d6af}
+body.fomo-shell.dark .filter-popover .filter-chip.active{background:color-mix(in srgb,var(--fomo-primary-action) 28%,#2e2e2e);color:#a5d6af;box-shadow:inset 0 0 0 1px color-mix(in srgb,#a5d6af 26%,transparent)}
+body.fomo-shell .agent-tools #agentSend.is-ready:focus-visible{outline-color:var(--fomo-focus)}
+@media(prefers-reduced-motion:reduce){body.fomo-shell{transition:none!important}}
+
+/* One compact, bounded tag popover. The icon grid paints at most one page. */
+body.fomo-shell .tag-edit-floating{box-sizing:border-box;width:min(320px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002;padding:0}
+body.fomo-shell .tag-edit-floating .tag-edit-header{grid-template-columns:32px minmax(0,1fr) auto;gap:6px;padding:10px;border:0;border-radius:0;box-shadow:none;background:transparent}
+body.fomo-shell .tag-edit-floating .tag-edit-icon{display:grid;place-items:center;width:32px;height:32px;padding:0;font-size:18px;border:1px solid var(--line);border-radius:7px;transition:background-color 100ms ease,color 100ms ease,transform 100ms ease}
+body.fomo-shell .tag-edit-floating .tag-edit-icon[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-tag-ink);border-color:transparent}
+body.fomo-shell .tag-edit-floating .tag-edit-icon:active{transform:scale(.94)}
+body.fomo-shell .tag-edit-floating .tag-edit-icon svg{width:20px;height:20px}
+body.fomo-shell .tag-edit-floating .tag-edit-header>input{height:32px;padding:0 8px;font-size:13px;border-radius:7px;line-height:1.3}
+body.fomo-shell .tag-edit-floating .tag-edit-header>input:focus-visible{outline:1.5px solid var(--fomo-focus);outline-offset:0}
+body.fomo-shell .tag-edit-floating .tag-edit-save{height:32px;padding:0 10px;font-size:13px;font-weight:500;border-radius:7px}
+body.fomo-shell .tag-edit-floating .tag-edit-meta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 1px;color:var(--muted);font-size:12px;min-height:23px}
+body.fomo-shell .tag-edit-floating .tag-floating-merge{padding:3px 5px;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating .tag-floating-merge:hover{color:var(--text);background:var(--hover)}
+body.fomo-shell .tag-edit-floating .tag-edit-error:not(:empty){color:var(--fomo-status-warning,var(--text))}
+body.fomo-shell .tag-edit-floating .tag-picker{margin:0;padding:9px 10px 8px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+body.fomo-shell .tag-edit-floating .tag-picker-tabs{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px}
+body.fomo-shell .tag-edit-floating .tag-picker-switch{display:flex;align-items:center;background:var(--accent-quiet,var(--hover));border-radius:7px;padding:2px;gap:2px}
+body.fomo-shell .tag-edit-floating .tag-picker-switch button{min-width:56px;height:25px;padding:0 10px;font-size:12px;border:0;border-radius:5px;color:var(--muted);font-weight:500}
+body.fomo-shell .tag-edit-floating .tag-picker-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0001}
+body.fomo-shell .tag-edit-floating [data-remove]{font-size:12px;padding:4px 5px;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating [data-remove]:hover:not(:disabled){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-edit-floating [data-remove]:disabled{opacity:.45;cursor:default}
+body.fomo-shell .tag-picker-search-wrap{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;background:var(--accent-quiet,var(--hover));border-radius:7px;color:var(--muted)}
+body.fomo-shell .tag-picker-search-wrap:focus-within{outline:1.5px solid var(--fomo-focus);outline-offset:0}
+body.fomo-shell .tag-picker-search-wrap>svg{width:14px;height:14px;flex:0 0 14px}
+body.fomo-shell .tag-edit-floating .tag-picker-search{width:100%;height:30px;min-width:0;background:none;padding:0;border:0;font-size:12px;outline:0!important;border-radius:0}
+body.fomo-shell .tag-edit-floating .tag-picker-categories{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:7px 0 5px;padding:0;border:0;overflow:visible}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button{width:100%;height:25px;padding:0 3px;font-family:inherit;font-size:12px;line-height:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-tag-ink);font-weight:600}
+body.fomo-shell .tag-edit-floating .tag-picker-categories button:hover:not([aria-pressed=true]){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-edit-floating .tag-picker-list{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:31px;gap:2px;align-content:start;height:var(--tag-grid-height,196px);max-height:196px;min-height:0;overflow-y:auto;margin:0;padding:2px 1px;scrollbar-width:thin}
+body.fomo-shell .tag-edit-floating .tag-picker-item{display:grid;place-items:center;width:100%;height:31px;padding:0;font-size:21px;line-height:1;border-radius:6px;box-sizing:border-box;transition:background-color 100ms ease,transform 100ms ease}
+body.fomo-shell .tag-edit-floating .tag-picker-item svg{width:21px;height:21px;fill:currentColor}
+body.fomo-shell .tag-edit-floating .tag-picker-item[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-tag-ink);box-shadow:inset 0 0 0 1px var(--accent-glyph)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:hover:not([aria-pressed=true]){background:var(--hover);transform:translateY(-1px)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:active{transform:scale(.92)}
+body.fomo-shell .tag-edit-floating .tag-picker-item:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:-2px}
+body.fomo-shell .tag-picker-empty{grid-column:1/-1;align-self:center;margin:18px 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.45}
+body.fomo-shell .tag-picker-footer{display:flex;align-items:center;justify-content:space-between;min-height:24px;margin-top:5px;padding:0 1px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+body.fomo-shell .tag-picker-pages{display:flex;gap:4px}
+body.fomo-shell .tag-picker-pages[hidden]{display:none}
+body.fomo-shell .tag-picker-pages button{display:grid;place-items:center;width:26px;height:24px;padding:0;border-radius:5px;color:var(--muted)}
+body.fomo-shell .tag-picker-pages button svg{width:14px;height:14px}
+body.fomo-shell .tag-picker-pages button:hover:not(:disabled){background:var(--hover);color:var(--text)}
+body.fomo-shell .tag-picker-pages button:disabled{opacity:.35;cursor:default}
+@media(max-height:520px){body.fomo-shell .tag-edit-floating .tag-picker-list{height:min(var(--tag-grid-height,196px),140px);max-height:140px}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell .tag-edit-floating :is(.tag-edit-icon,.tag-picker-item){transition:none!important;transform:none!important}}

@@ -162,7 +162,7 @@ async function start() {
   const serveApp = async request => {
     const url = new URL(request.url);
     const file = decodeURIComponent(url.pathname).slice(1);
-    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js','note-window.css','long-writing.css'].includes(file)) return new Response('Not found', { status: 404 });
+    if (url.host !== 'app' || !['index.html','core.js','store.js','tag-sidebar.js','notion-icons.js','emoji-list.js','export.js','app.js','style.css','classic.css','reference.css','fidelity.css','sidebar.css','numbers-font.css','ui-font.css','HarmonyOS_Sans_SC_Regular.ttf','HarmonyOS_Sans_SC_Light.ttf','HarmonyOS_Sans_SC_Bold.ttf','SourceHanSansCN-Regular.otf','signature-latin.ttf','signature-aa-preview.ttf','cards.css','share.css','image-lightbox.css','image-lightbox.js','accent-theme.css','tonal-surfaces.css','accent-theme.js','editor.js','editor-tags.js','icons.js','classic.js','markup.js','interactions.js','note.html','note.js','note-window.css','long-writing.css'].includes(file)) return new Response('Not found', { status: 404 });
     const response = await net.fetch(pathToFileURL(path.join(app.getAppPath(), 'dist', file)).toString());
     if (!file.endsWith('.html')) return response;
     const version = encodeURIComponent(app.getVersion());
@@ -251,6 +251,28 @@ async function start() {
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   noteWindows=new NoteWindows({root:app.getAppPath(),getStore:()=>store,getComposeBounds:()=>composeWindow.defaultBounds(),onCompose:(bounds,initial)=>composeWindow.newWindow(bounds,initial),onOpenWritingDraft:(id,bounds)=>composeWindow.openWritingDraft(id,bounds),onSaved:id=>{if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);},onEdit:id=>{if(window.isMinimized())window.restore();window.show();window.focus();window.webContents.send('desktop:open-memo',id);}});
   const composeWindow=new ComposeWindow({root:app.getAppPath(),getStore:()=>{if(changingLocation||closeRequested||updatePreparing||installApproved||allowClose)throw Error('请等待当前操作结束');return store;},canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,boundsFile:path.join(userDirectory,'compose-window.json'),getNewNoteCloseAfterPublish:()=>newNoteCloseAfterPublish,onShowPublished:(id,bounds)=>noteWindows.open(id,false,bounds),onSaved:id=>{noteWindows.notify();if(window&&!window.isDestroyed())window.webContents.send('desktop:note-saved',id);}});
+  // The independent writing profile is shared by trusted native writing hosts.
+  const writingHosts=()=>[...composeWindow.sessions,...noteWindows.windows.values()].map(entry=>entry.window).filter(win=>win&&!win.isDestroyed());
+  const writingDisplay=require('./writing-display.cjs').createWritingDisplay(path.join(userDirectory,'writing-display.json'),value=>{
+    for(const host of writingHosts())host.webContents.send('writing:display-changed',value);
+  });
+  const authorizeWritingDisplay=event=>{
+    const host=writingHosts().find(win=>win.webContents===event.sender);
+    if(!host||event.senderFrame!==host.webContents.mainFrame)throw Error('拒绝非文稿窗口请求');
+  };
+  ipcMain.handle('writing:clipboard-image',(event,url)=>{if(!(event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame))authorizeWritingDisplay(event);return require('./clipboard-image.cjs').download(url);});
+  const writingAI=require('./writing-ai.cjs').createWritingAI(path.join(userDirectory,'writing-ai-skills.json'),aiSettings);
+  ipcMain.handle('writing:ai-info',event=>{authorizeWritingDisplay(event);return writingAI.info();});
+  ipcMain.handle('writing:ai-save-skill',(event,payload)=>{authorizeWritingDisplay(event);return writingAI.saveSkill(payload);});
+  ipcMain.handle('writing:ai-remove-skill',(event,id)=>{authorizeWritingDisplay(event);return writingAI.removeSkill(id);});
+  ipcMain.handle('writing:ai-preview',async(event,payload)=>{
+    authorizeWritingDisplay(event);const sender=event.sender,owner=sender.id;
+    const cancel=()=>writingAI.cancel(owner);sender.once('destroyed',cancel);
+    try{return await writingAI.preview(owner,payload);}finally{if(!sender.isDestroyed())sender.removeListener('destroyed',cancel);}
+  });
+  ipcMain.handle('writing:ai-cancel',event=>{authorizeWritingDisplay(event);return writingAI.cancel(event.sender.id);});
+  ipcMain.handle('writing:display-get',(event,legacy)=>{authorizeWritingDisplay(event);return writingDisplay.get(legacy);});
+  ipcMain.handle('writing:display-update',(event,patch)=>{authorizeWritingDisplay(event);return writingDisplay.update(patch);});
   const local=require('./local-window.cjs').createLocalWorkspace({
     profile:userDirectory,dataDir:()=>store.directory,hosts:()=>[...composeWindow.sessions,...noteWindows.windows.values()],
     canOpen:()=>!changingLocation&&!closeRequested&&!updatePreparing&&!installApproved&&!allowClose,
@@ -375,24 +397,26 @@ async function start() {
     closeRequested = false;
     if (ok!==true) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '草稿尚未安全保存', message: '请先保存笔记或复制输入内容，再关闭应用。' }); return; }
     if (noteWindows.hasPendingEdits()) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '独立笔记尚未保存', message: '请先保存或取消独立笔记窗口中的修改，再退出应用。' });noteWindows.focusPending();return false; }
-    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' });composeWindow.open();return false; }
+    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' });composeWindow.focusOpenWindow();return false; }
     clearTimeout(windowSaveTimer); windowSaveTimer = null;
     await store.tail;
     await writeWindowState();
-    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' }); composeWindow.open(); return false; }
+    if ((composeWindow.hasOpenWindows())) { explicitQuit=false; await dialog.showMessageBox(window, { type: 'warning', title: '新建笔记窗口仍在打开', message: '请先保存并关闭新建笔记窗口，再退出应用。' }); composeWindow.focusOpenWindow(); return false; }
     allowClose = true; window.close();
   });
   const accessStore = callback => { if (changingLocation) throw Error('正在迁移数据，请稍候'); if(installApproved)throw Error('正在安装更新，请稍候'); return callback(store); };
   handle('desktop:installation-origin',()=>installOrigin);
   handle('memo:init', () => accessStore(current => current.init({migrateMemoIds:!(!app.isPackaged&&process.env.MEMOFLOW_SKIP_ID_MIGRATION==='1')})));
   handle('memo:save', async (base, desired) => {const saved=await accessStore(current => current.save(base, desired));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('memo:theme', async theme=>{const saved=await accessStore(current=>current.setTheme(theme));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
+  handle('memo:accent-theme', async theme=>{const saved=await accessStore(current=>current.setAccentTheme(theme));noteWindows.notify();composeWindow.notifyPreferences();return saved;});
   handle('desktop:new-document',payload=>composeWindow.newWindow(null,payload||{}));
   handle('desktop:expand-writing',(id,draft)=>noteWindows.open(id,false,null,null,{draft}));
   handle('desktop:resume-local',id=>local.resume(id));
   handle('desktop:discard-writing-draft',async(kind,id,token)=>{
     if(changingLocation||closeRequested||updatePreparing||installApproved)throw Error('请等待当前操作结束');
     if(kind==='local')return local.discardRecovery(id,token);
-    if(kind==='compose'&&(composeWindow.creating||composeWindow.recovering||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
+    if(kind==='compose'&&(composeWindow.creating||[...composeWindow.sessions].some(session=>(session.sessionId||'')===id&&(session.opening||session.detaching||session.window&&!session.window.isDestroyed()))))throw Error('草稿正在编辑，请先关闭对应窗口');
     if(kind==='note'&&[...noteWindows.windows.values()].some(entry=>entry.id===id&&!entry.window.isDestroyed()))throw Error('草稿正在编辑，请先关闭对应窗口');
     return accessStore(current=>require('./writing-library.cjs').discardWritingDraft(current,kind,id,token));
   });
@@ -492,11 +516,17 @@ async function start() {
   handle('desktop:releases', () => shell.openExternal(RELEASES));
   handle('desktop:share-image', request => require('./share-images.cjs').shareImage(window,request));
   handle('desktop:export', async (name, content) => {
-    if (typeof name !== 'string' || !/^[a-zA-Z0-9-]+\.(json|md|html|csv)$/.test(name) || typeof content !== 'string') throw Error('导出参数无效');
-    const selected = await dialog.showSaveDialog(window, { title: '导出笔记备份', defaultPath: path.join(app.getPath('documents'), name) });
+    // Accept Unicode document titles while keeping the suggested name a
+    // single safe Windows filename. The destination is always user-chosen.
+    const match=typeof name==='string'&&name.length<=300&&!/[\x00-\x1f\x7f<>:"/\\|?*]/.test(name)&&/^(.+)\.(json|md|html|csv)$/iu.exec(name);
+    if(!match||typeof content!=='string')throw Error('导出参数无效');
+    let stem=[...match[1]].slice(0,120).join('').trim().replace(/[. ]+$/u,'')||'Fomo';
+    if(/^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu.test(stem))stem='_'+stem;
+    const extension=match[2].toLowerCase(),filename=stem+'.'+extension;
+    const selected = await dialog.showSaveDialog(window, { title: extension==='json'?'导出笔记备份':'导出文件', defaultPath: path.join(app.getPath('documents'), filename) });
     if (selected.canceled) return false;
     await atomicWrite(selected.filePath, content);
-    if (name.endsWith('.json')) await atomicWrite(path.join(userDirectory, 'backup-history.json'), JSON.stringify({ lastBackup: new Date().toISOString() })).catch(() => {});
+    if (extension==='json') await atomicWrite(path.join(userDirectory, 'backup-history.json'), JSON.stringify({ lastBackup: new Date().toISOString() })).catch(() => {});
     return true;
   });
   const menu = Menu.buildFromTemplate([

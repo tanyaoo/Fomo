@@ -51,7 +51,7 @@ if(typeof electron==='string'){
 
  const applyInline=value=>ev(compose,`document.querySelector('.writing-inline-field :is(input,textarea)').value=${JSON.stringify(value)};document.querySelector('.writing-inline-field').requestSubmit()`);
  await ev(compose,'document.querySelector(".writing-caption-edit").click()');
- await applyInline('就地图片说明');
+ await ev(compose,'(()=>{const input=document.querySelector(".writing-caption-input");if(!input||document.querySelector(".writing-inline-field"))throw Error("caption must edit inline");input.value="就地图片说明";input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));})()');
  assert.ok(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getHTML().includes("就地图片说明")'));
  await ev(compose,`document.querySelector('#composeEditor').memoEditor.setHTML('<p>脚注<span data-writing-footnote="1" data-body="原说明">[1]</span></p><div data-writing-block="math">x^2</div><pre data-language="text"><code>示例</code></pre>')`);
  for(const width of [460,1080])for(const dark of [false,true]){
@@ -78,7 +78,7 @@ if(typeof electron==='string'){
  assert.equal(await ev(compose,'document.querySelectorAll("#composeEditor tr").length'),4);
  console.log('PASS: inline image captions, formula, footnote, code language and table tools in visible editor');
  await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("待续草稿样本")');
- await ev(note,'document.querySelector(".writing-sidebar-tabs button:last-child").click()');
+ await ev(note,'document.querySelector(".writing-sidebar-tabs [data-tab=library]").click()');
  await wait(()=>ev(note,'document.querySelector(".writing-library-rows").textContent.includes("原有文稿")'));
  await ev(note,'document.querySelector(".writing-library-filters button:last-child").click()');
  await wait(()=>ev(note,'document.querySelector(".writing-library-rows").textContent.includes("原有文稿")'));

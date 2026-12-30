@@ -93,7 +93,7 @@ if(typeof electron==='string'){
    assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),176);
    await press(win,'Enter');
    assert.equal(await ev(win,'document.querySelector(".writing-outline").offsetWidth'),264);
-   assert.equal(await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.value='章节 5';input.dispatchEvent(new Event('input'));return document.querySelectorAll('.writing-outline nav button:not([hidden])').length})()`),1);
+   const preeditCount=await ev(win,`document.querySelectorAll('.writing-outline nav button:not([hidden])').length`);await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.focus();input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));input.value='zhangjie';input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));})()`);assert.equal(await ev(win,`document.querySelectorAll('.writing-outline nav button:not([hidden])').length`),preeditCount,'outline keeps prior chapters during preedit');assert.equal(await ev(win,`(()=>{const input=document.querySelector('.outline-tools input');input.value='章节 5';input.dispatchEvent(new CompositionEvent('compositionend',{data:'章节 5',bubbles:true}));return document.querySelectorAll('.writing-outline nav button:not([hidden])').length})()`),1);
    await ev(win,`document.querySelector('.outline-tools input').value='';document.querySelector('.outline-tools input').dispatchEvent(new Event('input'))`);
    const filterChapters=value=>ev(win,`(()=>{const q=document.querySelector('.outline-tools input');q.focus();q.value=${JSON.stringify(value)};q.dispatchEvent(new Event('input'));})()`);
    await filterChapters('章节 1');

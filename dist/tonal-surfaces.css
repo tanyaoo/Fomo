@@ -1,0 +1,284 @@
+/* Fomo tonal UI surfaces — Linear-inspired hierarchy, not a new layout.
+   UI chrome only. Written content, media, Markdown table/quote rules,
+   explicit status indicators, accessibility focus and user color settings stay intact. */
+body.fomo-shell,body.fomo-float{
+ --tonal-canvas:#f8f7f2;--tonal-card:#fffefa;--tonal-card-hover:#fcfbf6;
+ --tonal-group:#fffefa;--tonal-rail:#f5f3ed;--tonal-inset:#f4f2ec;--tonal-inset-hover:#eeece6;
+ --tonal-popover:#fffefa;--tonal-edge:rgba(54,48,39,.045);--tonal-divider:rgba(54,48,39,.065);
+ --tonal-popover-edge:rgba(54,48,39,.055);--tonal-focus-border:color-mix(in srgb,var(--accent-color,#72b98e) 40%,var(--tonal-card));
+ --tonal-nav-ink:#514e47;--tonal-nav-icon:#68645d;--accent-meta:#706c66;
+ --tonal-popover-shadow:0 2px 6px rgba(40,33,24,.045),0 10px 28px rgba(40,33,24,.09);
+ --tonal-sheet-shadow:0 8px 24px rgba(40,33,24,.08),0 22px 52px rgba(40,33,24,.15);
+}
+body.fomo-shell.dark{
+ --tonal-canvas:#121212;--tonal-card:#222423;--tonal-card-hover:#292b29;
+ --tonal-group:#202020;--tonal-rail:#1c1d1b;--tonal-inset:#292a27;--tonal-inset-hover:#343532;
+ --tonal-popover:#262725;--tonal-edge:rgba(255,255,255,.045);--tonal-divider:rgba(255,255,255,.07);
+ --tonal-popover-edge:rgba(255,255,255,.075);--tonal-focus-border:color-mix(in srgb,var(--accent-color,#a2d9b6) 34%,var(--tonal-card));
+ --tonal-nav-ink:#bebbb3;--tonal-nav-icon:#aaa79f;--accent-meta:#aaa69e;
+ --tonal-popover-shadow:0 2px 6px rgba(0,0,0,.22),0 10px 28px rgba(0,0,0,.28);
+ --tonal-sheet-shadow:0 8px 24px rgba(0,0,0,.18),0 22px 52px rgba(0,0,0,.27);
+}
+@media (forced-colors:none){
+/* 01 — Reading is the primary surface. The navigation and container edges recede. */
+body.fomo-shell:not(.note-window,.compose-window,.dark){
+ --fl-bg:var(--tonal-canvas);
+}
+body.fomo-shell:not(.note-window,.compose-window) #sidebar{
+ background:var(--tonal-canvas);
+}
+body.fomo-shell #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)),
+body.fomo-shell #sidebar .tag-row:not(.active) :is(.tag-select,.label){
+ color:var(--tonal-nav-ink)!important;
+}
+body.fomo-shell #sidebar :is(.nav-item:not(.active),#quickFilters button:not(.active)):not(.sidebar-bottom button):not(:hover) svg,
+body.fomo-shell #sidebar .tag-row:not(.active) .hash:not(.tag-custom-icon) svg{
+ color:var(--tonal-nav-icon)!important;
+}
+body.fomo-shell #sidebar .tag-row.child::before{border-color:var(--tonal-divider)}
+body.fomo-shell #sidebar .sidebar-bottom{border-color:var(--tonal-divider)}
+body.fomo-shell .topbar .search-wrap{background:var(--tonal-inset)!important}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card),
+body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card){
+ --note-card-surface:var(--tonal-card);background:var(--note-card-surface);box-shadow:none;
+}
+body.fomo-shell:not([data-view=review]):not([data-view=random]) #memos.memo-list>.memo:not(.inline-edit-card):hover,
+body.fomo-shell:not([data-view=review]):not([data-view=random]).dark #memos.memo-list>.memo:not(.inline-edit-card):hover{
+ --note-card-surface:var(--tonal-card-hover);box-shadow:none;
+}
+body.fomo-shell[data-view=review] #memos .memo,body.fomo-shell .gallery-card{
+ border-color:var(--tonal-edge);box-shadow:none;
+}
+body.fomo-shell #memos>.memo .memo-images button:not(:focus-visible){outline-color:transparent}
+body.fomo-shell #memos>.memo .memo-images button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
+/* 02 — Compose shells have a tonal boundary, not an always-visible frame.
+   Preserve the editor's dimensions and meaningful text/keyboard focus. */
+body.fomo-shell #composer.composer:not(.is-focused):not(:focus-within),
+body.fomo-shell.dark .main>#composer.composer:not(.is-focused):not(:focus-within){
+ border-color:var(--tonal-edge)!important;box-shadow:none!important;
+}
+body.fomo-shell #composer.composer:not(.is-focused):not(:focus-within):hover{
+ border-color:var(--tonal-divider)!important;
+}
+body.fomo-shell #composer.composer.is-focused,body.fomo-shell #composer.composer:focus-within{
+ border-color:var(--tonal-focus-border)!important;box-shadow:none!important;
+}
+body.fomo-shell #dialog.reference-compose-dialog #composer:focus-within{
+ border-color:transparent!important;box-shadow:0 0 0 1px var(--tonal-focus-border)!important;
+}
+body.fomo-shell :is(.composer .format-tools,.note-tools,.tools) button:not(:focus-visible){border-color:var(--tonal-divider)}
+body.fomo-shell :is(.composer,.note-window-content,#trayComposer) .editor-tag,
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link,
+body.fomo-shell .memo-tag,body.fomo-shell #memos .memo-content .tag-link{
+ border-radius:6px!important;border-color:transparent!important;box-shadow:none!important;
+ background:var(--accent-tag-fill)!important;color:var(--accent-tag-base-ink)!important;
+}
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link:is(:hover,:focus-visible),
+body.fomo-shell #memos .memo-content .tag-link:is(:hover,:focus-visible),
+body.fomo-shell .memo-tag:hover{
+ background:var(--accent-tag-hover-fill)!important;color:var(--accent-tag-hover-text)!important;box-shadow:none!important;text-decoration:none;
+}
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link:focus-visible{
+ outline:2px solid var(--fomo-focus);outline-offset:2px;
+}
+body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link{
+ transition:background-color 115ms cubic-bezier(.2,0,0,1),color 115ms ease,transform 115ms cubic-bezier(.2,0,0,1);
+}
+body.fomo-shell .filter-tag-selected{background:var(--accent-tag-fill)!important;color:var(--accent-tag-base-ink)!important;border-radius:6px}
+body.fomo-shell .reading-tag,.fomo-shell .editor-tag{--reading-tag:var(--accent-tag-base-ink);--reading-tag-bg:var(--accent-tag-fill)}
+/* 03 — One elevation and quiet grouping for popup surfaces. No blanket border override:
+   content headings, code, tables and focus indicators are deliberately excluded. */
+body.fomo-shell{
+ --fl-shadow-menu:var(--tonal-popover-shadow);--fl-shadow-sheet:var(--tonal-sheet-shadow);
+ --fomo-writing-shadow:var(--tonal-popover-shadow);
+}
+body.fomo-shell :is(.memo-menu,.memo-more-menu,.shell-menu,.native-tag-menu,.tag-delete-submenu,.tag-menu,.docs-entry-menu,.search-menu,.filter-popover,.filter-calendar,.note-list-menu,.detail-actions-menu,.relation-actions-menu,.settings-select-menu,.tag-edit-floating,.tag-sort-sheet,.writing-context-menu,.writing-insert-menu,.writing-more-menu,.writing-reading-settings,.writing-window-menu,.writing-recent-menu,.format-popover,.selection-toolbar,#tagSuggestions,#tagMenu,#detailDatePicker,#accountMenu){
+ border-color:var(--tonal-popover-edge)!important;box-shadow:var(--tonal-popover-shadow)!important;
+}
+body.fomo-shell :is(.memo-menu,.memo-more-menu,.shell-menu,.native-tag-menu,.tag-delete-submenu,.tag-menu,.docs-entry-menu,.search-menu,.filter-popover,.filter-calendar,.note-list-menu,.detail-actions-menu,.relation-actions-menu,.tag-edit-floating,.writing-context-menu,.writing-insert-menu,.writing-more-menu,.writing-reading-settings,.writing-window-menu,.writing-recent-menu,#accountMenu){
+ background-color:var(--tonal-popover)!important;
+}
+body.fomo-shell :is(.memo-menu,.shell-menu,.native-tag-menu,.tag-delete-submenu,.memo-more-menu,.docs-entry-menu,.writing-context-menu,.writing-more-menu,.detail-actions-menu,.relation-actions-menu,#tagMenu) hr,
+body.fomo-shell :is(.memo-menu .menu-meta,.tag-edit-floating .tag-picker,.writing-context-menu .context-copy-row){
+ border-color:var(--tonal-divider)!important;
+}
+body.fomo-shell .tag-edit-floating .tag-edit-icon:not([aria-expanded=true]){border-color:transparent!important;background:var(--tonal-inset)}
+body.fomo-shell .tag-edit-floating .tag-picker-search-wrap{background:var(--tonal-inset)}
+body.fomo-shell .tag-edit-floating .tag-picker-item[aria-pressed=true]{box-shadow:none}
+body.fomo-shell .tag-edit-floating .tag-picker-switch button[aria-pressed=true]{box-shadow:none;background:var(--tonal-popover)}
+body.fomo-shell .filter-popover :is(.filter-chip,.filter-date-row,.filter-tag-input,.filter-tag-field,.filter-tag-option){
+ box-shadow:none!important;border-color:var(--tonal-edge)!important;
+}
+body.fomo-shell .filter-popover :is(.filter-chip:not(.active),.filter-date-row,.filter-tag-input,.filter-tag-field,.filter-tag-option){background:var(--tonal-inset)!important}
+body.fomo-shell .filter-popover .filter-chip.active{box-shadow:none!important}
+body.fomo-shell .filter-popover .filter-chip:not(.active):hover{background:var(--tonal-inset-hover)!important}
+/* 04 — Settings: groups are tonal cards, selected tabs need no second accent bar.
+   Keep row lines faint only where neighboring controls require separation. */
+body.fomo-shell #dialog:not(.lightbox),body.fomo-shell #dialog:has(.settings-layout){
+ box-shadow:var(--tonal-sheet-shadow)!important;border-color:var(--tonal-edge);
+}
+body.fomo-shell #dialog .settings-tabs{background:var(--tonal-rail);border-right-color:var(--tonal-divider)}
+body.fomo-shell #dialog .settings-tabs [role=tab][aria-selected=true]{box-shadow:none!important;border-color:transparent!important}
+body.fomo-shell #dialog .settings-tabs button[aria-selected=false]:not(:hover){color:var(--tonal-nav-ink)!important}
+body.fomo-shell #dialog .settings-group{background:var(--tonal-group);border-color:var(--tonal-edge)!important;box-shadow:none}
+body.fomo-shell #dialog .settings-row+.settings-row{border-top-color:var(--tonal-divider)!important}
+body.fomo-shell .settings-accent{border-bottom-color:var(--tonal-divider)}
+body.fomo-shell .accent-option{background:var(--tonal-inset);border-color:transparent!important}
+body.fomo-shell .accent-option:hover{background:var(--tonal-inset-hover)}
+body.fomo-shell .accent-option:has(input:checked){background:var(--accent-neutral-selected);border-color:transparent!important}
+body.fomo-shell .accent-option:has(input:focus-visible){outline:2px solid var(--fomo-focus);outline-offset:2px}
+body.fomo-shell #dialog .settings-row input:not([type=checkbox],[type=range],[type=radio],[type=hidden],[aria-invalid=true]),
+body.fomo-shell #dialog .settings-content :is(.settings-input,.settings-field,.settings-select){
+ border-color:var(--tonal-edge);
+}
+body.fomo-shell #dialog :is(.settings-row,.settings-content,.settings-layout) :is(input,select,textarea):focus-visible{outline-color:var(--fomo-focus)}
+/* 05 — List, trash, settings subpanels and AI surfaces. Use quiet row separators
+   and tonal fills, not repeated nested outlines. Destructive states stay distinct. */
+body.fomo-shell .docline{border-bottom-color:var(--tonal-divider)}
+body.fomo-shell .docline:last-child{border-bottom-color:transparent}
+body.fomo-shell .docline:is(:hover,:focus-within){background:var(--tonal-inset);border-radius:6px}
+body.fomo-shell .docline button:is(.docback,.docfav):hover{background:var(--tonal-inset-hover)}
+body.fomo-shell .trash-toolbar{background:var(--tonal-group);border-color:var(--tonal-edge)!important;box-shadow:none}
+body.fomo-shell #emptyTrash:not(:disabled){border-color:var(--tonal-edge);background:var(--tonal-inset)}
+body.fomo-shell #emptyTrash:not(:disabled):hover{background:var(--tonal-inset-hover)}
+body.fomo-shell :is(.agent-panel,.agent-composer,.agent-history-panel,.ai-fragment-card,.ai-memory-card,.ai-config-card,.storage-card,.storage-panel,.backup-card,.backup-preview,.import-panel,.transfer-panel,.stats-card,.insight-panel,.reference-fold,.relation-note,.relation-card,.history-card,.history-version,.tag-sort-sheet,.tag-change-preview,.share-settings-panel,.share-control-panel){
+ border-color:var(--tonal-edge);box-shadow:none;
+}
+body.fomo-shell :is(.agent-composer,.ai-fragment-card,.ai-memory-card,.ai-config-card,.stats-card,.insight-panel,.backup-card,.storage-card){
+ background-color:var(--tonal-group);
+}
+body.fomo-shell :is(.agent-history,.ai-console,.storage-panel,.backup-preview,.history-versions,.relation-panel,.tag-sort-sheet) :is(hr,.separator){
+ border-color:var(--tonal-divider);
+}
+/* 06 — Secondary native windows: preserve the paper and toolbar geometry.
+   Embedded floating cards share the light surface, including when the main app is dark. */
+body.fomo-shell.note-window:not(.long-writing) :is(.note-window-content,#noteFormatBar){background:var(--tonal-card);box-shadow:none}
+body.fomo-shell.note-window .note-window-toolbar{border-color:var(--tonal-divider)}
+body.fomo-shell.compose-window:not(.long-writing) :is(#trayComposer,footer,#composeImages){border-color:var(--tonal-edge);box-shadow:none}
+body.fomo-shell.long-writing .writing-search-bar{border-color:var(--tonal-divider)}
+body.fomo-shell.long-writing .writing-outline{border-color:var(--tonal-edge)}
+body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.writing-recovery-dialog,.writing-reading-settings,.writing-context-menu,.writing-recent-menu,.writing-folder-menu){
+ border-color:var(--tonal-popover-edge)!important;box-shadow:var(--tonal-popover-shadow)!important;
+}
+body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.writing-reading-settings) :is(input:not([type=checkbox]),textarea,select){
+ border-color:var(--tonal-edge);
+}
+body.fomo-shell :is(.float-overlay,.float-dock,.float-card){border-color:rgba(54,48,39,.045)}
+body.fomo-shell .float-card{background:#fffefa;box-shadow:none}
+body.fomo-shell .float-card .tag,body.fomo-shell.dark .float-card .tag{background:var(--accent-light-tag-fill)!important;color:var(--accent-light-tag-base-ink)!important;border:0;border-radius:6px;box-shadow:none}
+body.fomo-float #panel{background:var(--tonal-inset);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow)}
+body.fomo-float #expand{background:var(--tonal-popover);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow)}
+body.fomo-float .card{background:var(--tonal-card);border-color:transparent;box-shadow:none}
+body.fomo-float .card:hover{background:var(--tonal-card-hover)}
+body.fomo-float .card .tag{background:var(--accent-tag-fill);color:var(--accent-tag-base-ink);border-radius:6px}
+body.fomo-shell :is(button,summary,[role=button],a[href]):focus-visible{outline-color:var(--fomo-focus)}
+}
+@media (prefers-reduced-motion:reduce){
+ body.fomo-shell :is(.memo-content,.relation-body,#noteContent) .tag-link{transition:none!important;transform:none!important}
+}
+
+@media (forced-colors:none){
+/* Sidebar statistics are navigational context, not a raised card. */
+body.fomo-shell #sidebar .activity-panel{background:transparent!important;border-color:transparent;box-shadow:none}
+body.fomo-shell #dialog.reference-compose-dialog #composer:not(.is-focused):not(:focus-within){border-color:transparent!important;box-shadow:0 0 0 1px var(--tonal-edge)!important}
+body.fomo-shell #dialog .settings-row input:not([type=checkbox],[type=range],[type=radio],[type=hidden],[type=color],[aria-invalid=true]){background:var(--tonal-inset);border-color:transparent}
+body.fomo-shell .agent-panel{background:var(--tonal-popover);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow)}
+body.fomo-shell .agent-composer{background:var(--tonal-inset);border-color:var(--tonal-edge);box-shadow:none}
+body.fomo-shell .agent-history,body.fomo-shell .ai-memory-row+.ai-memory-row{border-color:var(--tonal-divider)}
+body.fomo-shell .ai-console-tabs{background:var(--tonal-inset)}
+body.fomo-shell .ai-console-tabs button[aria-selected=true]{background:var(--tonal-group);box-shadow:none}
+body.fomo-shell .ai-memory-editor textarea:not([aria-invalid=true]){background:var(--tonal-inset);border-color:var(--tonal-edge)}
+body.fomo-shell .ai-memory-editor textarea:focus{border-color:var(--tonal-focus-border);box-shadow:none;outline:1px solid var(--fomo-focus);outline-offset:1px}
+body.fomo-shell .ai-fragment-card:hover{box-shadow:none;background:var(--tonal-card-hover)}
+body.fomo-shell .ai-fragment-card:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
+body.fomo-shell .ai-find-fab,#aiFindFab{border-color:var(--tonal-edge);box-shadow:0 2px 8px rgba(0,0,0,.07)}
+body.fomo-shell .float-panel{background:transparent;border-color:transparent;box-shadow:none}
+body.fomo-shell :is(.writing-window-tools>div,.outline-copy,.share-settings-panel,.share-context-menu){border-color:var(--tonal-popover-edge)!important;box-shadow:var(--tonal-popover-shadow)!important}
+body.fomo-shell .writing-library input:not(:focus-visible){border-color:var(--tonal-edge);background:var(--writing-tint)}
+body.fomo-shell .share-template-strip{border-top-color:var(--tonal-divider)}
+body.fomo-shell .share-template[aria-selected=true] .share-template-preview{border-color:var(--accent-soft)}
+body.fomo-shell #dialogBody .share-settings-panel select{background:var(--tonal-inset);border-color:var(--tonal-edge)}
+body.fomo-shell #lightbox .lightbox-bar button{border-color:transparent}
+}
+
+/* Long writing has its own neutral palette. The selected workspace theme is
+   retained for small save/drop affordances only. Never tint reading paper,
+   tables, code, outlines, document lists, or auxiliary surfaces with the accent. */
+@media (forced-colors:none){
+body.fomo-shell.long-writing{
+ --green:var(--writing-accent);--green-dark:var(--writing-accent);--green-pale:var(--writing-selected);
+ --fl-green:var(--writing-accent);--fl-green-dark:var(--writing-accent);--fl-green-soft:var(--writing-selected);
+ --text:var(--writing-ink);--muted:var(--writing-muted);--line:var(--writing-rule);--hover:var(--writing-tint);
+ --surface:var(--writing-popover);--bg:var(--writing-page);
+ --tonal-popover:var(--writing-popover);--tonal-card:var(--writing-page);--tonal-card-hover:var(--writing-tint);
+ --tonal-inset:var(--writing-tint);--tonal-inset-hover:var(--writing-selected);--tonal-group:var(--writing-popover);
+ --accent-neutral:var(--writing-tint);--accent-neutral-selected:var(--writing-selected);--accent-neutral-ink:var(--writing-muted);
+ --accent-soft:var(--writing-tint);--accent-soft-hover:var(--writing-selected);--accent-tag-fill:var(--writing-tint);--accent-tag-hover-fill:var(--writing-selected);
+ --accent-tag-ink:var(--writing-accent);--accent-tag-base-ink:var(--writing-accent);--accent-tag-hover-ink:var(--writing-accent);--accent-tag-hover-text:var(--writing-accent);
+ --accent-quiet:var(--writing-tint);--accent-neutral-line:var(--writing-rule);--accent-meta:var(--writing-muted);
+ --fomo-control-muted:var(--writing-muted);--fomo-meta-ink:var(--writing-muted);--fomo-focus:var(--writing-accent);
+}
+/* Header, outline, library and document search. Keep geometry and focus behavior. */
+body.fomo-shell.long-writing :is(header,.note-window-toolbar) button[aria-pressed=true],
+body.fomo-shell.long-writing header .writing-outline-toggle[aria-expanded=true]{
+ color:var(--writing-accent)!important;background:var(--writing-selected)!important;
+}
+body.fomo-shell.long-writing :is(#writingMode,#noteWritingMode)[aria-pressed=true]{background:transparent!important;color:var(--writing-muted)!important}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button{
+ background:transparent!important;border-color:transparent!important;color:var(--accent-text)!important;
+}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:disabled{
+ color:var(--writing-muted)!important;opacity:.45;background:transparent!important;
+}
+body.fomo-shell.long-writing header .writing-header-actions :is(#send,#saveNote,#saveFile).writing-save-button:enabled:hover{
+ background:var(--writing-selected)!important;color:var(--writing-accent)!important;
+}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]{background:var(--writing-selected);color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-outline nav button[aria-current]::before{background:var(--writing-accent)}
+body.fomo-shell.long-writing .writing-outline nav button.outline-match:not(:focus-visible){background:var(--writing-selected);outline:none}
+body.fomo-shell.long-writing .writing-sidebar-tabs button[aria-pressed=true]{background:var(--writing-popover);box-shadow:none}
+body.fomo-shell.long-writing .writing-library :is(.insert-material,.writing-local-files),
+body.fomo-shell.long-writing .writing-files #quickOpen,
+body.fomo-shell.long-writing #classificationNotice button{color:var(--writing-accent)!important}
+body.fomo-shell.long-writing .writing-search-bar label:has(:checked){color:var(--writing-accent);background:var(--writing-selected)}
+/* The document itself: neutral paper, rule/quote, code, table, real selection.
+   Explicit inline author colors, highlighter, hyperlinks and syntax token colors remain intact. */
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) blockquote{border-left-color:var(--writing-quote)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) table th{background:var(--writing-tint)}
+body.fomo-shell.long-writing .selectedCell::after{background:color-mix(in srgb,var(--writing-accent) 12%,transparent)}
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) ::selection{background:var(--writing-selected);color:inherit}
+body.fomo-shell.long-writing .writing-search-hit{background:var(--writing-search-match)}
+body.fomo-shell.long-writing .writing-search-current{background:#e6c360;color:#171909}
+/* Auxiliary tools use the same paper roles rather than borrowing note accents. */
+body.fomo-shell.long-writing :is(.writing-context-menu,.selection-toolbar,.format-popover,.writing-inline-field,.writing-code-toolbar,.writing-window-tools>div,.outline-copy,.writing-reading-settings,.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.file-dialogs dialog,.writing-footnote-reading[open]>span){
+ background-color:var(--writing-popover);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow);
+}
+body.fomo-shell.long-writing :is(.writing-context-menu,.selection-toolbar,.format-popover,.writing-inline-field,.writing-code-toolbar,.writing-reading-settings) button[aria-pressed=true]{
+ color:var(--writing-ink);background:var(--writing-selected)
+}
+body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.file-dialogs,.writing-inline-field) :is(.primary,.primary-button):not(.danger):not(:disabled){
+ background:var(--writing-action-fill)!important;border-color:transparent!important;color:var(--writing-action-ink)!important;
+}
+body.fomo-shell.long-writing .writing-table-grid button[data-selected=true]{background:var(--writing-selected);border-color:var(--writing-quote)}
+body.fomo-shell.long-writing .writing-table-grid button[data-selected=true]:focus-visible{outline-color:var(--fomo-focus)}
+body.fomo-shell.long-writing :is(button,summary,[role=button],a[href]):focus-visible{outline-color:var(--fomo-focus)!important}
+body.fomo-shell.long-writing .writing-image-drop-indicator{background:var(--accent-text)!important}
+}
+
+@media (forced-colors:none){
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) li[data-task-item][data-checked=true]::before,
+body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-task-check[aria-pressed=true]{background:var(--writing-action-fill);border-color:var(--writing-action-fill);color:var(--writing-action-ink)}
+}
+
+@media (forced-colors:none){
+ body.fomo-shell.long-writing .writing-ai-dialog textarea{min-height:56px;max-height:24dvh}
+ body.fomo-shell.long-writing .writing-ai-dialog textarea[data-ai-result]{min-height:88px}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status]:not(:empty){color:var(--writing-muted)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=error]:not(:empty){color:var(--fomo-status-error)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=warning]:not(:empty){color:var(--fomo-status-warning)!important}
+ body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-primary:not(:disabled){background:var(--writing-action-fill)!important;border-color:transparent!important;color:var(--writing-action-ink)!important}
+}
+@media(forced-colors:none){
+ body.fomo-shell.long-writing .writing-link-popover .writing-link-primary{background:var(--writing-action-fill)!important;color:var(--writing-action-ink)!important;border-color:transparent!important;border-radius:6px}
+ body.fomo-shell.long-writing .writing-ai-dialog[data-manual-mode=true] :is(.writing-ai-skill-label,[data-ai-manage],[data-ai-prompt-row],.writing-ai-disclosure,.writing-ai-actions){display:none!important}
+}

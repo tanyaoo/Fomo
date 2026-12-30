@@ -66,6 +66,7 @@ if(typeof electron==='string'){
   let w=await win('compose');
   const check=code=>until(w,'!!document.querySelector(".writing-files:not([aria-busy])")&&('+code+')');
   const action=async selector=>{
+    if(await ev(w,'(()=>{const e=document.querySelector('+JSON.stringify(selector)+');return !!(e?.closest(".writing-outline")&&document.querySelector(".writing-outline").hidden)})()'))await click(w,'.writing-outline-toggle');
     if(selector==='#saveFile'&&!await ev(w,'document.querySelector(".writing-window-tools").open'))await click(w,'.writing-window-tools summary');
     await click(w,selector);await check("true");
   };
@@ -88,6 +89,8 @@ if(typeof electron==='string'){
   await check('!document.querySelector(".writing-files").hidden');
   await append('原有长文草稿');
   await action('#add');await check('!!document.querySelector("#tree .branch .item")');
+   const beforeIme=await ev(w,'document.querySelector("#tree").innerText');await ev(w,`(()=>{const q=document.querySelector('#fileQuery');q.focus();q.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));q.value='春';q.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true}));})()`);await pause(250);assert.equal(await ev(w,'document.querySelector("#tree").innerText'),beforeIme,'preedit leaves prior mounted-file results stable');assert.equal(await ev(w,'!document.body.classList.contains("local-active")&&!document.querySelector(".writing-unsaved-confirm[open]")'),true,'IME candidate confirmation does not open a file or trigger a leave dialog');await ev(w,`(()=>{const q=document.querySelector('#fileQuery');q.value='春天';q.dispatchEvent(new CompositionEvent('compositionend',{data:'春天',bubbles:true}));})()`);await check('document.querySelector("#tree").innerText.includes("春天的第一封信.md")');await ev(w,'document.querySelector("#fileQuery").value="";document.querySelector("#fileQuery").dispatchEvent(new InputEvent("input",{bubbles:true}))');await check('!!document.querySelector("#tree .branch .item")');console.log('PASS: local-file search waits for IME commit and never opens a file on keyCode 229');
+
   const search=async term=>ev(main,'document.querySelector("#search").value='+JSON.stringify(term)+';document.querySelector("#search").dispatchEvent(new Event("input",{bubbles:true}))');
   await search('春天');await until(main,'!!document.querySelector(".writing-sources input")');
   assert.equal(await ev(main,'document.querySelector(".writing-sources input").checked'),true);
@@ -103,6 +106,19 @@ if(typeof electron==='string'){
   await shot(w,'integrated');
   await action('#saveFile');
   assert.equal(fs.readFileSync(file,'utf8'),original);
+  // A comment is not a document edit until submitted. Switching local files
+  // must not lose the pending text or carry it into the other document.
+  await ev(w,pm+'.focusTextBlock(1,0);(()=>{const e='+pm+',s=e.getSelection();e.restoreSelection({anchor:s.anchor,head:s.anchor+4});e.openWritingComment()})()');
+  await until(w,'!!document.querySelector(".writing-review-form textarea")');
+  await ev(w,'document.querySelector(".writing-review-form textarea").value="留在第一篇文稿的批注草稿"');
+  await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
+  await loaded('山野.markdown');
+  await until(w,'!document.querySelector(".writing-review-form")');
+  open=file;await action('#quickOpen');await loaded('春天的第一封信.md');
+  await until(w,'document.querySelector(".writing-review-form textarea")?.value==="留在第一篇文稿的批注草稿"');
+  await ev(w,'[...document.querySelectorAll(".writing-review-form button")].find(b=>b.textContent==="取消").click()');
+  await until(w,'!document.querySelector(".writing-review-form")');
+  console.log('PASS: local file switching preserves an unsubmitted comment only in the original file');
   await ev(w,'document.querySelector("#composeEditor a").dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,cancelable:true}))');
   await loaded('山野.markdown');
   await append('草稿保留');
@@ -127,11 +143,23 @@ if(typeof electron==='string'){
   await ev(w,'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"o",bubbles:true,cancelable:true}))');
   await loaded('丰富排版.md');
   await check('document.querySelector("#composeEditor .editor-inline-image")?.naturalWidth===1&&!!document.querySelector("#composeEditor table")&&!!document.querySelector("#composeEditor .writing-structure-math")');
+  // A Markdown export with companion images can be opened locally and copied
+  // as portable rich HTML, not paths or internal image indexes.
+  const exportedCopy=await ev(w,'(()=>{const root=document.querySelector("#composeEditor"),e=root.memoEditor,s=e.getSelection(),data=new DataTransfer();e.selectAll();root.dispatchEvent(new ClipboardEvent("copy",{clipboardData:data,bubbles:true,cancelable:true}));e.restoreSelection(s);return data.getData("text/html")})()');
+  assert.ok(exportedCopy.includes('data:image/png;base64,'+fs.readFileSync(path.join(folder,'photo.png')).toString('base64'))&&!exportedCopy.includes('data-image-index'),exportedCopy);
   await append('续写');
   await action('#saveFile');
   await check('document.querySelector("#fileSaveStatus").textContent==="已保存到磁盘"');
-  const saved=fs.readFileSync(open,'utf8');
+  let saved=fs.readFileSync(open,'utf8');
   assert.ok(saved.includes('续写')&&saved.includes('![风景](photo.png)')&&saved.includes('[山野](随笔/山野.markdown)')&&saved.includes('title: 行走')&&saved.includes('x^2')&&!saved.includes('local.invalid'),saved);
+  await ev(w,`(()=>{const root=document.querySelector('#composeEditor'),editor=root.memoEditor,data=new DataTransfer();editor.focusEnd();data.setData('text/plain','本地图文粘贴');data.setData('text/html','<p>本地图文粘贴</p><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="></p>');root.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));})()`);
+  await check(pm+'.getImageIndexes().length===2');
+  await ev(w,'(()=>{const b=[...document.querySelectorAll(".writing-caption-edit")].at(-1);b.click();const f=document.querySelector(".writing-caption-input");f.value="本地图片说明";f.dispatchEvent(new Event("input"));f.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true,cancelable:true}));})()');
+  await wait(()=>/!\[本地图片说明\]\(data:image\/gif;base64,/.test(fs.readFileSync(open,'utf8')),'local active caption Ctrl+S');
+  saved=fs.readFileSync(open,'utf8');
+  assert.ok(saved.includes('本地图文粘贴')&&saved.includes('![风景](photo.png)'));
+  console.log('PASS: mixed images in local Markdown and Ctrl+S while caption field is active');
+
   await action('.writing-window-tools summary');await pause(110);
   assert.deepEqual(await ev(w,'[...document.querySelectorAll(".writing-window-tools .file-actions button")].map(b=>b.id)'),['saveFile','saveAsFile','moveFile','reloadFile']);
   assert.ok(await ev(w,'!document.querySelector(".writing-window-tools [data-writing-action=openFile],.writing-window-tools [data-writing-action=localFiles]")'));
@@ -247,7 +275,7 @@ if(typeof electron==='string'){
   assert.deepEqual(await store.readComposeDraft(),draft);
   await writing(main,'open:'+doc);
   const note=w=await win('note');await check('document.body.classList.contains("long-writing")');
-  await action('.writing-outline-toggle');await action('.writing-sidebar-tabs button:last-child');await action('.writing-local-files');
+  await action('.writing-outline-toggle');await action('.writing-sidebar-tabs [data-tab=library]');await action('.writing-local-files');
   open=other;await action('#quickOpen');await loaded('山野.markdown');
   await shot(w,'opened');
   const long='---\ntitle: 测试\n---\n# 长文\n'+('一段较长的文字。'.repeat(10)+'\n\n').repeat(240)+'## 下一章\n结语。';
@@ -292,7 +320,7 @@ if(typeof electron==='string'){
   await action(row('另一篇.md','#recentFiles'));assert.equal(await ev(w,pm+'.getText()'),'未命名的第一篇');
   await closeFile();
   assert.ok(await ev(note,'!document.querySelector("#noteEditor").hidden'));
-  await action('.writing-sidebar-tabs button:last-child');
+  await action('.writing-sidebar-tabs [data-tab=library]');
   assert.deepEqual((await store.readState()).memos.filter(m=>before.some(b=>b.id===m.id)),before);assert.deepEqual(await store.readComposeDraft(),draft);
   note.setContentSize(1180,800);await pause(200);
   const sourceId=ids[0];
@@ -329,13 +357,13 @@ if(typeof electron==='string'){
   await action('#returnToWriting');await approveLeave('discard');await check('!document.body.classList.contains("local-active")');
   assert.deepEqual(await ev(note,editor+'.getSelection()'),{...selection,anchor:selection.head-2});
   assert.equal(await ev(note,editor+'.getText()'),originalText);
-  await action('.writing-sidebar-tabs button:last-child');
+  await action('[data-tab=materials]');
   await check('!!document.querySelector(".insert-material")');
   await click(note,'.insert-material');await until(note,editor+'.getReferenceIds().length===1');
   assert.equal(await ev(note,editor+'.getText()'),originalText.replace('第一','第一fomo://note/'+sourceId+' '));
   await shot(note,'material');
   assert.equal(await ev(note,'document.querySelector(".editor-reference-preview").dataset.excerpt'),'晨间随想');
-  await click(note,'[data-filter=recent]');
+  await click(note,'[data-tab=library]');
   assert.equal(await ev(note,'document.querySelector(".writing-library input").value'),'');
   await click(note,material);await until(note,'!!document.querySelector(".insert-material")');
   await ev(note,editor+'.command("undo")');await until(note,editor+'.getReferenceIds().length===0');
@@ -351,7 +379,7 @@ if(typeof electron==='string'){
   await writing(main,'new');const compose=await win('compose');
   await until(compose,'document.body.classList.contains("long-writing")');
   await ev(compose,'document.querySelector("#composeEditor").memoEditor.setText("素材测试")');
-  await click(compose,'.writing-outline-toggle');await click(compose,'.writing-sidebar-tabs button:last-child');
+  await click(compose,'.writing-outline-toggle');await click(compose,'.writing-sidebar-tabs [data-tab=library]');
   compose.setSize(530,720);await pause(200);
   await findSource(compose);await shot(compose,'material-narrow');
   assert.ok(await ev(compose,'document.querySelector(".writing-library-filters").scrollWidth<=document.querySelector(".writing-library-filters").clientWidth'));

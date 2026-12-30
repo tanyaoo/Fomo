@@ -44,17 +44,110 @@
  }
  function changePreviewHTML(tag,target,info=changeInfo(tag,target)){if(info.error)return '<p class="tag-change-error">'+escape(info.error)+'</p>';return '<p class="tag-change-summary">影响 '+info.active+' 条笔记'+(info.trash?' · 回收站 '+info.trash+' 条':'')+' · '+info.rows.length+' 个标签路径'+(info.collisions?' · '+info.collisions+' 处同名合并':'')+'</p><ul class="tag-change-paths">'+info.rows.slice(0,6).map(row=>'<li><span>#'+escape(row.from)+'</span><span aria-hidden="true">→</span><span>#'+escape(row.to)+'</span></li>').join('')+'</ul>'+(info.rows.length>6?'<p>另有 '+(info.rows.length-6)+' 个子标签按相同规则更新。</p>':'');}
  async function submitTagChange(form,status,operation){if(api.busy())return false;const controls=[...form.querySelectorAll('button,input,select'),$('#closeDialog')],disabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);status.textContent='正在保存…';try{const ok=await operation();if(!ok&&status.isConnected)status.textContent='未保存，输入已保留。请检查提示后重试。';return !!ok;}catch(error){if(status.isConnected)status.textContent='未保存：'+error.message;return false;}finally{controls.forEach((el,i)=>{if(el.isConnected)el.disabled=disabled[i];});}}
+ // Build small in-memory indexes once; never mount thousands of emoji/SVG nodes.
+ const emojiRows=window.FomoEmojiList||[],iconRows=window.FomoNotionIcons||[],emojiIndex=new Map(emojiRows.map(r=>[r.emoji,r]));
+ const categoryNames={People:'人物',Nature:'自然',Home:'生活',Places:'地点',Activity:'工作',Shapes:'形状','Smileys & Emotion':'表情','People & Body':'人物','Animals & Nature':'自然','Food & Drink':'饮食','Travel & Places':'旅行',Activities:'活动',Objects:'物品',Symbols:'符号',Flags:'旗帜'};
+ const preferredEmoji=['📁','📚','📖','📝','✏️','📌','💡','🎯','⭐','✨','🔥','💰','📈','📊','💻','🧠','🔖','🗂️','📅','✅','🚀','🌱','🏠','💼','🛠️','🎨','🎵','📷','🔍','🔗','⏰','❤️','😀','🤔','👍','🌙','☀️','☕','🍀','🌍','🧭','💎','🧩','🪴','🔔','🛒','✉️'];
+ const preferredIcons=['folder','book','book-closed','pencil','bookmark','star','target','brain','chart-line','chart','chart-pie','chart-area','calendar','calendar-day','camera','briefcase','rocket','fire','checkmark','check','heart','home','house','clock','lightbulb','light-bulb','search','magnifying-glass','link','globe','compass','computer','laptop','document','file','note','notebook','settings','gear','hash','flag','tag','leaf','sun','moon','bell','money','dollar','coins','wallet','clipboard','list','grid','bulb'];
+ const aliasRules=[
+  [/(?:folder|directory)/i,'文件夹 目录 资料'],
+  [/(?:file|document|page|paper)/i,'文件 文档 文稿 资料'],
+  [/(?:notebook|memo|note)/i,'笔记 记录'],
+  [/clipboard/i,'剪贴板'],
+  [/(?:book|library|reading|gradebook)/i,'书 书籍 阅读 学习 书本 知识'],
+  [/(?:pencil|pen|write|writing|edit|memo)/i,'写作 铅笔 笔 编辑 记录'],
+  [/(?:chart|graph|trend|statistic|analytics)/i,'图表 统计 数据 交易 趋势 行情 分析'],
+  [/(?:money|dollar|coin|wallet|bank|cash|credit|currency)/i,'金钱 钱 财富 理财 财务 交易 收入 硬币 银行'],
+  [/camera/i,'相机 摄影 拍照'],
+  [/(?:photo|image|picture|camera roll)/i,'照片 图片 相册 摄影'],
+  [/(?:video camera|video recording|movie camera|camera roll|film|^video$|^video off$)/i,'视频 录像 电影'],
+  [/(?:star|bookmark|pin|flag)/i,'星星 收藏 书签 置顶 标记 旗帜'],
+  [/(?:calendar|clock|watch|time|hourglass|timer)/i,'日历 时间 日期 时钟 计划'],
+  [/(?:target|bullseye|dart|goal)/i,'目标 靶心 任务'],
+  [/(?:check|tick|checkmark|success|done)/i,'完成 勾选 对勾 任务'],
+  [/(?:brain|bulb|idea|think|thought)/i,'思考 大脑 创意 灵感 灯泡'],
+  [/(?:briefcase|work|office|business)/i,'工作 公文包 办公 商业'],
+  [/(?:rocket|launch)/i,'火箭 启动 项目'],
+  [/(?:computer|laptop|desktop|monitor|keyboard|code)/i,'电脑 计算机 编程 键盘 开发'],
+  [/(?:house|home|building|room)/i,'家 家庭 房屋 生活'],
+  [/(?:heart|love)/i,'心 爱 心形 喜欢'],
+  [/(?:sun|moon|cloud|rain|snow|weather)/i,'太阳 月亮 云 雨 天气'],
+  [/(?:leaf|plant|tree|seedling|flower)/i,'树 叶子 植物 花 自然 成长'],
+  [/(?:face|smile|grinning|laugh|emoji)/i,'笑脸 表情 开心 人脸'],
+  [/(?:search|magnifying)/i,'搜索 查找 放大镜'],
+  [/(?:paint|artist|art|palette|brush)/i,'绘画 艺术 设计 画笔'],
+  [/(?:music|note|headphone|audio)/i,'音乐 音符 耳机'],
+  [/(?:link|chain)/i,'链接 连接'],
+  [/(?:gear|setting|tool|wrench)/i,'设置 工具 齿轮'],
+  [/(?:globe|earth|map|compass)/i,'地图 世界 地球 指南针 旅行']
+ ];
+ const exactAliases={'相机':'camera','文件夹':'folder','文件':'file','文档':'document','书':'book','笔记':'notebook','收藏':'bookmark','图表':'chart','交易':'chart line','星星':'star','日历':'calendar','目标':'target','大脑':'brain','灯泡':'light bulb','火箭':'rocket','时间':'clock','搜索':'search','链接':'link','太阳':'sun','月亮':'moon','设置':'settings'};
+ const catalogs={emoji:{rows:emojiRows,map:emojiIndex,groups:new Map(),popular:preferredEmoji},icons:{rows:iconRows,map:notionIcons,groups:new Map(),popular:preferredIcons}};
+ for(const catalog of Object.values(catalogs))for(const row of catalog.rows){if(!catalog.groups.has(row.category))catalog.groups.set(row.category,[]);catalog.groups.get(row.category).push(row);}
+ const pickerValue=(pane,row)=>pane==='emoji'?row.emoji:'notion:'+row.id;
+ const pickerLabel=row=>row.name||row.id;
+ const pickerRow=(pane,value)=>catalogs[pane].map.get(pane==='icons'?(String(value).startsWith('notion:')?String(value).slice(7):value):value);
+ const iconRecents=()=>{const rows=read('writeboom-tag-icon-recent',[]);return Array.isArray(rows)?rows.filter(v=>typeof v==='string').slice(0,24):[];};
+ function rememberPicker(value){if(value)try{write('writeboom-tag-icon-recent',[value,...iconRecents().filter(v=>v!==value)].slice(0,24));}catch{}}
+ function pickerResults(pane,category,query,selected){
+  const catalog=catalogs[pane],q=query.trim().toLowerCase().replace(/[-_]+/g,' ');
+  if(q){
+   const terms=q.split(/\s+/).filter(Boolean),matches=[];
+   for(const row of catalog.rows){
+    const label=pickerLabel(row).toLowerCase().replace(/[-_]+/g,' '),value=pickerValue(pane,row),caption=categoryNames[row.category]||row.category;
+    let aliases='';if(/[\u3400-\u9fff]/u.test(q))aliases=aliasRules.filter(([pattern])=>pattern.test(label)).map(([,words])=>words).join(' ');
+    const hay=label+' '+caption+' '+row.category.toLowerCase()+' '+value+' '+aliases;
+    if(terms.every(term=>hay.includes(term)))matches.push({row,rank:label===q||value===q||label===exactAliases[q]?0:label.startsWith(q)||(exactAliases[q]&&label.startsWith(exactAliases[q]))?1:label.includes(q)?2:aliases.includes(q)?3:4});
+   }
+   return matches.sort((a,b)=>a.rank-b.rank).map(x=>x.row);
+  }
+  if(category!=='common')return catalog.groups.get(category)||[];
+  const values=[selected,...iconRecents(),...catalog.popular],unique=new Set(),rows=[];
+  for(const value of values){const row=pickerRow(pane,value);if(!row)continue;const key=pickerValue(pane,row);if(!unique.has(key)){unique.add(key);rows.push(row);}}
+  return rows.length?rows:catalog.rows.slice(0,48);
+ }
  function editTagFloating(tag,anchor){
-  let panel=$('#tagEditFloating');if(panel)panel.remove();panel=document.createElement('div');panel.id='tagEditFloating';panel.className='tag-edit-floating';panel.setAttribute('popover','auto');panel.innerHTML='<form class="tag-edit-header"><button type="button" class="tag-edit-icon" aria-label="选择图标"></button><input aria-label="标签名称" autocomplete="off"><button type="submit" class="tag-edit-save">保存</button><p>使用 标签/次级标签 创建多级标签</p><span class="tag-edit-error" role="status"></span></form><section class="tag-picker" hidden><div class="tag-picker-tabs"><button type="button" data-pane="emoji" aria-pressed="true">表情符号</button><button type="button" data-pane="icons" aria-pressed="false">图标</button><button type="button" data-remove>移除</button></div><input class="tag-picker-search" placeholder="筛选…" aria-label="筛选图标"><div class="tag-picker-list"></div><nav class="tag-picker-categories" aria-label="分类导航"></nav></section>';document.body.append(panel);
-  const form=panel.querySelector('form'),name=form.querySelector('input'),iconButton=panel.querySelector('.tag-edit-icon'),picker=panel.querySelector('.tag-picker'),search=panel.querySelector('.tag-picker-search'),list=panel.querySelector('.tag-picker-list');let selected=icons[tag]||'',pane='emoji';name.value=tag;const updateIcon=()=>iconButton.innerHTML=iconHTML(selected);updateIcon();const preview=document.createElement('div');preview.className='tag-floating-preview';form.append(preview);name.oninput=()=>{const target=MemoCore.normalizeTag(name.value.trim()),info=changeInfo(tag,target);preview.innerHTML=target===tag?'':changePreviewHTML(tag,target,info);panel.querySelector('.tag-edit-error').textContent=info.error||(info.exists?'目标标签已存在，请先合并。':'');};
-  const categories={People:['人物','☺'],Nature:['自然','♧'],Home:['居家','⌂'],Places:['地点','⌖'],Activity:['活动','⚽'],Shapes:['形状','◇'],'Smileys & Emotion':['笑脸与情感','☺'],'People & Body':['人物与身体','♙'],'Animals & Nature':['动物与自然','♧'],'Food & Drink':['食物与饮品','♨'],'Travel & Places':['旅行与地点','✈'],Activities:['活动','⚽'],Objects:['物品','♧'],Symbols:['符号','◇'],Flags:['旗帜','⚑']};
-  const nav=panel.querySelector('.tag-picker-categories');
-  list.addEventListener('scroll',()=>{const headings=[...list.querySelectorAll('.tag-picker-category')];let active=0;for(let i=0;i<headings.length;i++)if(headings[i].offsetTop-list.offsetTop<=list.scrollTop+8)active=i;nav.querySelectorAll('button').forEach((button,i)=>button.classList.toggle('active',i===active));},{passive:true});
-  const draw=()=>{const q=search.value.trim().toLowerCase(),rows=pane==='emoji'?(window.FomoEmojiList||[]):(window.FomoNotionIcons||[]);list.replaceChildren();nav.replaceChildren();let category='';for(const row of rows){const label=pane==='emoji'?row.name:row.id,caption=categories[row.category]?.[0]||row.category;if(q&&!label.toLowerCase().includes(q)&&!caption.includes(q))continue;if(row.category!==category){category=row.category;const heading=document.createElement('div');heading.className='tag-picker-category';heading.textContent=caption;heading.dataset.category=category;list.append(heading);const link=document.createElement('button');link.type='button';link.title=caption;link.setAttribute('aria-label',caption);link.textContent=categories[category]?.[1]||'●';link.onclick=()=>{list.scrollTop=heading.offsetTop-list.offsetTop;nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===link));};nav.append(link);}const b=document.createElement('button');b.type='button';b.className='tag-picker-item';b.title=label;b.setAttribute('aria-label',label);if(pane==='emoji')b.textContent=row.emoji;else b.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true">'+row.body+'</svg>';b.onclick=()=>{selected=pane==='emoji'?row.emoji:'notion:'+row.id;updateIcon();};list.append(b);}nav.firstElementChild?.classList.add('active');list.scrollTop=0;};
-  const reposition=()=>{const rect=anchor.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,rect.right+8))+'px';panel.style.top=Math.max(8,Math.min(rect.top,innerHeight-panel.offsetHeight-8))+'px';};
-  const merge=document.createElement('button');merge.type='button';merge.className='tag-floating-merge';merge.textContent='合并标签…';merge.onclick=()=>{panel.hidePopover();api.mergeTag(tag);};form.append(merge);iconButton.onclick=()=>{picker.hidden=!picker.hidden;if(!picker.hidden)draw();reposition();};panel.querySelector('[data-remove]').onclick=()=>{selected='';updateIcon();};search.oninput=()=>{draw();reposition();};panel.querySelectorAll('[data-pane]').forEach(b=>b.onclick=()=>{pane=b.dataset.pane;panel.querySelectorAll('[data-pane]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)));search.value='';draw();reposition();});
-  form.onsubmit=async e=>{e.preventDefault();if(api.busy())return;const target=MemoCore.normalizeTag(name.value.trim()),info=changeInfo(tag,target),error=panel.querySelector('.tag-edit-error');if(info.error||info.exists){error.textContent=info.error||'目标标签已存在，请先合并。';return;}const save=form.querySelector('.tag-edit-save');save.disabled=true;try{if(await api.renameTag(tag,target)){if(selected)icons[target]=selected;else delete icons[target];if(!persistUI('writeboom-tag-icons',icons)){error.textContent='图标未保存，请重试';return;}panel.hidePopover();api.renderAll();}}catch(e){error.textContent='未保存：'+e.message;}finally{save.disabled=false;}};
-  panel.addEventListener('toggle',e=>{if(e.newState==='closed')panel.remove();});panel.showPopover();reposition();name.focus({preventScroll:true});
+  let panel=$('#tagEditFloating');if(panel){panel.disposeTagPicker?.();panel.remove();}panel=document.createElement('div');panel.id='tagEditFloating';panel.className='tag-edit-floating';panel.setAttribute('popover','auto');
+  panel.innerHTML='<form class="tag-edit-header"><button type="button" class="tag-edit-icon" aria-label="选择图标" aria-expanded="false" aria-controls="tagPickerBody"></button><input aria-label="标签名称" autocomplete="off"><button type="submit" class="tag-edit-save">保存</button><div class="tag-edit-meta"><span>用 / 创建子标签</span><button type="button" class="tag-floating-merge">合并…</button></div><span class="tag-edit-error" role="status"></span></form><section id="tagPickerBody" class="tag-picker" hidden><div class="tag-picker-tabs"><div class="tag-picker-switch" role="group" aria-label="图标类型"><button type="button" data-pane="emoji" aria-pressed="true">表情</button><button type="button" data-pane="icons" aria-pressed="false">图标</button></div><button type="button" data-remove title="恢复默认图标">恢复默认</button></div><div class="tag-picker-search-wrap">'+window.memoIcons.search+'<input type="search" class="tag-picker-search" placeholder="搜索名称、中文关键词…" aria-label="筛选图标" autocomplete="off"></div><nav class="tag-picker-categories" aria-label="分类导航"></nav><div class="tag-picker-list" role="group" aria-label="图标列表"></div><div class="tag-picker-footer"><span class="tag-picker-count" role="status" aria-live="polite"></span><div class="tag-picker-pages"><button type="button" data-page="prev" aria-label="上一页" title="上一页">'+window.memoIcons.back+'</button><button type="button" data-page="next" aria-label="下一页" title="下一页">'+window.memoIcons.next+'</button></div></div></section>';document.body.append(panel);
+  const form=panel.querySelector('form'),name=form.querySelector('input'),iconButton=panel.querySelector('.tag-edit-icon'),picker=panel.querySelector('.tag-picker'),search=panel.querySelector('.tag-picker-search'),list=panel.querySelector('.tag-picker-list'),nav=panel.querySelector('.tag-picker-categories'),count=panel.querySelector('.tag-picker-count'),prev=panel.querySelector('[data-page=prev]'),next=panel.querySelector('[data-page=next]'),remove=panel.querySelector('[data-remove]');
+  let selected=typeof icons[tag]==='string'?icons[tag]:'',pane=selected.startsWith('notion:')?'icons':'emoji',category='common',page=0,rows=[],ready=false,composing=false;const pageSize=48;name.value=tag;
+  const updateIcon=()=>{iconButton.innerHTML=iconHTML(selected);remove.disabled=!selected;for(const b of list.querySelectorAll('.tag-picker-item'))b.setAttribute('aria-pressed',String(b.dataset.value===selected));};
+  const preview=document.createElement('div');preview.className='tag-floating-preview';form.append(preview);
+  name.oninput=()=>{const target=MemoCore.normalizeTag(name.value.trim()),info=changeInfo(tag,target);preview.innerHTML=target===tag?'':changePreviewHTML(tag,target,info);panel.querySelector('.tag-edit-error').textContent=info.error||(info.exists?'目标标签已存在，请先合并。':'');reposition();};
+  function reposition(keepTop=false){if(!panel.matches(':popover-open'))return;const rect=anchor.getBoundingClientRect(),current=parseFloat(panel.style.top),desired=keepTop&&Number.isFinite(current)?current:rect.top;panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,rect.right+8))+'px';panel.style.top=Math.max(8,Math.min(desired,innerHeight-panel.offsetHeight-8))+'px';}
+  function syncTabs(){for(const b of panel.querySelectorAll('[data-pane]'))b.setAttribute('aria-pressed',String(b.dataset.pane===pane));}
+  function syncCategories(){for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(!search.value.trim()&&b.dataset.category===category));}
+  function renderCategories(){
+   const fragment=document.createDocumentFragment();
+   for(const key of ['common',...catalogs[pane].groups.keys()]){const b=document.createElement('button');b.type='button';b.dataset.category=key;b.textContent=key==='common'?'常用':categoryNames[key]||key;b.title=b.textContent;b.setAttribute('aria-pressed','false');fragment.append(b);}
+   nav.replaceChildren(fragment);syncCategories();
+  }
+  function renderPage(focus=false){
+   const max=Math.max(0,Math.ceil(rows.length/pageSize)-1);page=Math.max(0,Math.min(page,max));const start=page*pageSize,visible=rows.slice(start,start+pageSize),fragment=document.createDocumentFragment();
+   for(const [i,row] of visible.entries()){
+    const b=document.createElement('button');b.type='button';b.className='tag-picker-item';const value=pickerValue(pane,row),label=pickerLabel(row);b.dataset.value=value;b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(value===selected));b.tabIndex=i===0?0:-1;
+    if(pane==='emoji')b.textContent=row.emoji;else b.innerHTML=iconHTML(value);fragment.append(b);
+   }
+   if(!visible.length){const empty=document.createElement('p');empty.className='tag-picker-empty';empty.textContent='没有匹配的图标，试试其他关键词';fragment.append(empty);}
+   list.replaceChildren(fragment);list.style.setProperty('--tag-grid-height',(rows.length?Math.min(196,Math.ceil(Math.min(rows.length,pageSize)/8)*33+2):56)+'px');list.scrollTop=0;count.textContent=rows.length?(rows.length>pageSize?(start+1)+'–'+Math.min(rows.length,start+pageSize)+' / '+rows.length:'共 '+rows.length+' 个'):'没有结果';
+   prev.disabled=page===0;next.disabled=page===max;panel.querySelector('.tag-picker-pages').hidden=max===0;
+   if(focus)list.querySelector('.tag-picker-item')?.focus({preventScroll:true});
+  }
+  function refresh(){rows=pickerResults(pane,category,search.value,selected);page=0;syncCategories();renderPage();reposition(true);}
+  const activate=b=>{if(!b)return;selected=b.dataset.value;list.querySelectorAll('.tag-picker-item').forEach(x=>x.tabIndex=x===b?0:-1);updateIcon();};
+  list.addEventListener('click',e=>activate(e.target.closest('.tag-picker-item')));
+  list.addEventListener('keydown',e=>{const items=[...list.querySelectorAll('.tag-picker-item')],index=items.indexOf(e.target);if(index<0)return;const steps={ArrowLeft:-1,ArrowRight:1,ArrowUp:-8,ArrowDown:8};let i=e.key==='Home'?0:e.key==='End'?items.length-1:index+(steps[e.key]||0);if(!(e.key in steps)&&!['Home','End'].includes(e.key))return;e.preventDefault();i=Math.max(0,Math.min(items.length-1,i));items.forEach((b,j)=>b.tabIndex=i===j?0:-1);items[i].focus({preventScroll:false});});
+  nav.addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;search.value='';refresh();});
+  prev.onclick=()=>{page--;renderPage();if(prev.disabled)next.focus({preventScroll:true});};next.onclick=()=>{page++;renderPage();if(next.disabled)prev.focus({preventScroll:true});};
+  panel.querySelector('.tag-floating-merge').onclick=()=>{panel.hidePopover();api.mergeTag(tag);};
+  iconButton.onclick=()=>{picker.hidden=!picker.hidden;iconButton.setAttribute('aria-expanded',String(!picker.hidden));if(!picker.hidden&&!ready){ready=true;renderCategories();refresh();}reposition();};
+  remove.onclick=()=>{selected='';updateIcon();};
+  panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!picker.hidden&&!e.isComposing){e.preventDefault();e.stopPropagation();picker.hidden=true;iconButton.setAttribute('aria-expanded','false');reposition();iconButton.focus({preventScroll:true});}});
+  search.addEventListener('compositionstart',()=>{composing=true;});search.addEventListener('compositionend',()=>{composing=false;refresh();});search.oninput=e=>{if(!composing&&!e.isComposing)refresh();};
+  for(const b of panel.querySelectorAll('[data-pane]'))b.onclick=()=>{if(pane===b.dataset.pane)return;pane=b.dataset.pane;category='common';syncTabs();renderCategories();refresh();};
+  syncTabs();updateIcon();
+  form.onsubmit=async e=>{e.preventDefault();if(api.busy())return;const target=MemoCore.normalizeTag(name.value.trim()),info=changeInfo(tag,target),error=panel.querySelector('.tag-edit-error');if(info.error||info.exists){error.textContent=info.error||'目标标签已存在，请先合并。';reposition();return;}const save=form.querySelector('.tag-edit-save');save.disabled=true;try{if(await api.renameTag(tag,target)){if(selected)icons[target]=selected;else delete icons[target];if(!persistUI('writeboom-tag-icons',icons)){error.textContent='图标未保存，请重试';return;}rememberPicker(selected);panel.hidePopover();api.renderAll();}}catch(e){error.textContent='未保存：'+e.message;}finally{save.disabled=false;}};
+  const resize=()=>reposition();window.addEventListener('resize',resize,{passive:true});panel.disposeTagPicker=()=>window.removeEventListener('resize',resize);panel.addEventListener('toggle',e=>{if(e.newState==='closed'){panel.disposeTagPicker();panel.remove();}});panel.showPopover();reposition();name.focus({preventScroll:true});
  }
  function editTag(tag){
   api.modal('编辑标签','<form id="editTagForm"><label for="editTagName">标签名称</label><input id="editTagName" value="'+escape(tag)+'" autocomplete="off"><label for="editTagIcon">图标</label><div class="tag-icon-editor"><input id="editTagIcon" aria-label="标签图标" value="'+escape(icons[tag]||'')+'" placeholder="#" maxlength="16"><button type="button" id="clearTagIcon">恢复默认</button></div><p id="editTagError" role="status"></p><div class="dialog-actions"><button type="button" id="mergeFromTagEdit">合并至…</button><button type="button" id="cancelTagEdit">取消</button><button type="submit" class="primary-button">保存</button></div></form>');
@@ -77,7 +170,7 @@
  function sortDirty(){return JSON.stringify(sortDraft)!==JSON.stringify(sortBaseline);}
  function sortClose(){const sheet=$('#tagSortSheet');if(sortDirty()){sortConfirm('退出后，本次排序修改不会保存。',()=>{sheet.close();$('#tagSort').focus();});return;}sheet.close();$('#tagSort').focus();}
  function closeSortConfirm(){const box=$('#tagSortConfirm');box.hidden=true;for(const el of box.parentElement.children)if(el!==box)el.inert=false;if(confirmReturn?.isConnected)confirmReturn.focus({preventScroll:true});confirmReturn=null;}
- function sortConfirm(text,action){const box=$('#tagSortConfirm');confirmReturn=document.activeElement;box.hidden=false;for(const el of box.parentElement.children)if(el!==box)el.inert=true;box.innerHTML='<div role="alertdialog" aria-label="确认操作"><p>'+escape(text)+'</p><div><button id="sortKeep">取消</button><button id="sortProceed" class="primary-button">确认</button></div></div>';$('#sortKeep').onclick=closeSortConfirm;$('#sortProceed').onclick=()=>{closeSortConfirm();action();};$('#sortProceed').focus();}
+ function sortConfirm(text,action){const box=$('#tagSortConfirm');confirmReturn=document.activeElement;box.hidden=false;for(const el of box.parentElement.children)if(el!==box)el.inert=true;box.innerHTML='<div role="alertdialog" aria-label="确认操作"><p>'+escape(text)+'</p><div><button id="sortKeep">取消</button><button id="sortProceed" class="primary-button">确认</button></div></div>';$('#sortKeep').onclick=closeSortConfirm;$('#sortProceed').onclick=()=>{closeSortConfirm();action();};$('#sortKeep').focus();}
  function reorder(from,to,after=false){if(!from||from===to||parent(from)!==parent(to))return false;const block=sortDraft.filter(t=>t===from||t.startsWith(from+'/')),rest=sortDraft.filter(t=>!block.includes(t));let at=rest.indexOf(to);if(after){at++;while(at<rest.length&&rest[at].startsWith(to+'/'))at++;}rest.splice(at,0,...block);sortDraft=rest;drawSort();return true;}
  function drawSort(){
   const list=$('#tagSortList'),tags=api.allTags(),children=t=>tags.some(x=>parent(x)===t);list.innerHTML=sortDraft.filter(t=>[...sortFolds].every(p=>!t.startsWith(p+'/'))).map(t=>'<div class="tag-sort-row" draggable="true" tabindex="0" role="listitem" data-sort-tag="'+escape(t)+'" style="--depth:'+Math.min(t.split('/').length-1,8)+'"><button type="button" class="sort-fold" data-sort-fold="'+escape(t)+'" aria-label="展开或收起 '+escape(t)+'" '+(!children(t)?'disabled':'aria-expanded="'+!sortFolds.has(t)+'"')+'>'+ (children(t)?(sortFolds.has(t)?'▸':'▾'):'')+'</button><span class="sort-hash">#</span><span class="sort-label">'+escape(leaf(t))+'</span><span class="sort-drag">'+glyph.drag+'</span></div>').join('');

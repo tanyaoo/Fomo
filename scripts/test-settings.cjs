@@ -31,9 +31,32 @@ await ev("document.querySelector('#tabStorage').click()");await until("!!documen
  }
  window.webContents.send('desktop:update-state',actualUpdate);await until("document.querySelector('#autoUpdatesRow').hidden");await ev("document.querySelector('#tabStorage').click()");
  console.log('PASS: compact About page retains each update phase and hides inapplicable controls');
+ await until("!!document.querySelector('#attachmentDetails')");
+ {
+  const {FileStore}=require('../desktop/file-store.cjs');
+  const original=FileStore.prototype.attachmentInfo;
+  let release;
+  FileStore.prototype.attachmentInfo=function(){
+   const rows=original.call(this);
+   return new Promise(resolve=>{release=()=>resolve(rows);});
+  };
+  try{
+   await ev("document.querySelector('#attachmentDetails').click()");
+   for(let i=0;i<100&&!release;i++)await pause(20);
+   assert.ok(release,'attachment request reached the main process');
+   await ev("document.querySelector('#tabAppearance').click()");
+   release();
+   await pause(250);
+   assert.equal(await ev("!!document.querySelector('#tabAppearance') && !document.querySelector('#attachmentDetailList')"),true,'late attachment results must not replace the selected settings tab');
+  }finally{
+   release?.();
+   FileStore.prototype.attachmentInfo=original;
+  }
+  await ev("document.querySelector('#tabStorage').click()");
+ }
 await ev("document.querySelector('#createBackup').click()");await until("!!document.querySelector('#automaticBackups [data-delete-backup]')");
 const chatRecord=text=>({version:1,sessions:[{id:'chat-settings',title:'测试对话',updated:new Date().toISOString(),messages:[{role:'assistant',content:text}]}]});
-await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('快照里的对话'))})`);const chatBackup=await ev('memoDesktop.backupNow().then(info=>info.snapshots.find(s=>s.kind==="manual").id)');await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('当前对话'))})`);await ev("document.querySelector('#closeDialog').click()");await until("!document.querySelector('#dialog').open");await ev("document.querySelector('#settings').click()");await until("!!document.querySelector('#tabStorage')");await ev("document.querySelector('#tabStorage').click()");await until(`!!document.querySelector('[data-preview-backup="${chatBackup}"]')`);await ev(`document.querySelector('[data-preview-backup="${chatBackup}"]').click()`);await until("!!document.querySelector('#restoreAiConversations')");await ev("window.__settingsConfirm=window.confirm;window.confirm=()=>true;document.querySelector('#restoreAiConversations').click()");await until("memoDesktop.readAiConversations().then(x=>x.sessions[0].messages[0].content==='快照里的对话')");await until("!!document.querySelector('#tabStorage')");await ev("window.confirm=window.__settingsConfirm;delete window.__settingsConfirm");console.log('PASS: backup preview restores conversations independently');
+await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('快照里的对话'))})`);const chatBackup=await ev('memoDesktop.backupNow().then(info=>info.snapshots.find(s=>s.kind==="manual").id)');await ev(`memoDesktop.saveAiConversations(${JSON.stringify(chatRecord('当前对话'))})`);await ev("document.querySelector('#closeDialog').click()");await until("!document.querySelector('#dialog').open");await ev("document.querySelector('#settings').click()");await until("document.querySelector('#dialog').open&&!!document.querySelector('#tabStorage')?.onclick");await ev("document.querySelector('#tabStorage').click()");await until(`document.querySelector('#dialog').open&&!document.querySelector('#settingsStorage')?.hidden&&!!document.querySelector('[data-preview-backup="${chatBackup}"]')`);const {FileStore}=require('../desktop/file-store.cjs'),originalPreview=FileStore.prototype.previewBackup;FileStore.prototype.previewBackup=async function(id){const result=await originalPreview.call(this,id);await pause(600);return result;};await ev(`document.querySelector('[data-preview-backup="${chatBackup}"]').click()`);await until(`document.querySelector('[data-preview-backup="${chatBackup}"]').getAttribute('aria-busy')==='true'`);await ev("document.querySelector('#closeDialog').click()");await until("!document.querySelector('#dialog').open");await pause(800);assert.equal(await ev("document.querySelector('#dialog').open"),false,'late backup preview must not reopen a closed dialog');await ev("document.querySelector('#settings').click()");await until("document.querySelector('#dialog').open&&!!document.querySelector('#tabStorage')?.onclick");await ev("document.querySelector('#tabStorage').click()");await until(`document.querySelector('#dialog').open&&!document.querySelector('#settingsStorage')?.hidden&&!!document.querySelector('[data-preview-backup="${chatBackup}"]')`);await ev(`document.querySelector('[data-preview-backup="${chatBackup}"]').click()`);await ev("document.querySelector('#tabAbout').click()");await pause(800);assert.equal(await ev("document.querySelector('#dialogTitle').textContent==='设置'&&!document.querySelector('#settingsAbout').hidden"),true,'late backup preview cannot overwrite the selected settings tab');FileStore.prototype.previewBackup=originalPreview;await ev("document.querySelector('#tabStorage').click()");await until(`!document.querySelector('[data-preview-backup="${chatBackup}"]').disabled`);await ev(`document.querySelector('[data-preview-backup="${chatBackup}"]').click()`);await until("!!document.querySelector('#restoreAiConversations')");console.log('PASS: canceled and superseded backup previews cannot reopen or replace the current settings view');await ev("window.__settingsConfirm=window.confirm;window.confirm=()=>true;document.querySelector('#restoreAiConversations').click()");await until("memoDesktop.readAiConversations().then(x=>x.sessions[0].messages[0].content==='快照里的对话')");await until("document.querySelector('#dialog').open&&!!document.querySelector('#tabStorage')?.onclick");await ev("window.confirm=window.__settingsConfirm;delete window.__settingsConfirm");console.log('PASS: backup preview restores conversations independently');
 const backupCountBefore=(await ev("window.memoDesktop.backupInfo()")).snapshots.length;
 await ev("window.__settingsConfirm=window.confirm;window.confirm=()=>true;document.querySelector('#automaticBackups [data-delete-backup]').click()");
 await until(`window.memoDesktop.backupInfo().then(info=>info.snapshots.length<${backupCountBefore})`);await ev("window.confirm=window.__settingsConfirm;delete window.__settingsConfirm");

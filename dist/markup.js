@@ -1,6 +1,9 @@
 /* Shared, inert rich-text rendering for the main window and read-only viewers. */
 (() => {
   'use strict';
+  const reviewDate=value=>typeof value==='string'&&value.length<=30&&Number.isFinite(Date.parse(value))?value:null;
+  const writingReactionPattern=/^(?:like|heart|idea|done|question|star|fire|note|emoji-[a-f0-9]{1,6}(?:-[a-f0-9]{1,6}){0,15})$/;
+  const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
   const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function referenceBody(m){
     const importedPrefix=m.annotationOf?(String(m.content||'').match(/^关联自：https?:\/\/[^/\s]+\/mine\/\?(?:[^\s#]*&)?memo_id=[a-zA-Z0-9_-]{1,100}(?=\s|$)/)||[])[0]||'':'';
@@ -40,6 +43,10 @@
     const walk=node=>{for(const child of [...node.children]){
       if(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH','TEMPLATE','FORM','INPUT','SELECT','TEXTAREA'].includes(child.tagName.toUpperCase())){child.remove();continue;}
       const kind=child.getAttribute('data-writing-block'),footnote=child.getAttribute('data-writing-footnote');
+      if(child.tagName==='SPAN'&&child.getAttribute('data-writing-inline-math')==='true'){
+        const body=child.textContent.slice(0,30000);for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingInlineMath='true';child.textContent=body;continue;
+      }
       if(child.tagName==='DIV'&&['math','yaml','toc'].includes(kind)||child.tagName==='SPAN'&&/^[^\[\]\r\n]{1,120}$/.test(footnote||'')){
         const body=child.getAttribute('data-body')||'';
         child.textContent=kind==='toc'?'':child.textContent;
@@ -54,21 +61,37 @@
         for(const tag of marks){const wrap=document.createElement(tag);wrap.append(...child.childNodes);child.append(wrap);}
       }
       walk(child);
+      const source=child.getAttribute('data-writing-source'),sourceDate=reviewDate(child.getAttribute('data-writing-source-date'));
+      if(child.tagName==='SPAN'&&/^fomo:\/\/note\/[a-zA-Z0-9-]{1,100}$/.test(source||'')){for(const attr of [...child.attributes])child.removeAttribute(attr.name);child.dataset.writingSource=source;if(sourceDate)child.dataset.writingSourceDate=sourceDate;continue;}
+      const reaction=child.getAttribute('data-writing-reaction'),reactionId=child.getAttribute('data-writing-reaction-id'),reactionList=child.getAttribute('data-writing-reaction-values');
+      if(child.tagName==='SPAN'&&writingReactionPattern.test(reaction||'')){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);child.dataset.writingReaction=reaction;if(/^[a-zA-Z0-9-]{1,100}$/.test(reactionId||''))child.dataset.writingReactionId=reactionId;const values=[...new Set([reaction,...String(reactionList||'').split(',')].filter(key=>writingReactionPattern.test(key)))].slice(0,8);if(values.length>1)child.dataset.writingReactionValues=values.join(',');continue;
+      }
+      const color=child.getAttribute('data-writing-color'),highlightColor=child.getAttribute('data-writing-highlight'),comment=child.getAttribute('data-writing-comment'),commentBody=child.getAttribute('data-writing-comment-body'),commentCreated=reviewDate(child.getAttribute('data-writing-comment-created'));
+      if(child.tagName==='SPAN'&&/^[a-zA-Z0-9-]{1,100}$/.test(comment||'')&&commentBody?.trim()&&commentBody.length<=1000){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingComment=comment;child.dataset.writingCommentBody=commentBody;if(commentCreated)child.dataset.writingCommentCreated=commentCreated;child.title=commentBody;continue;
+      }
+      if(child.tagName==='SPAN'&&writingColorPattern.test(color||'')){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingColor=color;continue;
+      }
       if(!allowed.has(child.tagName)){child.replaceWith(...child.childNodes);continue;}
       const id=child.getAttribute('data-memo-id'),href=child.getAttribute('href'),imageIndex=child.getAttribute('data-image-index'),language=child.getAttribute('data-language')||(/^language-([a-zA-Z0-9_+-]{1,40})$/.exec(child.className||'')||[])[1],align=child.getAttribute('data-align')||(/text-align\s*:\s*(left|center|right)/i.exec(child.getAttribute('style')||'')||[])[1];
       if(child.tagName==='IMG'){
-        const caption=child.getAttribute('alt')||'';
+        const caption=child.getAttribute('alt')||'',width=child.getAttribute('data-image-width');
         if(!images||!/^\d{1,6}$/.test(imageIndex||'')){child.remove();continue;}
         for(const a of [...child.attributes])child.removeAttribute(a.name);
-        child.setAttribute('data-image-index',imageIndex);if(caption)child.setAttribute('alt',caption);continue;
+        child.setAttribute('data-image-index',imageIndex);if(caption)child.setAttribute('alt',caption);if(/^(?:[1-9][0-9]|100)$/.test(width||''))child.setAttribute('data-image-width',width);continue;
       }
       const linkLabel=child.getAttribute('data-writing-ref'),linkTitle=child.getAttribute('title');
       const reference=child.tagName==='A'&&typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);
       const link=child.tagName==='A'&&typeof href==='string'&&/^(https?:\/\/|mailto:)/i.test(href);
       for(const a of [...child.attributes])if(!(child.tagName==='OL'&&a.name==='start'&&/^\d{1,6}$/.test(a.value))&&!(child.tagName==='UL'&&a.name==='data-task-list'&&a.value==='true')&&!(child.tagName==='LI'&&a.name==='data-task-item'&&a.value==='true')&&!(child.tagName==='LI'&&a.name==='data-checked'&&['true','false'].includes(a.value))&&!(['TD','TH'].includes(child.tagName)&&a.name==='data-align'&&['left','center','right'].includes(a.value)))child.removeAttribute(a.name);
+      if(child.tagName==='MARK'&&writingColorPattern.test(highlightColor||''))child.dataset.writingHighlight=highlightColor;
       if(['TD','TH'].includes(child.tagName)&&['center','right'].includes(align))child.setAttribute('data-align',align);
       if(['PRE','CODE'].includes(child.tagName)&&language&&/^[a-zA-Z0-9_+-]{1,40}$/.test(language))child.setAttribute('data-language',language);
-      if(reference){child.setAttribute('data-memo-id',id);child.setAttribute('href','fomo://note/'+id);child.className='memo-reference';}
+      if(reference){child.setAttribute('data-memo-id',id);child.setAttribute('href','fomo://note/'+id);child.className='memo-reference';if(sourceDate)child.dataset.writingSourceDate=sourceDate;}
       else if(link){if(/^[^\[\]\r\n]{1,120}$/.test(linkLabel||''))child.dataset.writingRef=linkLabel;if(linkTitle)child.title=linkTitle;child.setAttribute('href',href);child.setAttribute('target','_blank');child.setAttribute('rel','noopener noreferrer');}
       else if(child.tagName==='A')child.replaceWith(...child.childNodes);
     }};

@@ -5,6 +5,7 @@ const fsSync=require('node:fs');
 const {BrowserWindow,ipcMain,screen,dialog}=require('electron');
 const Core=require('../dist/core.js');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
+const {installExternalLinks}=require('./external-links.cjs');
 const {randomUUID}=require('node:crypto');
 const {createMemoId,memoIdCreated}=require('./memo-id.cjs');
 const {FileStore}=require('./file-store.cjs');
@@ -40,7 +41,7 @@ class ComposeWindow {
     handle('compose:read-clipboard-text',event=>{authorize(event);return require('./writing-files.cjs').readClipboardText();});
     handle('compose:export-markdown',(event,payload)=>{authorize(event);return require('./writing-files.cjs').exportMarkdown(this.window,payload);});
     handle('compose:save',async(event,payload)=>{authorize(event);return this.save(payload);});
-    handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
+    handle('compose:read-draft',async event=>{authorize(event);const store=this.getStore(),draft=await store.ensureComposeDraftId();const state=await store.readState(),saved=Core.resolveRef(state.memos,draft.submissionId);if(draft.base){if(draft.base.id!==draft.submissionId)throw Error('恢复草稿标识不一致，原文件已保留');Core.validate({memos:[draft.base]});if(saved&&!saved.deleted&&saved.content===draft.content.trim()&&saved.html===draft.html&&JSON.stringify(saved.images)===JSON.stringify(draft.images)&&JSON.stringify(saved.materialIds||[])===JSON.stringify(draft.materialIds||[]))return {...draft,base:saved};return draft;}if(!saved){if(!/^\d{14}-[a-f0-9]{16}$/.test(draft.submissionId)){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}return draft;}if(saved.content!==draft.content.trim()||saved.html!==draft.html||JSON.stringify(saved.images)!==JSON.stringify(draft.images)||JSON.stringify(saved.materialIds||[])!==JSON.stringify(draft.materialIds||[])){const recovered={...draft,submissionId:createMemoId()};if(!await store.replaceComposeDraftIfMatches(draft,recovered))throw Error('草稿已变化，请重新打开新建窗口');return recovered;}if(!await store.clearComposeDraftIfMatches(draft))throw Error('草稿已变化，请重新打开新建窗口');return store.ensureComposeDraftId();});
     handle('compose:discard-changes',async(event,id)=>{
       authorize(event);
       const store=this.getStore(),draft=await store.readComposeDraft();
@@ -103,21 +104,22 @@ class ComposeWindow {
   notifyPreferences(){for(const session of this.manager.sessions)if(session.window&&!session.window.isDestroyed())session.window.webContents.send('compose:preferences-changed');}
   hasOpenWindows(){return !!this.manager.creating||[...this.manager.sessions].some(session=>session.detaching||session.opening||(session.window&&!session.window.isDestroyed()));}
   closeAll(){for(const session of [...this.manager.sessions])session.close();}
+  focusOpenWindow(){const session=[...this.manager.sessions].find(item=>!item.opening&&item.window&&!item.window.isDestroyed());return session?session.open():false;}
   async defaultBounds(){return this.window&&!this.window.isDestroyed()?(this.longMode&&this.shortBounds?this.shortBounds:this.window.getBounds()):this.readBounds();}
   async newWindow(anchor,initial=null){
     const manager=this.manager;manager.creating=(manager.creating||0)+1;
     const operation=(manager.newWindows||Promise.resolve()).catch(()=>{}).then(async()=>{
       if(!manager.canOpen())return false;
-      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))return manager.open(null,anchor,false);}
+      if(!initial&&!manager.window&&!manager.opening){const draft=await manager.getStore().readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length&&!draft.materialIds?.length))return manager.open(null,anchor);}
       const session=new ComposeWindow({...manager.options,manager,sessionId:randomUUID()});
       try{
         if(initial){
-          const {content='',html='',images=[],references=[]}=initial;
+          const {content='',html='',images=[],references=[]}=initial;const materialIds=Core.materialIds(initial.materialIds),startLong=initial.startLong!==false;
           const submissionId=createMemoId();
-          if(!content&&!html&&!images.length&&!references.length)session.placeholderId=submissionId;
-          await session.getStore().composeDraft({content,html,images,references,submissionId,longMode:true,startLong:true,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
+          if(!content&&!html&&!images.length&&!references.length&&!materialIds.length)session.placeholderId=submissionId;
+          await session.getStore().composeDraft({content,html,images,references,...(materialIds.length?{materialIds}:{}),submissionId,longMode:startLong,startLong,scrollTop:0,selection:initial.selection||{anchor:1,head:1}});
         }
-        return await session.open(null,anchor,!initial);
+        return await session.open(null,anchor);
       }catch(error){session.close();manager.sessions.delete(session);throw error;}
     });manager.newWindows=operation;try{return await operation;}finally{manager.creating--;}
   }
@@ -125,29 +127,20 @@ class ComposeWindow {
     const {SESSION}=require('./writing-library.cjs');
     if(typeof id!=='string'||(id!==''&&!SESSION.test(id)))throw Error('草稿无效');
     if(!this.canOpen())return false;
-    if(id==='')return this.open(null,anchor,false);
+    if(id==='')return this.open(null,anchor);
     const active=[...this.sessions].find(session=>session.sessionId===id);
-    if(active)return active.open(null,anchor,false);
+    if(active)return active.open(null,anchor);
     const store=new FileStore(path.join(this.getStore().directory,'compose-drafts',id));
     const draft=await store.readComposeDraft();
-    if(!draft||(!draft.content.trim()&&!draft.images.length))throw Error('草稿已不存在');
+    if(!draft||(!draft.content.trim()&&!draft.images.length&&!draft.materialIds?.length))throw Error('草稿已不存在');
     const existing=[...this.sessions].find(session=>session.sessionId===id);
-    if(existing)return existing.open(null,anchor,false);
+    if(existing)return existing.open(null,anchor);
     const session=new ComposeWindow({...this.options,manager:this,sessionId:id});
-    return session.open(null,anchor,false);
-  }
-  async restoreWindows(anchor){
-    if(this.manager!==this||this.recovering)return;this.recovering=true;
-    try{const directory=path.join(this.getStore().directory,'compose-drafts');let entries;try{entries=await fs.readdir(directory,{withFileTypes:true});}catch(error){if(error.code==='ENOENT')return;throw error;}
-      for(const entry of entries){if(!entry.isDirectory()||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(entry.name)||[...this.sessions].some(session=>session.sessionId===entry.name))continue;
-        const draft=await new FileStore(path.join(directory,entry.name)).readComposeDraft();if(!draft||(!draft.content.trim()&&!draft.images.length))continue;
-        const session=new ComposeWindow({...this.options,manager:this,sessionId:entry.name});try{await session.open(null,anchor);anchor=session.window?.getBounds()||anchor;}catch(error){session.close();this.sessions.delete(session);throw error;}
-      }
-    }catch(error){await dialog.showMessageBox(this.window,{type:'warning',title:'部分新建草稿未能恢复',message:'草稿文件已保留，请勿删除 compose-drafts 文件夹。',detail:error.message});}finally{this.recovering=false;}
+    return session.open(null,anchor);
   }
   async readBounds(){
     let saved=null;try{saved=JSON.parse(await fs.readFile(this.boundsFile,'utf8'));}catch{}
-    const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-774)/2),width:Math.min(544,area.width),height:Math.min(774,area.height)};
+    const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-460)/2),width:Math.min(544,area.width),height:Math.min(460,area.height)};
     if(!saved||!Number.isFinite(saved.width)||!Number.isFinite(saved.height)||!Number.isFinite(saved.x)||!Number.isFinite(saved.y))return fallback;
     const display=screen.getDisplayMatching({x:saved.x,y:saved.y,width:saved.width,height:saved.height}),work=display.workArea;
     const width=Math.min(Math.max(420,saved.width),work.width),height=Math.min(Math.max(420,saved.height),work.height);
@@ -165,22 +158,25 @@ class ComposeWindow {
     const area=screen.getDisplayMatching(anchor).workArea,width=Math.min(bounds.width,area.width),height=Math.min(bounds.height,area.height);
     return {width,height,x:Math.min(Math.max(anchor.x+anchor.width+12,area.x),area.x+area.width-width),y:Math.min(Math.max(anchor.y,area.y),area.y+area.height-height)};
   }
-  async open(draft=null,anchor=null,recover=true){
-    if(!this.canOpen())return false;
-    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');if(recover)await this.restoreWindows(this.window.getBounds());return true;}
-    if(this.opening)return false;
+  // Quick capture operates on one session only. Other drafts remain in the writing library.
+  async open(draft=null,anchor=null){
+    if(!this.canOpen()||this.opening)return false;
+    if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');return true;}
     this.opening=true;
     try{
     let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
     const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);installExternalLinks(window.webContents);
+    window.webContents.on('will-navigate',(event,url)=>{if(url!==window.webContents.getURL())event.preventDefault();});
+    window.webContents.on('will-attach-webview',event=>event.preventDefault());
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
     window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
-    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();window.webContents.focus();window.webContents.send('compose:focus-editor');if(recover)await this.restoreWindows(window.getBounds());return true;
+    await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();window.webContents.focus();window.webContents.send('compose:focus-editor');return true;
     }finally{this.opening=false;this.restoring=false;}
   }
   toggle(){
+    if(this.opening)return true;
     if(this.window&&!this.window.isDestroyed()&&this.window.isMinimized()){this.window.restore();this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');return true;}
     if(this.window&&!this.window.isDestroyed()&&this.window.isVisible()){this.window.hide();return false;}
     this.open();return true;
@@ -221,12 +217,12 @@ class ComposeWindow {
     if(payload.asCopy===true){
       const store=this.getStore(),state=await store.readState(),now=new Date().toISOString();
       const memo={id:createMemoId(),form:"document",content,html:payload.html,images,created:now,updated:now,deleted:false,starred:false,references:[]};
-      memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
+      if(payload.materialIds?.length)memo.materialIds=Core.materialIds(payload.materialIds,memo.id);memo.references=Core.refsOf(memo);const desired=JSON.parse(JSON.stringify(state));desired.memos.unshift(memo);
       await store.save(state,desired);this.onSaved?.(memo.id);return {copy:true,memo};
     }
-    let documentIntent=this.longMode,extras=[];
+    let documentIntent=this.longMode,extras=[],materialIds=Core.materialIds(payload.materialIds);
     const store=this.getStore(),submissionId=payload.submissionId||createMemoId();
-    if(payload.submissionId){const draft=await store.readComposeDraft();documentIntent ||= !!draft?.startLong;extras=draft?.references||[];if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images))throw Error('草稿已变化，请重新保存');}
+    if(payload.submissionId){const draft=await store.readComposeDraft();documentIntent ||= !!draft?.startLong;extras=draft?.references||[];if(!draft||draft.submissionId!==submissionId||draft.content.trim()!==content||draft.html!==payload.html||JSON.stringify(draft.images)!==JSON.stringify(images)||JSON.stringify(draft.materialIds||[])!==JSON.stringify(materialIds))throw Error('草稿已变化，请重新保存');}
     const state=await store.readState(),desired=JSON.parse(JSON.stringify(state)),now=new Date().toISOString(),existing=state.memos.find(item=>item.id===submissionId);
     const continuing=payload.base;
     const checkLatest=latest=>{
@@ -234,8 +230,9 @@ class ComposeWindow {
       if(!target||target.deleted||JSON.stringify(Core.validate({memos:[payload.base]}).memos[0])!==JSON.stringify(target))throw Error('原笔记已在其他窗口修改或移除，当前草稿已保留');
     };
     if(continuing)checkLatest(state);
-    if(!continuing&&existing&&(existing.content!==content||existing.html!==payload.html||JSON.stringify(existing.images)!==JSON.stringify(images)))throw Error('笔记标识冲突，草稿已保留。请关闭并重新打开新建窗口后继续保存');
+    if(!continuing&&existing&&(existing.content!==content||existing.html!==payload.html||JSON.stringify(existing.images)!==JSON.stringify(images)||JSON.stringify(existing.materialIds||[])!==JSON.stringify(materialIds)))throw Error('笔记标识冲突，草稿已保留。请关闭并重新打开新建窗口后继续保存');
     const memo=existing?{...existing}:{id:submissionId,form:documentIntent?'document':'note',content,html:payload.html,created:memoIdCreated(submissionId)||now,updated:now,starred:false,deleted:false,images,references:extras};
+    if(payload.materialIds!==undefined){if(materialIds.length)memo.materialIds=Core.materialIds(materialIds,memo.id);else delete memo.materialIds;}
     let committed=state;
     if(continuing){
       const inline=new Set([...Core.memoIds(memo.content),...Core.memoIds(memo.html)]);
@@ -247,11 +244,11 @@ class ComposeWindow {
       let draftUpdated=false;
       try{
         const draft=await store.readComposeDraft();
-        draftUpdated=await store.replaceComposeDraftIfMatches({submissionId,content,html:payload.html,images},{...draft,base:saved,longMode:this.longMode});
+        draftUpdated=await store.replaceComposeDraftIfMatches({submissionId,content,html:payload.html,images,materialIds},{...draft,base:saved,longMode:this.longMode});
       }catch(error){console.error('文稿恢复草稿更新失败：'+error.message);}
       this.onSaved?.(memo.id);return {id:memo.id,memo:saved,draftUpdated};
     }
-    try{if(payload.submissionId)await store.clearComposeDraftIfMatches({submissionId,content,html:payload.html,images});}
+    try{if(payload.submissionId)await store.clearComposeDraftIfMatches({submissionId,content,html:payload.html,images,materialIds});}
     catch(error){await dialog.showMessageBox(owner,{type:'warning',title:'笔记已保存',message:'笔记已保存，但旧草稿未能清除。',detail:'下次打开新建窗口时可能再次看到旧草稿，请勿重复保存。'});}
     const closeAfterPublish=this.getNewNoteCloseAfterPublish?.()===true;
     if(this.window===owner){

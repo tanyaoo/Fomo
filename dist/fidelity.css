@@ -678,14 +678,6 @@ body.fomo-shell[data-view=review] #memos .memo-content,
 .fomo-shell .bulk-tag-preview:empty {display:none}
 .fomo-shell .bulk-tag-preview p {margin:4px 0;overflow-wrap:anywhere}
 .fomo-shell .memo-selection input {accent-color:var(--green);width:16px;height:16px;cursor:pointer}
-.fomo-shell .lightbox-stage {position:relative;height:calc(82dvh - 64px);min-height:220px;max-height:calc(92dvh - 96px);overflow:auto;overscroll-behavior:contain;touch-action:none;cursor:grab;user-select:none}
-.fomo-shell .lightbox-stage.is-dragging {cursor:grabbing}
-.fomo-shell #lightboxImage {height:auto;flex-shrink:0;user-select:none;-webkit-user-drag:none}
-.fomo-shell #lightboxImage[hidden] {display:none}
-.fomo-shell #lightboxStatus {margin:32px 16px;color:#aaa;font-size:13px}
-.fomo-shell #lightboxStatus:empty {display:none}
-.fomo-shell #lightboxScale {min-width:40px;font-size:12px;text-align:center;color:#aaa;font-variant-numeric:tabular-nums}
-@media(max-width:520px){.fomo-shell .lightbox-bar {gap:2px;padding:6px}.fomo-shell .lightbox-bar button {min-width:28px;padding:0 5px}.fomo-shell #lightboxCount {min-width:36px}.fomo-shell #lightboxScale {min-width:36px}}
 .fomo-shell #dialogDiscardPrompt {position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:#0005;border-radius:inherit}
 .fomo-shell #dialogDiscardPrompt section {width:min(360px,100%);padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 12px 40px #0003}
 .fomo-shell #dialogDiscardPrompt h3 {margin:0 0 12px;font-size:16px;font-weight:600}
@@ -769,7 +761,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
 .fomo-shell .settings-tabs button:focus-visible {outline:2px solid var(--green);outline-offset:2px}
 .fomo-shell .settings-content {padding:0 20px 20px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .fomo-shell #dialog .settings-content>section>h3:first-child {position:sticky;top:0;z-index:2;margin:0 0 10px;padding:18px 40px 10px 0;background:var(--bg);font-size:17px;line-height:24px;font-weight:600}
-.fomo-shell #dialog .settings-caption {margin:0 14px 8px;font-size:12px;line-height:20px}
+.fomo-shell #dialog .settings-content .settings-caption {margin:0 14px 8px;font-size:12px;line-height:20px;color:var(--fomo-meta-ink)}
 .fomo-shell .settings-group {padding:0 14px;border-radius:12px}
 .fomo-shell .settings-row {min-height:42px;padding:5px 0;box-sizing:border-box}
 .fomo-shell .settings-row:not(:last-child) {border-bottom:0}
@@ -792,7 +784,7 @@ body.fomo-shell[data-view=review] #reviewCompletion {margin-top:6px;font-size:13
  .fomo-shell .settings-content {padding:0 12px 18px}
  .fomo-shell #dialog .settings-tabs button {gap:5px;padding:8px 6px}
  .fomo-shell #dialog #dialogBody .settings-row select {max-width:100%;width:auto}
- .fomo-shell #dialog .settings-caption {margin-left:10px}
+ .fomo-shell #dialog .settings-content .settings-caption {margin-left:10px}
 }
 
 .fomo-shell #dialog .settings-group+.settings-caption {margin-top:20px}
@@ -996,7 +988,11 @@ body.fomo-shell[data-view=review] #reviewNavigation .review-pages{margin-left:au
 .fomo-shell .memo-footer-actions>button[data-action=restore]:hover{background:var(--hover)}
 
 /* Shared visual grammar: keep theme colors and existing action hit areas. */
-body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-tool-stroke:1.8;--fomo-compose-tool-ink:#4a4a4a;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:var(--green,#306646)}
+/* Authored highlights use cream yellow tones, independent of search and theme accents. */
+body.fomo-shell{--fomo-highlight-fill:#f5e39a}
+body.fomo-shell.dark{--fomo-highlight-fill:#574c32}
+body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-reference:15px;--fomo-icon-tool-stroke:1.8;--fomo-compose-tool-ink:#4a4a4a;--fomo-icon-card:13px;--fomo-icon-window:12px;--fomo-radius-control:6px;--fomo-radius-panel:12px;--fomo-radius-dialog:14px;--fomo-space:4px;--fomo-focus:#356b4d;--fomo-meta-ink:#616b64;--fomo-control-hover:#768b7716;--fomo-control-pressed:#768b7726;--fomo-disabled-fill:#e9e9e4;--fomo-disabled-ink:#838981;--fomo-status-warning:#805707;--fomo-status-success:#31684b;--fomo-status-error:#a42c29;--motion-fast:120ms;--motion-standard:180ms;--motion-ease:cubic-bezier(.2,0,0,1)}
+body.fomo-shell.dark{--fomo-compose-tool-ink:#bcbcbc;--fomo-focus:#9ad5ae;--fomo-meta-ink:#b1b9b2;--fomo-control-hover:#a5bcaa1c;--fomo-control-pressed:#a5bcaa30;--fomo-disabled-fill:#292e2b;--fomo-disabled-ink:#8e978f;--fomo-status-warning:#f0c77e;--fomo-status-success:#a2d4b4;--fomo-status-error:#f1a39c}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool);flex-shrink:0}
 .fomo-shell :is(.format-tools,.format-popover,.selection-toolbar) button svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 .fomo-shell :is(.dialog-header,.settings-row,.settings-nav,.settings-tabs,.trash-toolbar,.trash-actions,.filter-popover,.tag-menu,.shell-menu,.memo-menu,.format-popover,.selection-toolbar) button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
@@ -1014,10 +1010,10 @@ body.fomo-shell{--fomo-icon-nav:15px;--fomo-icon-tool:14px;--fomo-icon-tool-stro
    surface variants, but all writing consumers use the same role definitions. */
 body.fomo-shell{
  --fomo-page:var(--bg);--fomo-surface:var(--surface);--fomo-ink:var(--text);--fomo-muted:var(--muted);--fomo-accent:var(--green);--fomo-rule:var(--line);--fomo-selected:var(--green-pale);
- --fomo-writing-page:#fcfbf7;--fomo-writing-ink:#292e2b;--fomo-writing-muted:#606961;--fomo-writing-rule:#e2e4dc;--fomo-writing-tint:#f1f2ec;--fomo-writing-rail:#f5f5ef;--fomo-writing-accent:#306646;--fomo-writing-selected:#e0ede2;--fomo-writing-popover:#fffefa;--fomo-writing-shadow:0 10px 32px #22302517,0 2px 5px #2230250a;
+ --fomo-writing-page:#fbfaf8;--fomo-writing-ink:#2c2a28;--fomo-writing-muted:#6e6a65;--fomo-writing-rule:#e2dfda;--fomo-writing-tint:#f1f0ed;--fomo-writing-rail:#f2f1ee;--fomo-writing-accent:#514c45;--fomo-writing-selected:#e6e3df;--fomo-writing-popover:#fffefc;--fomo-writing-shadow:0 10px 32px #29262117,0 2px 5px #2926210a;--fomo-writing-quote:#c7c3bb;--fomo-writing-match:#e6e1d8;--fomo-writing-action-fill:#514c45;--fomo-writing-action-ink:#ffffff;
 }
 body.fomo-shell.dark{
- --fomo-writing-page:#1c1e1d;--fomo-writing-ink:#e2e5e1;--fomo-writing-muted:#b1b9b2;--fomo-writing-rule:#3a403c;--fomo-writing-tint:#2b302d;--fomo-writing-rail:#232724;--fomo-writing-accent:#a2d4b4;--fomo-writing-selected:#2d4436;--fomo-writing-popover:#282c29;--fomo-writing-shadow:0 12px 36px #0004,0 1px 5px #0002;
+ --fomo-writing-page:#1c1b1a;--fomo-writing-ink:#e5e2dd;--fomo-writing-muted:#b2ada5;--fomo-writing-rule:#393632;--fomo-writing-tint:#2b2927;--fomo-writing-rail:#252422;--fomo-writing-accent:#d2ccc3;--fomo-writing-selected:#373430;--fomo-writing-popover:#292725;--fomo-writing-shadow:0 12px 36px #0004,0 1px 5px #0002;--fomo-writing-quote:#55504a;--fomo-writing-match:#514b42;--fomo-writing-action-fill:#c6c0b6;--fomo-writing-action-ink:#24211e;
 }
 body.fomo-shell :is(.topbar,.account-row,.tag-heading,.sidebar-bottom,.filter-popover) button:not(.profile):not(.tag-select) svg{width:var(--fomo-icon-tool);height:var(--fomo-icon-tool)}
 body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var(--fomo-radius-control)}
@@ -1035,3 +1031,114 @@ body.fomo-shell :is(.selection-toolbar,.format-popover) button{border-radius:var
 .fomo-shell #dialog #settingsAbout #autoUpdatesRow[hidden]{display:none!important}
 .fomo-shell #dialog #settingsAbout #updateProgress:not([hidden]){margin-top:12px}
 .fomo-shell #dialog #settingsAbout #updateSafety{margin:10px 0 0}
+
+/* One set of state cues for the same action across workspace and native writers.
+   No layout/transform transitions; the control stays under the pointer. */
+.fomo-shell :is(.format-tools,.tools,.note-tools,.writing-context-menu,.writing-header-actions,.writing-outline,.docline,#sidebar .main-nav,#dialog .settings-tabs) :is(button,summary):not(:disabled){
+ transition:background-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) var(--motion-ease);
+}
+.fomo-shell :is(.format-tools,.tools,.note-tools,.writing-context-menu,.writing-header-actions,.writing-outline,.docline,#sidebar .main-nav,#dialog .settings-tabs) :is(button,summary):not(:disabled):active{
+ background-color:var(--fomo-control-pressed);
+}
+.fomo-shell :is(.format-tools,.tools,.note-tools,.writing-context-menu,.writing-header-actions,.writing-outline,.docline,#sidebar .main-nav,#dialog .settings-tabs) :is(button,summary):focus-visible{
+ outline:2px solid var(--fomo-focus);outline-offset:-2px;
+}
+.fomo-shell :is(.format-tools,.tools,.note-tools) button:disabled{cursor:default}
+@media(prefers-reduced-motion:reduce){
+ .fomo-shell :is(.format-tools,.tools,.note-tools,.writing-context-menu,.writing-header-actions,.writing-outline,.docline,#sidebar .main-nav,#dialog .settings-tabs) :is(button,summary){transition:none!important}
+}
+@media(forced-colors:active){
+ .fomo-shell :is(.format-tools,.tools,.note-tools,.writing-context-menu,.writing-header-actions,.writing-outline,.docline,#sidebar .main-nav,#dialog .settings-tabs) :is(button,summary):focus-visible{outline-color:Highlight}
+}
+
+.fomo-shell #dialog .settings-row :is(input,select):focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fomo-shell #dialog .settings-row input[type=checkbox],.fomo-shell #dialog .settings-row input[type=checkbox]::after{transition:none!important}}
+
+/* Shared image preview for editing and independent note windows. */
+.structured-editor .editor-inline-image{cursor:zoom-in}
+
+/* The image node remains inline in the document model. Its editor-only frame
+   contains the individual caption and resize handle without altering old notes. */
+.structured-editor .writing-image-frame,.structured-editor .writing-image-media{display:contents}
+.structured-editor .writing-caption-slot,.structured-editor .writing-image-resize{display:none}
+.structured-editor p.image-paragraph .writing-image-frame .editor-inline-image{display:block!important;margin:0;line-height:normal}
+body.long-writing .structured-editor p.image-paragraph,body.long-writing #noteContent p.image-paragraph{
+ display:flex;align-items:flex-start;justify-content:flex-start;gap:12px;min-width:0;line-height:0!important
+}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame{
+ position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%;width:var(--writing-image-width,auto);vertical-align:top;line-height:normal
+}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true]{flex-basis:var(--writing-image-width)}
+/* Justified rows: proportional widths, equal image heights, no cropping. */
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame{min-width:0;flex:var(--writing-image-weight,1000000) 1 0;flex-basis:0;width:0}
+body.long-writing .writing-image-media{display:block;position:relative;min-width:0;max-width:100%;line-height:0}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame :is(.editor-inline-image,.note-inline-image){display:block!important;margin:0;max-width:100%;height:auto;object-fit:contain}
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-frame[data-resized=true] :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none}
+body.long-writing .writing-image-frame .writing-caption-slot{display:block;position:relative;min-width:0;width:100%;margin:0;text-align:center;line-height:normal}
+body.long-writing .writing-image-frame .writing-caption-edit[data-empty=true]{opacity:0;transition:opacity 120ms ease;pointer-events:none}
+body.long-writing .writing-image-frame:hover .writing-caption-edit[data-empty=true],body.long-writing .writing-image-frame:focus-within .writing-caption-edit[data-empty=true]{opacity:1;pointer-events:auto}
+body.long-writing .writing-image-frame .writing-caption-edit[data-empty=true]:focus-visible{opacity:1;pointer-events:auto}
+body.long-writing .writing-image-frame :is(.writing-caption-edit,.writing-caption-input){font-size:12px;background:transparent!important;text-align:center}
+body.long-writing #noteContent .writing-image-frame .writing-image-caption{margin:4px 0 0;line-height:1.6;font-size:12px}
+body.long-writing .structured-editor .writing-image-resize{
+ display:block;position:absolute;z-index:2;right:3px;bottom:3px;width:20px;height:20px;padding:0;border:1px solid var(--line,#ddd);border-radius:5px;background:var(--surface,#fff);color:var(--green,#39754e);opacity:0;pointer-events:none;cursor:nwse-resize;transition:opacity 120ms ease;touch-action:none
+}
+body.long-writing .structured-editor .writing-image-resize::before{content:'';position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;border-radius:1px}
+body.long-writing .writing-image-frame:hover .writing-image-resize,body.long-writing .writing-image-frame:focus-within .writing-image-resize,body.long-writing .writing-image-frame.writing-image-gesture .writing-image-resize{opacity:1;pointer-events:auto}
+body.long-writing .structured-editor .writing-image-frame .editor-inline-image{cursor:grab;touch-action:none;user-select:none;-webkit-user-drag:none}
+body.long-writing .structured-editor .writing-image-frame.writing-image-gesture .editor-inline-image{cursor:grabbing;opacity:.88}
+body.long-writing .structured-editor .writing-image-frame.ProseMirror-selectednode{outline:0}
+.writing-image-drop-indicator{position:fixed;z-index:9000;border-radius:3px;pointer-events:none;background:var(--green,#39754e);box-shadow:0 0 0 1px var(--surface,#fff)}
+.writing-image-drop-indicator::before,.writing-image-drop-indicator::after{content:'';position:absolute;width:7px;height:7px;background:inherit;border-radius:50%}
+.writing-image-drop-indicator[data-direction=horizontal]::before{left:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=horizontal]::after{right:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=vertical]::before{left:-2px;top:-2px}
+.writing-image-drop-indicator[data-direction=vertical]::after{left:-2px;bottom:-2px}
+body:not(.long-writing) #noteContent .writing-image-frame{display:contents}
+@media(prefers-reduced-motion:reduce){body.long-writing .writing-image-frame .writing-caption-edit,body.long-writing .writing-image-frame .writing-image-resize{transition:none}}
+
+body.long-writing .structured-editor[contenteditable=false] .writing-image-resize{display:none!important}
+body.long-writing .structured-editor[contenteditable=false] .writing-caption-slot:has(.writing-caption-edit[data-empty=true]){display:none!important}
+body.long-writing .structured-editor[contenteditable=false] .writing-image-frame .editor-inline-image{cursor:zoom-in}
+
+body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none;height:auto}
+body.long-writing .structured-editor .writing-image-row .writing-image-resize{display:none!important}
+
+/* Authored color marks are semantic, portable and independent from the workspace accent. */
+body.fomo-shell{
+ --writing-ink-gray:#575654;--writing-ink-brown:#714A37;--writing-ink-orange:#99440B;--writing-ink-yellow:#765900;--writing-ink-green:#275D43;--writing-ink-blue:#205B92;--writing-ink-purple:#65438D;--writing-ink-pink:#873B65;--writing-ink-red:#983C36;
+ --writing-bg-gray:#E5E3DF;--writing-bg-brown:#E8D5C7;--writing-bg-orange:#F5DAC4;--writing-bg-yellow:#F1D275;--writing-bg-green:#DAE8D6;--writing-bg-blue:#DCEAF5;--writing-bg-purple:#E8DDF5;--writing-bg-pink:#F4D9E6;--writing-bg-red:#F2D5D1;
+}
+body.fomo-shell.dark{
+ --writing-ink-gray:#CBC9C6;--writing-ink-brown:#E8BA9F;--writing-ink-orange:#F5BE92;--writing-ink-yellow:#F5D775;--writing-ink-green:#A9D4B6;--writing-ink-blue:#ACD4F6;--writing-ink-purple:#D4BCF0;--writing-ink-pink:#F1B6D3;--writing-ink-red:#F1B4AD;
+ --writing-bg-gray:#3B3937;--writing-bg-brown:#493A32;--writing-bg-orange:#4D382B;--writing-bg-yellow:#5C4B29;--writing-bg-green:#324638;--writing-bg-blue:#30445A;--writing-bg-purple:#423550;--writing-bg-pink:#4D3542;--writing-bg-red:#503734;
+}
+body.fomo-shell :is([data-writing-color="gray"],[data-writing-highlight="gray"],.context-color-chip[data-color-value="gray"]){--writing-swatch-ink:var(--writing-ink-gray);--writing-swatch-bg:var(--writing-bg-gray)}
+body.fomo-shell :is([data-writing-color="brown"],[data-writing-highlight="brown"],.context-color-chip[data-color-value="brown"]){--writing-swatch-ink:var(--writing-ink-brown);--writing-swatch-bg:var(--writing-bg-brown)}
+body.fomo-shell :is([data-writing-color="orange"],[data-writing-highlight="orange"],.context-color-chip[data-color-value="orange"]){--writing-swatch-ink:var(--writing-ink-orange);--writing-swatch-bg:var(--writing-bg-orange)}
+body.fomo-shell :is([data-writing-color="yellow"],[data-writing-highlight="yellow"],.context-color-chip[data-color-value="yellow"]){--writing-swatch-ink:var(--writing-ink-yellow);--writing-swatch-bg:var(--writing-bg-yellow)}
+body.fomo-shell :is([data-writing-color="green"],[data-writing-highlight="green"],.context-color-chip[data-color-value="green"]){--writing-swatch-ink:var(--writing-ink-green);--writing-swatch-bg:var(--writing-bg-green)}
+body.fomo-shell :is([data-writing-color="blue"],[data-writing-highlight="blue"],.context-color-chip[data-color-value="blue"]){--writing-swatch-ink:var(--writing-ink-blue);--writing-swatch-bg:var(--writing-bg-blue)}
+body.fomo-shell :is([data-writing-color="purple"],[data-writing-highlight="purple"],.context-color-chip[data-color-value="purple"]){--writing-swatch-ink:var(--writing-ink-purple);--writing-swatch-bg:var(--writing-bg-purple)}
+body.fomo-shell :is([data-writing-color="pink"],[data-writing-highlight="pink"],.context-color-chip[data-color-value="pink"]){--writing-swatch-ink:var(--writing-ink-pink);--writing-swatch-bg:var(--writing-bg-pink)}
+body.fomo-shell :is([data-writing-color="red"],[data-writing-highlight="red"],.context-color-chip[data-color-value="red"]){--writing-swatch-ink:var(--writing-ink-red);--writing-swatch-bg:var(--writing-bg-red)}
+body.fomo-shell span[data-writing-color]{color:var(--writing-swatch-ink,inherit)}
+body.fomo-shell mark[data-writing-highlight]{--fomo-highlight-fill:var(--writing-swatch-bg)}
+
+.discovery-link{font-size:12px;color:var(--muted);padding:4px 7px;border-radius:6px}
+.discovery-link:hover{background:var(--hover);color:var(--text)}
+.discovery-panel{display:grid;gap:8px;max-height:70dvh;overflow:auto}
+.discovery-intro{font-size:13px;color:var(--muted);line-height:1.65;margin:0 0 6px}
+.discovery-card{padding:10px 11px;margin-bottom:6px;border-radius:8px;background:var(--hover)}
+.discovery-card label{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-bottom:5px}
+.discovery-card .discovery-text{font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.discovery-card .is-collapsed{max-height:76px;overflow:hidden}
+.discovery-expand{font-size:12px;color:var(--muted);padding:3px 0}
+.discovery-actions{position:sticky;bottom:0;background:var(--surface)}
+
+.fomo-shell #dialog:has(.discovery-panel){width:min(530px,calc(100vw - 28px));max-height:calc(100dvh - 28px)}
+.fomo-shell #dialog:has(.discovery-panel) #dialogBody{min-height:0;overflow:auto;padding-bottom:20px}
+.fomo-shell #dialog .discovery-panel{display:flex;flex-direction:column;max-height:none;overflow:visible;gap:8px}
+.fomo-shell #dialog #discoveryRows{max-height:max(100px,calc(100dvh - 270px));overflow:auto;scrollbar-width:thin}
+.fomo-shell #dialog .discovery-actions{position:static;flex:none;margin-top:4px;padding:4px 0}
+.discovery-card input[type=checkbox]{accent-color:var(--accent-color,#72b98e)}

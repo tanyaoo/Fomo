@@ -21,7 +21,7 @@ if(typeof electron==='string'){
     let note;await wait(()=>note=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL().endsWith('/note.html')));
     await wait(()=>ev(note,'document.querySelector("#noteContent h1")'));
     await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
-    await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs button:last-child").click()');
+    await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs [data-tab=library]").click()');
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===60'));
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows [aria-current=page]").textContent.includes("当前文稿")'));
     await ev(note,'document.querySelector(".writing-library-action").click()');
@@ -44,13 +44,13 @@ if(typeof electron==='string'){
       }
     }
 
-    await ev(note,'document.querySelector(".writing-library input").value="额外文稿67";document.querySelector(".writing-library input").dispatchEvent(new Event("input"))');
+    const rowsBeforeIme=await ev(note,'document.querySelector(".writing-library-rows").textContent');await ev(note,`(()=>{const q=document.querySelector('.writing-library input');q.focus();q.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));q.value='ewwg';q.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true}));})()`);await pause(250);assert.equal(await ev(note,'document.querySelector(".writing-library-rows").textContent'),rowsBeforeIme,'document search does not filter uncommitted IME text');await ev(note,`(()=>{const q=document.querySelector('.writing-library input');q.value='额外文稿67';q.dispatchEvent(new CompositionEvent('compositionend',{data:'额外文稿67',bubbles:true}));})()`);
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===1'));
     assert.ok(await ev(note,'document.querySelector(".writing-library-rows").textContent.includes("额外文稿67")'));
     const reloaded=new Promise(resolve=>note.webContents.once('did-finish-load',resolve));note.webContents.reload();await reloaded;
     await wait(()=>ev(note,'!!document.querySelector("#noteContent h1")'));
     await wait(()=>ev(note,'document.body.classList.contains("long-writing")'));
-    await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs button:last-child").click()');
+    await ev(note,'document.querySelector(".writing-outline-toggle").click();document.querySelector(".writing-sidebar-tabs [data-tab=library]").click()');
     assert.equal(await ev(note,'document.querySelector(".writing-library input").value'),'额外文稿67');
     await wait(()=>ev(note,'document.querySelectorAll(".writing-library-rows button").length===1'));
     const readState=FileStore.prototype.readState;
@@ -59,7 +59,7 @@ if(typeof electron==='string'){
     await wait(()=>ev(note,'document.querySelector(".writing-library [role=status]").textContent.includes("读取失败测试")'));
     assert.equal(await ev(note,'document.querySelectorAll(".writing-library-rows button").length'),1);
     FileStore.prototype.readState=readState;
-    await ev(note,'document.querySelector(".writing-library-action:last-child").click()');
+    await ev(note,'document.querySelector(".writing-library-action:last-of-type").click()');
     await wait(()=>ev(note,'document.querySelector(".writing-library [role=status]").textContent===""'));
     await ev(note,'document.querySelector(".writing-library input").value="";document.querySelector(".writing-library-filters button:last-child").click()');
     await wait(()=>ev(note,'document.body.classList.contains("note-editing")&&document.querySelectorAll(".writing-library-rows button").length===2'));

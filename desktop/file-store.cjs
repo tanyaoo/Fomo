@@ -6,7 +6,8 @@ const { createMemoId } = require('./memo-id.cjs');
 const Core = require('../dist/core.js');
 const WritingMarkdown=require('./writing-markdown.cjs');
 function validComposeDraft(item) {
-  return !!item && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
+  let materialsValid=false;try{materialsValid=!!item&&Array.isArray(Core.materialIds(item.materialIds,item.submissionId));}catch{}
+  return materialsValid && (item.submissionId===undefined || typeof item.submissionId==='string' && /^(?:[a-f0-9-]{36}|\d{14}-[a-f0-9]{16})$/.test(item.submissionId)) && typeof item.content === 'string' && item.content.length <= Core.NOTE_LIMITS.text && typeof item.html === 'string' && item.html.length <= Core.NOTE_LIMITS.html && Array.isArray(item.images) && item.images.every(src => typeof src === 'string' && src.length <= 12000000 && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) && item.images.reduce((sum,src)=>sum+src.length,0) <= 45000000;
 }
 function validateMigratedDraft(draft) {
   const valid=value=>value&&typeof value.content==='string'&&Array.isArray(value.images)&&value.images.every(src=>typeof src==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(src));
@@ -26,7 +27,19 @@ async function atomicWrite(file, value, io = fs) {
     await handle.writeFile(value);
     await handle.sync();
     await handle.close(); handle = null;
-    await io.rename(temp, file);
+    // Windows may briefly deny an atomic replacement while another reader or
+    // antivirus holds the destination. Keep the old file intact and retry only
+    // the rename, never remove the destination or overwrite a changed file.
+    const identity=async()=>{try{const stat=await io.stat(file,{bigint:true});return [stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join(':');}catch(error){return error.code==='ENOENT'?null:undefined;}};
+    const before=await identity(),delays=[25,50,100,200,400];
+    for(let attempt=0;;attempt++){
+      try{await io.rename(temp,file);break;}
+      catch(error){
+        if(attempt>=delays.length||before===undefined||!['EPERM','EBUSY','EACCES'].includes(error.code))throw error;
+        await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
+        if(await identity()!==before)throw error;
+      }
+    }
   } catch (error) {
     await handle?.close().catch(() => {});
     await io.unlink(temp).catch(() => {});
@@ -38,7 +51,7 @@ function markdown(memo) {
   const tags = Core.tagsOf(memo.content);
   return ['---', 'id: ' + JSON.stringify(memo.id), 'created: ' + JSON.stringify(memo.created),
     'updated: ' + JSON.stringify(memo.updated), 'tags: ' + JSON.stringify(tags),
-    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
+    'starred: ' + memo.starred, 'deleted: ' + memo.deleted, ...(memo.pinned ? ['pinned: true'] : []), ...(memo.relatedTo ? ['related_to: ' + JSON.stringify(memo.relatedTo)] : []),...(Core.refsOf(memo).length?['references: '+JSON.stringify(Core.refsOf(memo))]:[]),...(memo.materialIds?.length?['material_ids: '+JSON.stringify(memo.materialIds)]:[]),...(memo.annotationOf?['annotation_of: '+JSON.stringify(memo.annotationOf)]:[]), '---', '', WritingMarkdown.toMarkdown(memo.html,{content:memo.content,images:memo.images||[],imageURL:index=>'../attachments/'+memo.id+'-'+index+'.'+(/^data:image\/jpeg/.test(memo.images[index])?'jpg':(/^data:image\/(png|webp|gif)/.exec(memo.images[index])||[])[1]||'png')}), '',...Core.refsOf(memo).map(id=>'引用：[['+id+']]'),...((memo.annotations||[]).length&&!memo.annotationsMigrated?['## 批注','',...memo.annotations.flatMap(a=>['### '+a.created+' · '+a.id,'',a.content,''])]:[])].join('\n');
 }
 
 class FileStore {
@@ -121,6 +134,29 @@ class FileStore {
       if(JSON.stringify(verified.state)!==JSON.stringify(current))throw Error('迁移前备份与当前笔记不一致，原数据未修改');
       await atomicWrite(this.file,JSON.stringify(plan.state,null,2),this.io);
       return {count:Object.keys(plan.mapping).length,state:plan.state};
+  }
+  // UI-only changes still share the state transaction lock, but must not rebuild Markdown.
+  setTheme(theme) {
+    if (!['light','dark','system'].includes(theme)) return Promise.reject(Error('无效外观'));
+    return this.serialize(async () => {
+      const latest=Core.validate(await this.readJSON(this.file));
+      if(latest.theme===theme)return theme;
+      const next={...latest,theme};
+      await atomicWrite(path.join(this.directory,'backups','previous-state.json'),JSON.stringify(latest,null,2),this.io);
+      await atomicWrite(this.file,JSON.stringify(next,null,2),this.io);
+      return theme;
+    });
+  }
+  setAccentTheme(theme) {
+    if (!Core.ACCENT_THEMES.some(value=>value.id===theme)) return Promise.reject(Error('无效颜色主题'));
+    return this.serialize(async () => {
+      const latest=Core.validate(await this.readJSON(this.file));
+      if(latest.display.accentTheme===theme)return theme;
+      const next={...latest,display:Core.displayPreferences({...latest.display,accentTheme:theme})};
+      await atomicWrite(path.join(this.directory,'backups','previous-state.json'),JSON.stringify(latest,null,2),this.io);
+      await atomicWrite(this.file,JSON.stringify(next,null,2),this.io);
+      return theme;
+    });
   }
   save(base, desired, {checkLatest} = {}) {
     return this.serialize(async () => {
@@ -215,8 +251,8 @@ class FileStore {
       const draft = await this.readJSON(file);
       if (!validComposeDraft(draft) || draft.submissionId !== submissionId ||
           draft.content !== '' || !['', '<p></p>'].includes(draft.html) || draft.images.length ||
-          (draft.references !== undefined && (!Array.isArray(draft.references) || draft.references.length))) return;
-      const fields = ['submissionId','content','html','images','references','selection','scrollTop','longMode','startLong'];
+          (draft.references !== undefined && (!Array.isArray(draft.references) || draft.references.length))||draft.materialIds?.length) return;
+      const fields = ['submissionId','content','html','images','references','materialIds','selection','scrollTop','longMode','startLong'];
       if (Object.keys(draft).some(key => !fields.includes(key))) return;
       await this.io.unlink(file);
       await this.io.rmdir(this.directory).catch(error => {
@@ -229,7 +265,7 @@ class FileStore {
       if (!validComposeDraft(expected) || !expected.submissionId || !validComposeDraft(replacement)) throw Error('草稿标识无效');
       const file=path.join(this.directory,'compose-draft.json'),current=await this.readJSON(file);
       if(current!==undefined&&!validComposeDraft(current))throw Error('新建窗口草稿格式无效，原文件仍然保留');
-      if(!current||current.submissionId!==expected.submissionId||current.content.trim()!==expected.content.trim()||current.html!==expected.html||JSON.stringify(current.images)!==JSON.stringify(expected.images))return false;
+      if(!current||current.submissionId!==expected.submissionId||current.content.trim()!==expected.content.trim()||current.html!==expected.html||JSON.stringify(current.images)!==JSON.stringify(expected.images)||JSON.stringify(current.materialIds||[])!==JSON.stringify(expected.materialIds||[]))return false;
       await atomicWrite(file,JSON.stringify(replacement),this.io);
       return true;
     });

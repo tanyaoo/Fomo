@@ -23,7 +23,7 @@ module.exports=async({window,getStore,capture,evaluate,until})=>{
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".main-nav .nav-item")).fontSize'),'14px');
   assert.equal(await evaluate('Math.round(document.querySelector(".main-nav .nav-item").getBoundingClientRect().height)'),36);
   const sidebarWidth=await evaluate('Math.round(document.querySelector("#sidebar").getBoundingClientRect().width)');assert.ok(sidebarWidth>=216&&sidebarWidth<=312);assert.equal(await evaluate('!!document.querySelector("#sidebarResizer")'),true);
-  assert.equal(await evaluate('getComputedStyle(document.querySelector(".main-nav .nav-item.active")).backgroundColor'),'rgb(220, 238, 224)');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".main-nav .nav-item.active")).backgroundColor'),'rgb(233, 230, 224)');
   assert.equal(await evaluate('!!document.querySelector("#tags .hash svg")'),true);
   await capture('sidebar-reference');
   window.setContentSize(1110,800);

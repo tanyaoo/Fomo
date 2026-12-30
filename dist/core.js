@@ -51,7 +51,7 @@
     const output = [], append = group => { for (const tag of groups.get(group) || []) { output.push(tag); append(tag); } };
     append(''); return output;
   }
-  const MODEL_VERSION = 5;
+  const MODEL_VERSION = 6;
   const SOURCE_VALUES = ['direct', 'annotation', 'reflection', 'import'];
   const sourceOf = m => SOURCE_VALUES.includes(m && m.source) ? m.source : (m && m.annotationOf ? 'annotation' : m && m.relatedTo ? 'reflection' : 'direct');
   const memoIdFromToken = token => {
@@ -76,7 +76,7 @@
     const id=value=>aliases.get(value)||value;
     const links=value=>typeof value==='string'?value.replace(/https?:\/\/[^\s<>"']+|((?:fomo|writeboom|memo-flow):\/\/note\/)([a-zA-Z0-9-]+)/g,(all,prefix,key)=>prefix?prefix+id(key):all):value;
     const html=value=>typeof value==='string'?links(value).replace(/(<a\b[^>]*\bdata-memo-id\s*=\s*["'])([a-zA-Z0-9-]+)(["'])/gi,(all,prefix,key,suffix)=>prefix+id(key)+suffix):value;
-    const body=row=>{if(!row||typeof row!=='object'||Array.isArray(row))throw Error('草稿结构无效');const out={...row};if('content'in out)out.content=links(out.content);if('html'in out)out.html=html(out.html);if(Array.isArray(out.references))out.references=out.references.map(id);for(const key of ['annotationOf','reflectionOf','relatedTo'])if(out[key])out[key]=id(out[key]);return out;};
+    const body=row=>{if(!row||typeof row!=='object'||Array.isArray(row))throw Error('草稿结构无效');const out={...row};if('content'in out)out.content=links(out.content);if('html'in out)out.html=html(out.html);if(Array.isArray(out.references))out.references=out.references.map(id);if(Array.isArray(out.materialIds))out.materialIds=out.materialIds.map(id);for(const key of ['annotationOf','reflectionOf','relatedTo'])if(out[key])out[key]=id(out[key]);return out;};
     const note=row=>{if(!row)return row;const out=body(row),old=out.id;out.id=id(old);if(out.id!==old)out.legacyIds=[...new Set([...(out.legacyIds||[]),old])];if(Array.isArray(out.history))out.history=out.history.map(body);if(Array.isArray(out.annotations))out.annotations=out.annotations.map(body);return out;};
     const out={...input};if(out.editing)out.editing=id(out.editing);if(out.editingBase)out.editingBase=note(out.editingBase);for(const key of ['current','newDraft'])if(out[key])out[key]=body(out[key]);
     for(const name of ['inlineDrafts','annotationDrafts'])if(out[name]){const mapped={};for(const [key,value] of Object.entries(out[name])){const next=id(key);if(Object.hasOwn(mapped,next))throw Error('草稿标识冲突，原草稿已保留');mapped[next]=name==='inlineDrafts'?{...value,base:note(value.base),draft:body(value.draft)}:typeof value==='string'?links(value):body(value);}out[name]=mapped;}
@@ -98,7 +98,21 @@
     return {memos,reviewed};
   }
   const hasLinks = m => !!(m && (/https?:\/\//i.test(m.content || '') || /<a\b[^>]*\bhref\s*=\s*["']https?:\/\//i.test(m.html || '') || refsOf(m).length));
-  function displayPreferences(value){const p=value&&typeof value==='object'?value:{},font=typeof p.font==='string'&&(['default','harmony','source-han','system','serif'].includes(p.font)||/^local:[^\r\n<>]{1,120}$/.test(p.font))?p.font:'default',color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:null;return {font,fontSize:[13,14,15,16,18,20,24,28,32].includes(p.fontSize)?p.fontSize:14,lineHeight:(()=>{const v=Number(p.lineHeight);if(v===1.5)return 1.6;return [1.6,1.8,2,2.2].includes(v)?v:1.8;})(),fontColorLight:color(p.fontColorLight)||'#353535',fontColorDark:color(p.fontColorDark)||'#d9d9d9',collapseNotes:typeof p.collapseNotes==='boolean'?p.collapseNotes:true,showHeatmap:typeof p.showHeatmap==='boolean'?p.showHeatmap:true,showSources:typeof p.showSources==='boolean'?p.showSources:false,collapseReferences:typeof p.collapseReferences==='boolean'?p.collapseReferences:false,spellcheck:typeof p.spellcheck==='boolean'?p.spellcheck:false,showProfileSignature:typeof p.showProfileSignature==='boolean'?p.showProfileSignature:true};}
+  // Accent themes are independent of the light/dark appearance and never
+  // encode status, document highlight or the brand mark.
+  const ACCENT_THEMES=Object.freeze([
+    {id:'green',name:'原版绿色',light:'#72B98E',dark:'#A2D9B6'},
+    {id:'warm-rock',name:'暖岩灰',light:'#AD9F8D',dark:'#CEBFAE'},
+    {id:'graphite',name:'暖石墨',light:'#96928C',dark:'#C8C3BA'},
+    {id:'terracotta',name:'陶土棕',light:'#CD927A',dark:'#E0AE99'},
+    {id:'mauve',name:'灰紫',light:'#AF90A9',dark:'#CFB2C8'},
+    {id:'olive',name:'橄榄灰',light:'#A4AD7D',dark:'#C0CDA5'},
+    {id:'wheat',name:'麦穗金',light:'#D4AE58',dark:'#E6C783'},
+    {id:'antique',name:'古金黄',light:'#C7A35E',dark:'#DEC28B'},
+    {id:'sand',name:'沙金色',light:'#E5C77E',dark:'#EDDAA4'}
+  ].map(Object.freeze));
+  const accentTheme=value=>ACCENT_THEMES.some(theme=>theme.id===value)?value:'green';
+  function displayPreferences(value){const p=value&&typeof value==='object'?value:{},font=typeof p.font==='string'&&(['default','harmony','source-han','system','serif'].includes(p.font)||/^local:[^\r\n<>]{1,120}$/.test(p.font))?p.font:'default',color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:null;return {font,accentTheme:accentTheme(p.accentTheme),fontSize:[13,14,15,16,18,20,24,28,32].includes(p.fontSize)?p.fontSize:14,lineHeight:(()=>{const v=Number(p.lineHeight);if(v===1.5)return 1.6;return [1.6,1.8,2,2.2].includes(v)?v:1.8;})(),fontColorLight:color(p.fontColorLight)||'#353535',fontColorDark:color(p.fontColorDark)||'#d9d9d9',collapseNotes:typeof p.collapseNotes==='boolean'?p.collapseNotes:true,showHeatmap:typeof p.showHeatmap==='boolean'?p.showHeatmap:true,showSources:typeof p.showSources==='boolean'?p.showSources:false,collapseReferences:typeof p.collapseReferences==='boolean'?p.collapseReferences:false,spellcheck:typeof p.spellcheck==='boolean'?p.spellcheck:false,showProfileSignature:typeof p.showProfileSignature==='boolean'?p.showProfileSignature:true};}
   const blank = () => ({version:4, profile:'我的笔记', theme:'light', display:displayPreferences(),extraTags:[], memos:[], reviewed:{}, review:{count:8, period:'all', include:'', exclude:'',noTags:false,at:'20:00',notify:false}});
   // The app counts from the local date on which the account was created, not
   // from the number of days that contain a memo. A local library has no
@@ -161,6 +175,7 @@
       if (m.legacyIds !== undefined && (!Array.isArray(m.legacyIds) || m.legacyIds.length > 100 || m.legacyIds.some(id => !validId(id) || id === m.id))) throw Error('旧笔记 ID 无效');
       if (m.annotationsMigrated !== undefined && typeof m.annotationsMigrated !== 'boolean') throw Error('批注迁移标记无效');
       const refs = m.references === undefined ? [] : references(m.references,m.id);
+      const materials=m.materialIds===undefined?[]:references(m.materialIds,m.id);
       const history = m.history === undefined ? [] : validateHistory(m.history,m.id);
       const annotationIds=new Set();
       if(m.annotations!==undefined&&(!Array.isArray(m.annotations)||m.annotations.length>500))throw Error('批注格式无效');
@@ -169,13 +184,15 @@
         annotationIds.add(a.id);return {id:a.id,content:a.content,created:new Date(a.created).toISOString()};
       });
       if(m.form!==undefined&&!['note','document'].includes(m.form))throw Error('笔记分类无效');
-      return {id:m.id, ...(m.form?{form:m.form}:{}), content:m.content, html:typeof m.html === 'string' ? m.html : '', created:new Date(m.created).toISOString(), updated:Number.isFinite(Date.parse(m.updated)) ? new Date(m.updated).toISOString() : new Date(m.created).toISOString(), starred:!!m.starred, deleted, images:m.images || [], ...(m.audio ? {audio:m.audio} : {}), ...(m.video ? {video:m.video} : {}), ...(deleted && m.deletedAt ? {deletedAt:new Date(m.deletedAt).toISOString()} : {}), ...(m.relatedTo ? {relatedTo:m.relatedTo} : {}), ...(m.source ? {source:m.source} : {}), ...(sourceSlug ? {sourceSlug} : {}), ...(m.pinned ? {pinned:true} : {}),...(annotations.length?{annotations}:{}),...(refs.length?{references:refs}:{}),...(m.annotationOf?{annotationOf:m.annotationOf}:{}),...(m.legacyAnnotationId?{legacyAnnotationId:m.legacyAnnotationId}:{}),...(m.annotationsMigrated?{annotationsMigrated:true}:{}),...(history.length?{history}:{})};
+      return {id:m.id, ...(m.form?{form:m.form}:{}), content:m.content, html:typeof m.html === 'string' ? m.html : '', created:new Date(m.created).toISOString(), updated:Number.isFinite(Date.parse(m.updated)) ? new Date(m.updated).toISOString() : new Date(m.created).toISOString(), starred:!!m.starred, deleted, images:m.images || [], ...(m.audio ? {audio:m.audio} : {}), ...(m.video ? {video:m.video} : {}), ...(deleted && m.deletedAt ? {deletedAt:new Date(m.deletedAt).toISOString()} : {}), ...(m.relatedTo ? {relatedTo:m.relatedTo} : {}), ...(m.source ? {source:m.source} : {}), ...(sourceSlug ? {sourceSlug} : {}), ...(m.pinned ? {pinned:true} : {}),...(annotations.length?{annotations}:{}),...(refs.length?{references:refs}:{}),...(materials.length?{materialIds:materials}:{}),...(m.annotationOf?{annotationOf:m.annotationOf}:{}),...(m.legacyAnnotationId?{legacyAnnotationId:m.legacyAnnotationId}:{}),...(m.annotationsMigrated?{annotationsMigrated:true}:{}),...(history.length?{history}:{})};
     });
     for (let i=0;i<memos.length;i++) if (raw.memos[i].legacyIds?.length) memos[i].legacyIds=[...new Set(raw.memos[i].legacyIds)];
     const result = {...blank(), memos};
     // Older applications discard aliases; mark only libraries that require
     // alias support as v5 so an older application refuses to overwrite them.
     if (raw.version === 5 || memos.some(m => m.legacyIds?.length)) result.version = 5;
+    // Candidate materials are not references. Prevent older builds from dropping them.
+    if(raw.version===6||memos.some(m=>m.materialIds?.length||/data-writing-source(?:-date)?=/.test(m.html||'')))result.version=6;
     result.profile = typeof raw.profile === 'string' ? raw.profile.slice(0,30) || '我的笔记' : result.profile;
   if (result.profile === 'WriteBoom 演示' || result.profile === 'WriteBoom') result.profile = result.profile === 'WriteBoom' ? 'Fomo' : 'Fomo 演示';
     result.theme = raw.theme === 'dark' ? 'dark' : raw.theme === 'system' ? 'system' : 'light';
@@ -592,7 +609,7 @@
     }
     return (explicit||first||plain(caption)||'无标题文稿').slice(0,80);
   }
-  const api = {isDocument,documentTitle,NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
+  const api = {isDocument,documentTitle,materialIds:(value,id)=>references(value||[],id),NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,ACCENT_THEMES,accentTheme,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MemoCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

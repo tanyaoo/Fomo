@@ -18,6 +18,6 @@ export function setWritingSaveStatus(button,state,{visible=true,action=''}={}){
   if(button.textContent!==label)button.textContent=label;
   button.disabled=!action;
   button.title=action?label+'，'+action:label;
-  button.setAttribute('aria-label',label);
+  button.setAttribute('aria-label',action?label+'，'+action:label);
   button.setAttribute('aria-live','polite');
 }

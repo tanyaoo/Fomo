@@ -43,9 +43,20 @@ if(!process.versions.electron){
   await ev(main,'memoDesktop.openNote("window-controls")');
   await wait(()=>{note=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/note.html'));return note;},'note window');
   await wait(()=>ev(note,'!!document.querySelector(".writing-window-control")'),'note controls');
+  const historyId='aabbccdd-1122-3344-5566-0123456789ab';
+  const history=new (require('../desktop/file-store.cjs').FileStore)(path.join(directory,'data','compose-drafts',historyId));
+  await history.composeDraft({content:'历史未保存文稿',html:'<p>历史未保存文稿</p>',images:[],longMode:true,startLong:true});
   assert.ok(tray);tray.emit('click');Tray.prototype.on=originalOn;
   await wait(()=>{compose=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compose.html'));return compose;},'tray window');
   await wait(()=>ev(compose,'!!document.querySelector("#composeEditor")?.memoEditor&&document.querySelector("#composeEditor").getAttribute("contenteditable")==="true"'),'tray ready');
+  await pause(600);
+  assert.equal(BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes('compose.html')).length,1,'real tray click opens one quick capture and no old document');
+  assert.equal(await ev(compose,'document.querySelector("#composeEditor").memoEditor.getText()'),'');
+  const historyRow=await ev(main,'memoDesktop.writingDrafts("",60).then(r=>r.rows.find(x=>x.id==="'+historyId+'"))');
+  assert.equal(historyRow.title,'历史未保存文稿');
+  tray.emit('click');await wait(()=>!compose.isVisible(),'hide tray capture');tray.emit('click');await wait(()=>compose.isVisible(),'show same tray capture');await pause(350);
+  assert.equal(BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().includes('compose.html')).length,1,'reopen still has one capture');
+  console.log('PASS: real tray opens a single blank capture; historical document stays in draft library');
   for(const [win,bridge,selector,mode] of [[compose,'memoCompose','#composeEditor','#writingMode'],[note,'memoNote','#noteEditor','#noteWritingMode']]){
    win.show();win.focus();
    if(win===compose)await ev(win,'document.querySelector("#writingMode").click()');

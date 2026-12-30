@@ -218,3 +218,37 @@ body.fomo-shell #dialog:has(.share-sheet) #dialogBody{padding:0;overflow:hidden;
 .share-document[data-layout=ink] .share-card-body pre,.share-document[data-layout=gold] .share-card-body pre,.share-document[data-layout=ink] .share-card-body :not(pre)>code,.share-document[data-layout=gold] .share-card-body :not(pre)>code{background:#ffffff0d}
 .share-template-preview[aria-busy=true]{background:repeating-linear-gradient(to bottom,#f2f2f2 0 5px,transparent 5px 12px);background-size:70% 52%;background-repeat:no-repeat;background-position:center}
 .share-preview-stage[aria-busy=true] #shareImageStatus{position:sticky;top:8px;z-index:1;padding:5px 10px;background:#f8f8f8e8;border-radius:5px;font-size:12px}
+
+/* Share controls follow the workspace theme; exported artwork keeps its own palette. */
+body.fomo-shell #dialog:has(.share-sheet){background:var(--surface);color:var(--text)}
+body.fomo-shell #dialog:has(.share-sheet) :is(#closeDialog,#shareSettings){color:var(--fomo-meta-ink)}
+body.fomo-shell #dialog:has(.share-sheet) #shareSettings:hover{background:var(--hover);color:var(--text)}
+.share-hint{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;height:auto;min-height:34px;color:var(--fomo-meta-ink);text-align:center;padding-block:3px}
+.share-hint>div{position:static;justify-self:end}
+.share-hint>span{min-width:0;overflow-wrap:anywhere}
+.share-hint button{color:var(--fomo-meta-ink)}
+.share-hint button:hover{background:var(--hover);color:var(--text)}
+#shareImageStatus{color:var(--fomo-meta-ink)!important}
+.share-template-strip{background:var(--surface);border-top:1px solid var(--line)}
+.share-template{color:var(--fomo-meta-ink)}
+.share-template[aria-selected=true]{color:var(--text)}
+.share-template[aria-selected=true] .share-template-preview{border-color:var(--fomo-focus)}
+.share-settings-panel,.share-context-menu{background:var(--surface);color:var(--text);border-color:var(--line)}
+#dialogBody .share-settings-panel :is(label,select),.share-context-menu button{color:var(--text)}
+#dialogBody .share-settings-panel select{background:var(--surface);border-color:var(--line)}
+.share-context-menu button:is(:hover,:focus-visible){background:var(--hover)}
+#dialogBody .share-settings-panel input[type=checkbox]:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
+@media(max-width:600px){.share-hint{text-align:left}}
+
+/* Centre short previews in the available viewport, without clipping large images. */
+.share-preview-stage{display:flex;flex-direction:column;align-items:center}
+#sharePreview:not([hidden]){margin-block:auto;flex-shrink:0}
+.share-preview-stage[aria-busy=true] #sharePreview{margin-block:0}
+body.fomo-shell .share-hint button{width:32px;height:32px;color:var(--fomo-control-muted,#676e68)}
+body.fomo-shell :is(.share-template,.share-hint button,#shareSettings):focus-visible{outline-color:var(--fomo-focus,#39754e)}
+body.fomo-shell #dialogBody .share-settings-panel input[type=checkbox]:checked{background:var(--fomo-primary-action,#39754e)}
+
+.share-hint{justify-content:space-between;gap:6px}
+.share-hint>div{position:static;flex-shrink:0}
+body.fomo-shell .share-hint button{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:54px;padding:5px 8px}
+@media(max-width:450px){.share-hint{margin-inline:12px;font-size:11px}.share-hint>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}

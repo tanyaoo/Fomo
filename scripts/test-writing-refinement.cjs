@@ -1,9 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),root=path.resolve(__dirname,'..');
 if(!process.versions.electron){
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
- const child=require('node:child_process').spawn(require('electron'),['--no-sandbox','--disable-gpu',__filename,'--fomo-dev-preview'],{env,stdio:'inherit',windowsHide:true});
- child.on('exit',code=>process.exitCode=code??1);
+ const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;env.MEMOFLOW_ALLOW_MULTI_INSTANCE='1';
+ const args=['--no-sandbox','--disable-gpu',__filename,'--fomo-dev-preview'];
+ if(env.FOMO_ISOLATED_TEST==='1'&&env.FOMO_REFINEMENT_VISIBLE!=='1')args.unshift('--headless');
+ const child=require('node:child_process').spawn(require('electron'),args,{env,stdio:'inherit',windowsHide:true});
+ let timedOut=false;const timer=setTimeout(()=>{timedOut=true;console.error('Writing refinement timed out');child.kill();},120000);
+ child.on('exit',code=>{clearTimeout(timer);process.exitCode=timedOut?1:code??1;});
 }else{
  const {app,BrowserWindow}=require('electron'),Core=require('../dist/core.js'),{FileStore}=require('../desktop/file-store.cjs');
  const directory=fs.mkdtempSync(path.join(root,'work/writing-refinement-'));process.env.MEMOFLOW_DATA_DIR=directory;process.env.MEMOFLOW_SKIP_ID_MIGRATION='1';app.setAppPath(root);fs.mkdirSync(path.join(directory,'data'));
@@ -62,21 +65,21 @@ if(!process.versions.electron){
     const root=document.querySelector('#composeEditor'),menu=document.querySelector('#composeContextMenu');
     root.memoEditor.restoreSelection({anchor:1,head:3});
     const key=(node,key,shiftKey=false)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true}));
-    const trigger=menu.querySelector('[data-writing-action=insertMenu]');
+    const trigger=menu.querySelector('[data-writing-action=moreMenu]');
     const initial=root.memoEditor.getSelection();
-    root.dispatchEvent(new MouseEvent('contextmenu',{clientX:innerWidth-1,clientY:innerHeight-1,bubbles:true,cancelable:true}));
+    root.dispatchEvent(new MouseEvent('contextmenu',{clientX:Math.round(innerWidth/4),clientY:innerHeight-1,bubbles:true,cancelable:true}));
     trigger.click();
     const panel=trigger.nextElementSibling,rect=panel.getBoundingClientRect();
-    const inside=menu.dataset.drill==='true'&&rect.left>=7&&rect.top>=7&&rect.right<=innerWidth-7&&rect.bottom<=innerHeight-7&&rect.width>150;
+    const geometry={side:menu.dataset.side,drill:menu.dataset.drill,viewport:[innerWidth,innerHeight],trigger:trigger.getBoundingClientRect().toJSON(),menu:menu.getBoundingClientRect().toJSON(),panel:rect.toJSON(),panelStyle:getComputedStyle(panel).display,hasImage:!!panel.querySelector('[data-more-insert-item=image]')}; const inside=menu.dataset.drill==='true'&&!!panel.querySelector('[data-more-insert-item=image]')&&rect.left>=7&&rect.top>=7&&rect.right<=innerWidth-7&&rect.bottom<=innerHeight-7&&rect.width>150;
     panel.querySelector('[data-back]').click();
     const returned=!menu.hidden&&document.activeElement===trigger&&!menu.dataset.drill;
     key(trigger,'ArrowRight');key(document.activeElement,'Escape');
     const firstEscape=!menu.hidden&&trigger.getAttribute('aria-expanded')==='false'&&document.activeElement===trigger;
     key(trigger,'Escape');
     const restored=menu.hidden&&JSON.stringify(root.memoEditor.getSelection())===JSON.stringify(initial);
-    return {inside,returned,firstEscape,restored};
+    return {inside,returned,firstEscape,restored,geometry};
   })()`);
-  assert.deepEqual(menuTest,{inside:true,returned:true,firstEscape:true,restored:true});
+  const {geometry,...menuAssertions}=menuTest;assert.deepEqual(menuAssertions,{inside:true,returned:true,firstEscape:true,restored:true},JSON.stringify(geometry));
   const secondPath=path.join(directory,'draft.md');
   dialog.showSaveDialog=async()=>({canceled:false,filePath:secondPath});
   opened.focus();await pause(100);
