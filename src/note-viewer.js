@@ -100,6 +100,19 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
     available:()=>currentMemo&&!currentMemo.deleted&&!promote&&!MemoCore.isDocument(currentMemo),
     run:expandWriting
   });
+  // In long writing, dates belong to document information, not the page itself.
+  const writingMenu=$('.writing-window-tools'),documentMeta=document.createElement('div');
+  documentMeta.className='writing-document-meta';documentMeta.hidden=true;documentMeta.setAttribute('aria-label','文稿时间');
+  const dateRows=[['创建于','created'],['最后修改','updated']].map(([label,key])=>{
+    const row=document.createElement('div'),caption=document.createElement('span'),time=document.createElement('time');
+    caption.textContent=label;time.dataset.documentTime=key;row.append(caption,time);documentMeta.append(row);return {row,time,key};
+  });
+  writingMenu?.querySelector(':scope > div')?.append(documentMeta);
+  function syncDocumentMeta(){
+    documentMeta.hidden=!currentMemo||inFile()||!document.body.classList.contains('long-writing');
+    for(const {row,time,key}of dateRows){const value=currentMemo?.[key],formatted=absoluteNoteDate(value);row.hidden=!formatted;time.textContent=formatted;if(formatted)time.dateTime=value;else time.removeAttribute('datetime');}
+  }
+  writingMenu?.addEventListener('toggle',()=>{if(writingMenu.open)syncDocumentMeta();});
   const fontZoom=MemoEditor.createFontZoom();MemoEditor.installReadingSettings(fontZoom);
   document.addEventListener('keydown',event=>{if(!memoEditor.isComposing())fontZoom.handle(event);},true);
   const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -292,7 +305,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
       const moving=promote&&!MemoCore.isDocument(currentMemo);
       saving=true;autoSaving=auto;saveFailure.hide();syncEditControls();if(!auto)memoEditor.setEditable(false);if(!auto)$('#noteWindowStatus').textContent='正在保存…';
       await flushDraft();if(auto&&version!==draftRevision)return;const result=await window.memoNote.save({content,html,images:document.images,base:currentMemo,draft:lastDraft,promote,references:transferredRefs});lastDraft=null;promote=false;transferredRefs=undefined;
-      if(keepEditing){currentMemo=result.memo;dirty=version!==draftRevision;syncNativeState();rememberReadingView();}else await returnToReading(scrollTop);
+      if(keepEditing){currentMemo=result.memo;syncDocumentMeta();dirty=version!==draftRevision;syncNativeState();rememberReadingView();}else await returnToReading(scrollTop);
       if(moving)showClassification('已移入文稿',true);
       else classificationNotice.hidden=true;
       $('#noteWindowStatus').textContent=result?.draftCleared===false?'已保存；恢复草稿暂未清理':moving||longMode&&keepEditing?'':'已保存';setNoteSaveStatus(moving?'':'committed');setTimeout(()=>{if(!editing&&$('#noteWindowStatus').textContent==='已保存')$('#noteWindowStatus').textContent='';},1800);
@@ -339,7 +352,7 @@ link.className='memo-reference-link';link.textContent='';const label='查看关�
   }
   function updateWritingMode(){
     syncReadEdit();
-    finishEditing.hidden=true;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=MemoEditor.writingHeaderIcon(longMode?'compactWriting':'expandWriting');button.title=longMode?'切换编辑布局为短笔记，分类不变':'切换编辑布局为长文，分类不变';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';setNoteSaveStatus(editing?draftError?'error':dirty?'unsaved':'':'');}
+    finishEditing.hidden=true;placeSaveActions();const button=$('#noteWritingMode');document.body.classList.toggle('long-writing',longMode);button.innerHTML=MemoEditor.writingHeaderIcon(longMode?'compactWriting':'expandWriting');button.title=longMode?'切换编辑布局为短笔记，分类不变':'切换编辑布局为长文，分类不变';button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(longMode));$('#noteWindowTitle').textContent=longMode?longDocumentTitle():'';syncDocumentMeta();setNoteSaveStatus(editing?draftError?'error':dirty?'unsaved':'':'');}
   $('#noteSaveStatus').onclick=()=>{if(draftError){setNoteSaveStatus('saving');queueDraft();}else void saveEditing({keepEditing:true});};
   $('#noteWritingMode').onclick=async()=>{
     const button=$('#noteWritingMode');if(autoPending)await autoPending;if(saving||reading)return;button.disabled=true;

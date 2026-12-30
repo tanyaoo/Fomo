@@ -434,6 +434,32 @@
       available: () => currentMemo && !currentMemo.deleted && !promote && !MemoCore.isDocument(currentMemo),
       run: expandWriting
     });
+    const writingMenu = $(".writing-window-tools"), documentMeta = document.createElement("div");
+    documentMeta.className = "writing-document-meta";
+    documentMeta.hidden = true;
+    documentMeta.setAttribute("aria-label", "\u6587\u7A3F\u65F6\u95F4");
+    const dateRows = [["\u521B\u5EFA\u4E8E", "created"], ["\u6700\u540E\u4FEE\u6539", "updated"]].map(([label, key]) => {
+      const row = document.createElement("div"), caption = document.createElement("span"), time = document.createElement("time");
+      caption.textContent = label;
+      time.dataset.documentTime = key;
+      row.append(caption, time);
+      documentMeta.append(row);
+      return { row, time, key };
+    });
+    writingMenu?.querySelector(":scope > div")?.append(documentMeta);
+    function syncDocumentMeta() {
+      documentMeta.hidden = !currentMemo || inFile() || !document.body.classList.contains("long-writing");
+      for (const { row, time, key } of dateRows) {
+        const value = currentMemo?.[key], formatted = absoluteNoteDate(value);
+        row.hidden = !formatted;
+        time.textContent = formatted;
+        if (formatted) time.dateTime = value;
+        else time.removeAttribute("datetime");
+      }
+    }
+    writingMenu?.addEventListener("toggle", () => {
+      if (writingMenu.open) syncDocumentMeta();
+    });
     const fontZoom = MemoEditor.createFontZoom();
     MemoEditor.installReadingSettings(fontZoom);
     document.addEventListener("keydown", (event) => {
@@ -852,6 +878,7 @@
         transferredRefs = void 0;
         if (keepEditing) {
           currentMemo = result.memo;
+          syncDocumentMeta();
           dirty = version !== draftRevision;
           syncNativeState();
           rememberReadingView();
@@ -977,6 +1004,7 @@
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(longMode));
       $("#noteWindowTitle").textContent = longMode ? longDocumentTitle() : "";
+      syncDocumentMeta();
       setNoteSaveStatus(editing ? draftError ? "error" : dirty ? "unsaved" : "" : "");
     }
     $("#noteSaveStatus").onclick = () => {

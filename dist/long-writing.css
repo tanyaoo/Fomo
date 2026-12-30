@@ -1026,3 +1026,11 @@ body.fomo-shell.long-writing:has(.writing-context-menu:not([hidden]),.writing-li
 /* Standalone reactions expose the same discreet add control as comment cards. */
 .writing-review-reaction-card>.writing-review-emoji-add{opacity:0}
 .writing-review-reaction-card:is(:hover,:focus-within)>.writing-review-emoji-add,.writing-review-reaction-card>.writing-review-emoji-add:focus-visible{opacity:1}
+
+/* A writing page starts with the manuscript; time metadata is available in More. */
+body.fomo-shell.note-window.long-writing .note-reading-meta:not(:has(#editNoteHere:not([hidden]))){display:none!important}
+body.fomo-shell.note-window.long-writing .note-reading-meta{justify-content:flex-end}
+body.fomo-shell.note-window.long-writing .note-reading-meta :is(#noteDate,.note-origin){display:none!important}
+body.fomo-shell.long-writing .writing-document-meta{border-top:1px solid var(--writing-rule);margin:3px 4px 0;padding:7px 5px 3px;color:var(--writing-muted);font:11px/1.6 var(--fl-font-ui);font-variant-numeric:tabular-nums}
+.writing-document-meta>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;white-space:nowrap}
+.writing-document-meta>div[hidden],.writing-document-meta[hidden],body.local-active .writing-document-meta{display:none!important}
