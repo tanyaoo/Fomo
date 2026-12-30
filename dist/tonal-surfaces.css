@@ -278,3 +278,7 @@ body.fomo-shell.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writi
  body.fomo-shell.long-writing .writing-ai-dialog [role=status][data-level=warning]:not(:empty){color:var(--fomo-status-warning)!important}
  body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-primary:not(:disabled){background:var(--writing-action-fill)!important;border-color:transparent!important;color:var(--writing-action-ink)!important}
 }
+@media(forced-colors:none){
+ body.fomo-shell.long-writing .writing-link-popover .writing-link-primary{background:var(--writing-action-fill)!important;color:var(--writing-action-ink)!important;border-color:transparent!important;border-radius:6px}
+ body.fomo-shell.long-writing .writing-ai-dialog[data-manual-mode=true] :is(.writing-ai-skill-label,[data-ai-manage],[data-ai-prompt-row],.writing-ai-disclosure,.writing-ai-actions){display:none!important}
+}

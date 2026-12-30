@@ -102,6 +102,7 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
   for(const [key,emoji,label] of [['like','👍','喜欢'],['heart','❤️','喜欢'],['idea','💡','灵感'],['done','✅','确认'],['question','❓','疑问'],['star','⭐','重点'],['fire','🔥','值得关注'],['note','📝','记录']]){
     const item=button(reactionGrid,'reaction',key,emoji);item.title=label;item.setAttribute('aria-label',label+' '+emoji);
   }
+  button(reactions,'writingAction','moreReactions','更多表情');
   button(reactions,'reaction','none','移除表情');
   const revise=iconOnly(button(review,'aiSkill','manual','修订'),'修订','edit');
   const utility=row('context-utility-row','文稿操作');
