@@ -1103,3 +1103,24 @@ body.long-writing .structured-editor[contenteditable=false] .writing-image-frame
 
 body.long-writing :is(.structured-editor,#noteContent) .writing-image-row>.writing-image-frame :is(.editor-inline-image,.note-inline-image){width:100%;max-height:none;height:auto}
 body.long-writing .structured-editor .writing-image-row .writing-image-resize{display:none!important}
+
+/* Authored color marks are semantic, portable and independent from the workspace accent. */
+body.fomo-shell{
+ --writing-ink-gray:#575654;--writing-ink-brown:#714A37;--writing-ink-orange:#99440B;--writing-ink-yellow:#765900;--writing-ink-green:#275D43;--writing-ink-blue:#205B92;--writing-ink-purple:#65438D;--writing-ink-pink:#873B65;--writing-ink-red:#983C36;
+ --writing-bg-gray:#E5E3DF;--writing-bg-brown:#E8D5C7;--writing-bg-orange:#F5DAC4;--writing-bg-yellow:#F1D275;--writing-bg-green:#DAE8D6;--writing-bg-blue:#DCEAF5;--writing-bg-purple:#E8DDF5;--writing-bg-pink:#F4D9E6;--writing-bg-red:#F2D5D1;
+}
+body.fomo-shell.dark{
+ --writing-ink-gray:#CBC9C6;--writing-ink-brown:#E8BA9F;--writing-ink-orange:#F5BE92;--writing-ink-yellow:#F5D775;--writing-ink-green:#A9D4B6;--writing-ink-blue:#ACD4F6;--writing-ink-purple:#D4BCF0;--writing-ink-pink:#F1B6D3;--writing-ink-red:#F1B4AD;
+ --writing-bg-gray:#3B3937;--writing-bg-brown:#493A32;--writing-bg-orange:#4D382B;--writing-bg-yellow:#5C4B29;--writing-bg-green:#324638;--writing-bg-blue:#30445A;--writing-bg-purple:#423550;--writing-bg-pink:#4D3542;--writing-bg-red:#503734;
+}
+body.fomo-shell :is([data-writing-color="gray"],[data-writing-highlight="gray"],.context-color-chip[data-color-value="gray"]){--writing-swatch-ink:var(--writing-ink-gray);--writing-swatch-bg:var(--writing-bg-gray)}
+body.fomo-shell :is([data-writing-color="brown"],[data-writing-highlight="brown"],.context-color-chip[data-color-value="brown"]){--writing-swatch-ink:var(--writing-ink-brown);--writing-swatch-bg:var(--writing-bg-brown)}
+body.fomo-shell :is([data-writing-color="orange"],[data-writing-highlight="orange"],.context-color-chip[data-color-value="orange"]){--writing-swatch-ink:var(--writing-ink-orange);--writing-swatch-bg:var(--writing-bg-orange)}
+body.fomo-shell :is([data-writing-color="yellow"],[data-writing-highlight="yellow"],.context-color-chip[data-color-value="yellow"]){--writing-swatch-ink:var(--writing-ink-yellow);--writing-swatch-bg:var(--writing-bg-yellow)}
+body.fomo-shell :is([data-writing-color="green"],[data-writing-highlight="green"],.context-color-chip[data-color-value="green"]){--writing-swatch-ink:var(--writing-ink-green);--writing-swatch-bg:var(--writing-bg-green)}
+body.fomo-shell :is([data-writing-color="blue"],[data-writing-highlight="blue"],.context-color-chip[data-color-value="blue"]){--writing-swatch-ink:var(--writing-ink-blue);--writing-swatch-bg:var(--writing-bg-blue)}
+body.fomo-shell :is([data-writing-color="purple"],[data-writing-highlight="purple"],.context-color-chip[data-color-value="purple"]){--writing-swatch-ink:var(--writing-ink-purple);--writing-swatch-bg:var(--writing-bg-purple)}
+body.fomo-shell :is([data-writing-color="pink"],[data-writing-highlight="pink"],.context-color-chip[data-color-value="pink"]){--writing-swatch-ink:var(--writing-ink-pink);--writing-swatch-bg:var(--writing-bg-pink)}
+body.fomo-shell :is([data-writing-color="red"],[data-writing-highlight="red"],.context-color-chip[data-color-value="red"]){--writing-swatch-ink:var(--writing-ink-red);--writing-swatch-bg:var(--writing-bg-red)}
+body.fomo-shell span[data-writing-color]{color:var(--writing-swatch-ink,inherit)}
+body.fomo-shell mark[data-writing-highlight]{--fomo-highlight-fill:var(--writing-swatch-bg)}

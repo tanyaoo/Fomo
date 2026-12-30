@@ -1,6 +1,7 @@
 /* Shared, inert rich-text rendering for the main window and read-only viewers. */
 (() => {
   'use strict';
+  const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
   const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function referenceBody(m){
     const importedPrefix=m.annotationOf?(String(m.content||'').match(/^关联自：https?:\/\/[^/\s]+\/mine\/\?(?:[^\s#]*&)?memo_id=[a-zA-Z0-9_-]{1,100}(?=\s|$)/)||[])[0]||'':'';
@@ -40,6 +41,10 @@
     const walk=node=>{for(const child of [...node.children]){
       if(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH','TEMPLATE','FORM','INPUT','SELECT','TEXTAREA'].includes(child.tagName.toUpperCase())){child.remove();continue;}
       const kind=child.getAttribute('data-writing-block'),footnote=child.getAttribute('data-writing-footnote');
+      if(child.tagName==='SPAN'&&child.getAttribute('data-writing-inline-math')==='true'){
+        const body=child.textContent.slice(0,30000);for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingInlineMath='true';child.textContent=body;continue;
+      }
       if(child.tagName==='DIV'&&['math','yaml','toc'].includes(kind)||child.tagName==='SPAN'&&/^[^\[\]\r\n]{1,120}$/.test(footnote||'')){
         const body=child.getAttribute('data-body')||'';
         child.textContent=kind==='toc'?'':child.textContent;
@@ -54,6 +59,11 @@
         for(const tag of marks){const wrap=document.createElement(tag);wrap.append(...child.childNodes);child.append(wrap);}
       }
       walk(child);
+      const color=child.getAttribute('data-writing-color'),highlightColor=child.getAttribute('data-writing-highlight');
+      if(child.tagName==='SPAN'&&writingColorPattern.test(color||'')){
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.dataset.writingColor=color;continue;
+      }
       if(!allowed.has(child.tagName)){child.replaceWith(...child.childNodes);continue;}
       const id=child.getAttribute('data-memo-id'),href=child.getAttribute('href'),imageIndex=child.getAttribute('data-image-index'),language=child.getAttribute('data-language')||(/^language-([a-zA-Z0-9_+-]{1,40})$/.exec(child.className||'')||[])[1],align=child.getAttribute('data-align')||(/text-align\s*:\s*(left|center|right)/i.exec(child.getAttribute('style')||'')||[])[1];
       if(child.tagName==='IMG'){
@@ -66,6 +76,7 @@
       const reference=child.tagName==='A'&&typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);
       const link=child.tagName==='A'&&typeof href==='string'&&/^(https?:\/\/|mailto:)/i.test(href);
       for(const a of [...child.attributes])if(!(child.tagName==='OL'&&a.name==='start'&&/^\d{1,6}$/.test(a.value))&&!(child.tagName==='UL'&&a.name==='data-task-list'&&a.value==='true')&&!(child.tagName==='LI'&&a.name==='data-task-item'&&a.value==='true')&&!(child.tagName==='LI'&&a.name==='data-checked'&&['true','false'].includes(a.value))&&!(['TD','TH'].includes(child.tagName)&&a.name==='data-align'&&['left','center','right'].includes(a.value)))child.removeAttribute(a.name);
+      if(child.tagName==='MARK'&&writingColorPattern.test(highlightColor||''))child.dataset.writingHighlight=highlightColor;
       if(['TD','TH'].includes(child.tagName)&&['center','right'].includes(align))child.setAttribute('data-align',align);
       if(['PRE','CODE'].includes(child.tagName)&&language&&/^[a-zA-Z0-9_+-]{1,40}$/.test(language))child.setAttribute('data-language',language);
       if(reference){child.setAttribute('data-memo-id',id);child.setAttribute('href','fomo://note/'+id);child.className='memo-reference';}

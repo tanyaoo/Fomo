@@ -857,3 +857,19 @@ body.long-writing{--writing-caption-color:#77736e}
 body.dark.long-writing{--writing-caption-color:#aaa59e}
 body.long-writing :is(#composeEditor,#noteEditor,#noteContent) .writing-image-caption{color:var(--writing-caption-color)}
 body.long-writing .writing-caption-input::placeholder{color:var(--writing-caption-color)}
+
+/* Compact semantic color picker inside the shared writing menu. */
+.writing-context-menu .context-color-heading{font-size:11px;color:var(--writing-muted);padding:5px 4px 2px}
+.writing-context-menu .context-color-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:3px 1px}
+.writing-context-menu .context-color-grid button{min-height:32px;padding:3px;justify-content:center;position:relative}
+.writing-context-menu .context-color-grid button[aria-pressed=true]{background:var(--writing-selected)}
+.writing-context-menu .context-color-grid button[aria-pressed=true]::after{content:'';position:absolute;inset:2px;border:1px solid var(--writing-accent);border-radius:6px;pointer-events:none}
+.writing-context-menu .context-color-chip{display:grid;place-items:center;width:23px;height:23px;border-radius:5px;font:600 15px/1 var(--memo-font-family,system-ui);background:var(--writing-swatch-bg,var(--writing-tint));color:var(--writing-swatch-ink,var(--writing-ink))}
+.writing-context-menu .context-color-chip[data-color-kind=text]{background:transparent;border:1px solid var(--writing-rule)}
+.writing-context-menu .context-color-chip[data-color-kind=background][data-color-value=default]{background:var(--fomo-highlight-fill)}
+.writing-context-menu .context-color-chip[data-color-kind=background][data-color-value=none]{border:1px solid var(--writing-rule);background:transparent;color:var(--writing-muted)}
+
+body.fomo-shell .writing-inline-math{display:inline-block;vertical-align:baseline;color:inherit;white-space:nowrap;font-size:1em}
+body.fomo-shell .writing-inline-math[role=button]{cursor:pointer;border-radius:3px;padding:0 2px}
+body.fomo-shell .writing-inline-math[role=button]:is(:hover,:focus-visible){background:var(--writing-tint,var(--hover))}
+body.fomo-shell .writing-inline-math math{font-size:1em}

@@ -66,13 +66,26 @@ export function buildWritingMenu(menu,icon){
 
   // The common inline actions are visible in two icon-only rows.
   const formats=row('context-format-row','常用格式');
-  for(const [name,label,key] of [['highlight','高亮','Ctrl+Shift+H'],['bold','加粗','Ctrl+B'],['italic','斜体','Ctrl+I'],['underline','下划线','Ctrl+U'],['clear','清除格式'],['link','链接','Ctrl+K'],['strike','删除线'],['inlineCode','行内代码']]){
+const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,iconName:'type',iconOnly:true});
+  const palette=[['gray','灰'],['brown','棕'],['orange','橙'],['yellow','黄'],['green','绿'],['blue','蓝'],['purple','紫'],['pink','粉'],['red','红']];
+  function colorSection(kind,label){
+    const title=document.createElement('div');title.className='context-color-heading';title.textContent=label;colorMenu.append(title);
+    const grid=row('context-color-grid',label,colorMenu);
+    const choices=kind==='text'?[['none','默认'],...palette]:[['none','无'],['default','奶油黄'],...palette];
+    for(const [value,name] of choices){
+      const swatch=button(grid,'writingColor',value,name);swatch.dataset.colorKind=kind;swatch.title=label+'：'+name;swatch.setAttribute('aria-label',swatch.title);
+      const chip=document.createElement('span');chip.className='context-color-chip';chip.textContent=kind==='text'?'A':value==='none'?'×':'';chip.dataset.colorKind=kind;chip.dataset.colorValue=value;chip.setAttribute('aria-hidden','true');swatch.replaceChildren(chip);
+    }
+  }
+  colorSection('text','文字颜色');colorSection('background','背景高亮');
+  for(const [name,label,key] of [['bold','加粗','Ctrl+B'],['italic','斜体','Ctrl+I'],['underline','下划线','Ctrl+U'],['clear','清除格式'],['link','链接','Ctrl+K'],['strike','删除线'],['inlineCode','行内代码']]){
     iconOnly(button(formats,'format',name,label),label,name,key);
   }
-  const math=button(formats,'insertItem','math','公式块');
-  math.classList.add('context-icon-button');math.setAttribute('aria-label','公式块');math.title='公式块';
+  const math=button(formats,'insertItem','inlineMath','行内公式');
+  math.classList.add('context-icon-button');math.setAttribute('aria-label','行内公式');math.title='行内公式';
   math.innerHTML='<span aria-hidden="true" class="context-math-glyph">√x</span>';
   const more=submenu('moreMenu','更多格式',{parent:formats,iconName:'more',iconOnly:true});
+  formatItem(more,'highlight','切换默认高亮','Ctrl+Shift+H');
   formatItem(more,'codeblock','代码块','Ctrl+Shift+K');
   formatItem(more,'rule','水平分割线');
   for(const item of codeActions){item.textContent=item.title;more.append(item);}
@@ -90,7 +103,7 @@ export function buildWritingMenu(menu,icon){
   const insert=submenu('insertMenu','插入内容',{iconName:'plus'});
   for(const [name,label,key] of [
     ['image','图片','Ctrl+Shift+I'],['table','表格','Ctrl+T'],['codeblock','代码块','Ctrl+Shift+K'],
-    ['math','公式块'],['rule','水平分割线'],['footnote','脚注'],['linkref','引用链接'],
+    ['inlineMath','行内公式'],['math','公式块'],['rule','水平分割线'],['footnote','脚注'],['linkref','引用链接'],
     ['toc','文内目录'],['frontmatter','文稿元数据 · YAML'],['before','在上方插入段落'],['after','在下方插入段落']
   ]){
     const item=button(insert,'insertItem',name,label,key);

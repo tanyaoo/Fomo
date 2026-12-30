@@ -100,6 +100,7 @@
     "test:tonal-surfaces": "node scripts/test-tonal-surfaces.cjs",
     "test:writing-palette": "node scripts/test-writing-palette.cjs",
     "test:author-highlight": "node scripts/test-author-highlight.cjs",
+    "test:writing-inline-tools": "node scripts/test-writing-inline-tools.cjs",
     "test:release": "node scripts/test-release.cjs",
     "check:generated": "node scripts/check-generated.cjs",
     "verify:installed": "node scripts/verify-installed-build.cjs"

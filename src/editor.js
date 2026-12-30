@@ -3,7 +3,7 @@ import {installReadingSettings} from './writing-reading-settings.js';
 import {confirmDiscard,chooseUnsavedAction,createSaveFailure} from './writing-feedback.js';
 import {setWritingSaveStatus} from './writing-save-status.js';
 import {installWritingWindowControls,writingHeaderIcon} from './writing-window-controls.js';
-import {blockSpec,footnoteSpec,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
+import {blockSpec,footnoteSpec,inlineMathSpec,paintInlineMath,paintBlock,structureDialog,renderReadingStructures,editWritingField,validateStructure} from './writing-structures.js';
 import {createDocumentTools} from './writing-document-tools.js';
 import {installFiles} from './writing-local.js';
 import {createSearchBar,createOutline} from './writing-navigation.js';
@@ -25,11 +25,13 @@ import {tableNodes,tableEditing,goToNextCell,addRowBefore,addRowAfter,deleteRow,
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id);
 const referenceURL=id=>'fomo://note/'+id;
 const safeLink=value=>{if(typeof value!=='string'||/[\u0000-\u0020\u007f]/.test(value))return null;try{const url=new URL(value);return ['https:','http:','mailto:'].includes(url.protocol)?value:null;}catch{return null;}};
+const writingColorPattern=/^(gray|brown|orange|yellow|green|blue|purple|pink|red)$/;
 const marks=basic.spec.marks.update('link',{attrs:{href:{},title:{default:null},reference:{default:null}},inclusive:false,
   parseDOM:[{tag:'a[href]',getAttrs:dom=>!dom.hasAttribute('data-memo-id')&&safeLink(dom.getAttribute('href'))?{href:dom.getAttribute('href'),title:dom.getAttribute('title'),reference:dom.dataset.writingRef||null}:false}],
   toDOM:mark=>['a',{href:mark.attrs.href,...(mark.attrs.title?{title:mark.attrs.title}:{}),...(mark.attrs.reference?{'data-writing-ref':mark.attrs.reference}:{}),target:'_blank',rel:'noopener noreferrer'},0]})
   .addToEnd('underline',{parseDOM:[{tag:'u'},{style:'text-decoration=underline'}],toDOM:()=>['u',0]})
-  .addToEnd('highlight',{parseDOM:[{tag:'mark'}],toDOM:()=>['mark',0]})
+  .addToEnd('highlight',{attrs:{color:{default:null}},parseDOM:[{tag:'mark',getAttrs:dom=>({color:writingColorPattern.test(dom.dataset.writingHighlight||'')?dom.dataset.writingHighlight:null})}],toDOM:mark=>['mark',...(mark.attrs.color?[{'data-writing-highlight':mark.attrs.color}]:[]),0]})
+  .addToEnd('writing_color',{attrs:{color:{}},parseDOM:[{tag:'span[data-writing-color]',getAttrs:dom=>writingColorPattern.test(dom.dataset.writingColor||'')?{color:dom.dataset.writingColor}:false}],toDOM:mark=>['span',{'data-writing-color':mark.attrs.color},0]})
   .addToEnd('strike',{parseDOM:[{tag:'s'},{tag:'del'},{style:'text-decoration=line-through'}],toDOM:()=>['s',0]})
   ;
 const referenceNode={inline:true,group:'inline',atom:true,selectable:true,marks:'',attrs:{id:{},label:{default:''}},
@@ -48,7 +50,7 @@ function referenceLabel(memo){
  const chars=Array.from(body),preview=chars.slice(0,20).join('')+(chars.length>20?'…':'');
  return [stamp,preview||'图片笔记'].join(' ');
 }
-const schema=new Schema({nodes:nodes.addToEnd('writing_block',blockSpec).addToEnd('writing_footnote',footnoteSpec),marks});
+const schema=new Schema({nodes:nodes.addToEnd('writing_block',blockSpec).addToEnd('writing_footnote',footnoteSpec).addToEnd('writing_inline_math',inlineMathSpec),marks});
 const highlightPattern=/==(?!\s+==)([^=]+)==(?!\s+==)$/;
 const highlightInputRule=new InputRule(highlightPattern, (state,match,start,end)=>{
   const content=match[1];
@@ -95,6 +97,7 @@ function textOf(doc,display=false){
     if(node.isText)return node.text;
     if(node.type.name==='memo_reference')return display?'↗ '+node.attrs.label:referenceURL(node.attrs.id);
     if(node.type.name==='memo_image')return '';
+    if(node.type.name==='writing_inline_math')return node.attrs.body;
     if(node.type.name==='writing_footnote')return '['+node.attrs.label+'] '+node.attrs.body;
     if(node.type.name==='writing_block')return node.attrs.kind==='math'?node.attrs.body:'';
     if(node.type.name==='hard_break')return '\n';
@@ -293,6 +296,11 @@ function create(element,options={}){
       const result=commitStructure(tr);view.focus();return result;
     }
     const incoming=pos===undefined?null:original.nodeAt(pos);
+    if(kind==='inlineMath'&&!incoming){
+      let incompatible=!selection.$from.sameParent(selection.$to)||!selection.$from.parent.inlineContent||selection.$from.parent.type===schema.nodes.code_block;
+      original.nodesBetween(selection.from,selection.to,node=>{if(node.isAtom&&!node.isText)incompatible=true;});
+      if(incompatible){options.onMessage?.('请在同一段文字中插入行内公式');return false;}
+    }
     const existingLink=kind==='linkref'?api.getLink():null;
     let linkRange=null;
     if(existingLink?.reference){
@@ -319,6 +327,8 @@ function create(element,options={}){
         });
         else updates.push(pos);
         for(const at of updates)tr.setNodeMarkup(at,undefined,{...incoming.attrs,body});
+      }else if(kind==='inlineMath'){
+        tr.replaceSelectionWith(schema.nodes.writing_inline_math.create({body}),false);
       }else if(kind==='footnote'){
         if(!selection.$from.parent.inlineContent||selection.$from.parent.type===schema.nodes.code_block)return false;
         const used=new Set();original.descendants(node=>{if(node.type===schema.nodes.writing_footnote)used.add(node.attrs.label);});
@@ -352,16 +362,16 @@ function create(element,options={}){
       }
       return commitStructure(tr);
     };
-    if(anchor&&incoming&&['math','footnote'].includes(kind)&&document.body.classList.contains('long-writing')){
-      return editWritingField(anchor,{label:kind==='math'?'编辑公式':'编辑脚注',value:incoming.attrs.body,
-        preview:kind==='math'?(root,value)=>{validateStructure('math',value);paintBlock(root,'math',value);root.classList.add('writing-inline-preview');}:undefined,
+    if(anchor&&incoming&&['math','inlineMath','footnote'].includes(kind)&&document.body.classList.contains('long-writing')){
+      return editWritingField(anchor,{label:kind==='inlineMath'?'编辑行内公式':kind==='math'?'编辑公式':'编辑脚注',value:incoming.attrs.body,
+        preview:kind==='math'||kind==='inlineMath'?(root,value)=>{validateStructure(kind,value);if(kind==='inlineMath')paintInlineMath(root,value);else paintBlock(root,'math',value);root.classList.add('writing-inline-preview');}:undefined,
         apply:body=>{
         if(!body)throw Error('请输入内容');
         validateStructure(kind,body);
         return apply(body);
       },onClose:()=>view.focus()});
     }
-    structureDialog(kind,{body:incoming?.attrs.body||existingLink?.href,text:linkText},apply,()=>view.focus());
+    structureDialog(kind,{body:incoming?.attrs.body||existingLink?.href||(kind==='inlineMath'?linkText:''),text:linkText},apply,()=>view.focus());
     return true;
   }
   const structureViews={
@@ -377,6 +387,13 @@ function create(element,options={}){
       element.addEventListener('writing-document-change',refresh);paint();
       return {dom,update(next){if(next.type!==current.type||next.attrs.kind!==current.attrs.kind)return false;const changed=next.attrs.body!==current.attrs.body;current=next;if(changed)paint();return true;},
         stopEvent:event=>!!event.target.closest('button,summary,details'),ignoreMutation:()=>true,destroy:()=>element.removeEventListener('writing-document-change',refresh)};
+    },
+    writing_inline_math(node,_view,getPos){
+      const dom=document.createElement('span');dom.contentEditable='false';dom.dataset.writingInlineMath='true';dom.tabIndex=0;dom.setAttribute('role','button');
+      const update=next=>{if(next.type!==node.type)return false;paintInlineMath(dom,next.attrs.body);dom.setAttribute('aria-label','编辑行内公式 '+next.attrs.body);return true;};
+      const open=()=>{if(editable)editStructure('inlineMath',getPos(),dom);};
+      dom.onclick=open;dom.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+      update(node);return {dom,update,stopEvent:event=>event.type==='click'||event.type==='keydown'&&['Enter',' '].includes(event.key),ignoreMutation:()=>true};
     },
     writing_footnote(node,_view,getPos){
       const dom=document.createElement('button');dom.type='button';dom.contentEditable='false';dom.className='writing-footnote';
@@ -682,7 +699,7 @@ function create(element,options={}){
     },
     selectedHTML(){const holder=document.createElement('div');holder.append(DOMSerializer.fromSchema(schema).serializeFragment(view.state.selection.content().content));return holder.innerHTML;},
     pasteText(text,selection){if(!editable||typeof text!=='string')return false;if(selection)this.restoreSelection(selection);const holder=document.createElement('div');for(const line of text.replace(/\r\n?/g,'\n').split('\n')){const paragraph=document.createElement('p');paragraph.textContent=line;holder.append(paragraph);}const tr=view.state.tr.replaceSelection(new Slice(parse(holder.innerHTML).content,0,0));if(!pasteFits(tr))return false;view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;},
-    selectedText(){const {from,to}=view.state.selection;return view.state.doc.textBetween(from,to,'\n','\ufffc');},
+    selectedText(){const {from,to}=view.state.selection;return view.state.doc.textBetween(from,to,'\n',node=>node.type.name==='writing_inline_math'?node.attrs.body:'\ufffc');},
     searchState(){const found=searchPlugin.getState(view.state);return {query:found.query,caseSensitive:found.caseSensitive,count:found.matches.length,active:found.active,truncated:found.truncated};},
     setSearch(query,caseSensitive=false){view.dispatch(view.state.tr.setMeta(searchPlugin,{query:String(query).slice(0,2000),caseSensitive,active:0}).setMeta('addToHistory',false));return this.searchState();},
     nextSearch(direction=1){const found=searchPlugin.getState(view.state);if(!found.matches.length)return false;const active=(found.active+direction+found.matches.length)%found.matches.length,match=found.matches[active];view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc,match.from,match.to)).setMeta(searchPlugin,{active}).setMeta('addToHistory',false).scrollIntoView());return true;},
@@ -768,6 +785,21 @@ function create(element,options={}){
     canInsertHTML(html){return pasteFits(insertHTMLTransaction(html));},
     insertHTML(html){if(!editable)return false;view.dispatch(closeHistory(insertHTMLTransaction(html)).scrollIntoView());view.focus();return true;},
     insertText(text,range){if(!editable)return;view.focus();const tr=view.state.tr;if(range)tr.insertText(text,range.from,range.to);else tr.insertText(text);view.dispatch(tr.scrollIntoView());},
+    setWritingColor(kind,value){
+      if(!editable||!['text','background'].includes(kind)||!(value==='none'||value==='default'&&kind==='background'||writingColorPattern.test(value)))return false;
+      const type=schema.marks[kind==='text'?'writing_color':'highlight'],{state}=view,{from,to,empty}=state.selection,tr=state.tr;
+      const mark=value==='none'?null:type.create({color:value==='default'?null:value});
+      if(empty){tr.removeStoredMark(type);if(mark)tr.addStoredMark(mark);}
+      else{tr.removeMark(from,to,type);if(mark)tr.addMark(from,to,mark);tr.setStoredMarks(null);}
+      view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;
+    },
+    getWritingColor(kind){
+      const type=schema.marks[kind==='text'?'writing_color':'highlight'],{state}=view,{from,to,empty,$from}=state.selection;
+      const color=mark=>mark?(mark.attrs.color||'default'):'none';
+      if(empty)return color(type.isInSet(state.storedMarks||$from.marks()));
+      const values=new Set();state.doc.nodesBetween(from,to,node=>{if(node.isText)values.add(color(type.isInSet(node.marks)));});
+      return values.size===1?[...values][0]:null;
+    },
     clearFormatting(){
       if(!editable)return false;
       const {state}=view,{from,to,empty}=state.selection,tr=state.tr;
@@ -956,6 +988,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     }
     const active=paragraphs.querySelector('[aria-pressed=true]');
     paragraphs.previousElementSibling.querySelector(".context-menu-label").textContent=active?active.dataset.caption:"普通文本";
+    for(const b of menu.querySelectorAll('button[data-color-kind]'))b.setAttribute('aria-pressed',String(editor.getWritingColor(b.dataset.colorKind)===b.dataset.writingColor));
     const {anchor,head}=editor.getSelection();
     for(const button of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy],[data-writing-action^=copyAs]:not(.context-submenu)'))button.disabled=anchor===head;
     for(const button of codeActions)button.hidden=!editor.codeBlock();
@@ -1001,7 +1034,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
       case 'table':openTablePicker();return;
       case 'before':case 'after':editor.insertParagraph(action);break;
       case 'image':element.dispatchEvent(new CustomEvent('writing-insert-image',{bubbles:true}));return;
-      case 'footnote':case 'linkref':case 'math':case 'toc':editor.insertStructure(action);return;
+      case 'footnote':case 'linkref':case 'math':case 'inlineMath':case 'toc':editor.insertStructure(action);return;
       case 'frontmatter':editor.insertStructure('yaml');return;
       default:if(editor.command(action)===false)element.dispatchEvent(new CustomEvent('writing-message',{bubbles:true,detail:'当前光标位置无法插入该项'}));
     }
@@ -1010,7 +1043,8 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
   menu.addEventListener('click',event=>{
     const item=event.target.closest('button');
     if(!item||!enabled())return;
-    const {insertItem,writingAction}=item.dataset;
+    const {insertItem,writingAction,colorKind,writingColor}=item.dataset;
+    if(colorKind){editor.setWritingColor(colorKind,writingColor);hide();onFormat();editor.focus();return;}
     if(insertItem)insertAction(insertItem);
     if(['copyAsMarkdown','copyAsHTML','copyAsPlain','pastePlain'].includes(writingAction))clipboardAction(writingAction);
   });
