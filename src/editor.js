@@ -955,7 +955,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
       button.setAttribute('aria-pressed',String(name==='link'?!!editor.getLink():editor.isActive(name)));
     }
     const active=paragraphs.querySelector('[aria-pressed=true]');
-    paragraphs.previousElementSibling.textContent=active?'段落 · '+active.textContent:'段落';
+    paragraphs.previousElementSibling.querySelector(".context-menu-label").textContent=active?active.dataset.caption:"普通文本";
     const {anchor,head}=editor.getSelection();
     for(const button of menu.querySelectorAll('[data-edit-action=cut],[data-edit-action=copy],[data-writing-action^=copyAs]:not(.context-submenu)'))button.disabled=anchor===head;
     for(const button of codeActions)button.hidden=!editor.codeBlock();

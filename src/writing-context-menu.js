@@ -1,10 +1,10 @@
-// The two long-writing windows share one set of format and insertion controls.
+// The two long-writing windows share one compact, context-sensitive menu.
 export function buildWritingMenu(menu,icon){
   const codeActions=[...menu.querySelectorAll('[data-writing-action=codeLanguage],[data-writing-action=copyCode]')];
   menu.replaceChildren();
   menu.classList.add('writing-context-menu');
   menu.setAttribute('role','toolbar');
-  menu.setAttribute('aria-label','编辑与排版');
+  menu.setAttribute('aria-label','编辑排版');
 
   function button(parent,key,value,label,hint=''){
     const item=document.createElement('button');
@@ -17,17 +17,31 @@ export function buildWritingMenu(menu,icon){
     parent.append(item);
     return item;
   }
-  function row(className,label){
+  function row(className,label,parent=menu){
     const group=document.createElement('div');
     group.className=className;
     group.setAttribute('role','group');group.setAttribute('aria-label',label);
-    menu.append(group);
+    parent.append(group);
     return group;
   }
-  function submenu(id,label){
-    const group=row('context-submenu-group',label);
+  function iconOnly(item,label,iconName,labelHint=''){
+    item.classList.add('context-icon-button');
+    item.title=labelHint?label+'（'+labelHint+'）':label;
+    item.setAttribute('aria-label',label);
+    item.innerHTML=icon(iconName);
+    return item;
+  }
+  function submenu(id,label,{parent=menu,iconName='',iconOnly:compact=false}={}){
+    const group=row('context-submenu-group'+(compact?' context-icon-submenu':''),label,parent);
     const trigger=button(group,'writingAction',id,label);
     trigger.className='context-submenu';
+    if(compact)iconOnly(trigger,label,iconName);
+    else if(iconName){
+      trigger.textContent='';
+      trigger.insertAdjacentHTML('afterbegin',icon(iconName));
+      const labelElement=document.createElement('span');
+      labelElement.className='context-menu-label';labelElement.textContent=label;trigger.append(labelElement);
+    }
     trigger.setAttribute('aria-expanded','false');
     const list=document.createElement('div');
     list.className='context-copy-row';list.id=menu.id+'-'+id;
@@ -38,48 +52,49 @@ export function buildWritingMenu(menu,icon){
     back.setAttribute('aria-label','返回上一级');
     return list;
   }
+  function formatItem(parent,name,label,key=''){
+    const item=button(parent,'format',name,label,key);item.dataset.caption=label;
+    item.insertAdjacentHTML('afterbegin',icon(name));
+    return item;
+  }
+
+  // The current block type is always the first row; block formats live here.
+  const paragraphs=submenu('paragraphMenu','普通文本',{iconName:'paragraph'});
+  formatItem(paragraphs,'paragraph','普通文本');
+  for(let level=1;level<=6;level++)formatItem(paragraphs,'heading'+level,'一二三四五六'[level-1]+'级标题');
+  for(const [name,label,key] of [['quote','引用'],['list','项目列表','Ctrl+Shift+8'],['number','编号列表','Ctrl+Shift+7'],['taskList','待办列表']])formatItem(paragraphs,name,label,key);
+
+  // The common inline actions are visible in two icon-only rows.
+  const formats=row('context-format-row','常用格式');
+  for(const [name,label,key] of [['highlight','高亮','Ctrl+Shift+H'],['bold','加粗','Ctrl+B'],['italic','斜体','Ctrl+I'],['underline','下划线','Ctrl+U'],['clear','清除格式'],['link','链接','Ctrl+K'],['strike','删除线'],['inlineCode','行内代码']]){
+    iconOnly(button(formats,'format',name,label),label,name,key);
+  }
+  const math=button(formats,'insertItem','math','公式块');
+  math.classList.add('context-icon-button');math.setAttribute('aria-label','公式块');math.title='公式块';
+  math.innerHTML='<span aria-hidden="true" class="context-math-glyph">√x</span>';
+  const more=submenu('moreMenu','更多格式',{parent:formats,iconName:'more',iconOnly:true});
+  formatItem(more,'codeblock','代码块','Ctrl+Shift+K');
+  formatItem(more,'rule','水平分割线');
+  for(const item of codeActions){item.textContent=item.title;more.append(item);}
+
   const edit=row('context-edit-row','编辑');
   for(const [name,label,key] of [['cut','剪切','X'],['copy','复制','C'],['paste','粘贴','V'],['undo','撤销','Z'],['redo','重做','Y']]){
-    const item=button(edit,'editAction',name,label);
-    item.title=label+'（Ctrl+'+key+'）';item.setAttribute('aria-label',label);
-    item.innerHTML=icon(name);
+    iconOnly(button(edit,'editAction',name,label),label,name,'Ctrl+'+key);
   }
-  const copy=submenu('copyAs','复制与粘贴');
+  const copy=submenu('copyAs','复制与粘贴',{iconName:'copy'});
   button(copy,'writingAction','copyAsMarkdown','复制为 Markdown','Ctrl+Shift+C');
-  button(copy,'writingAction','copyAsHTML','复制为 HTML 代码');
+  button(copy,'writingAction','copyAsHTML','复制为 HTML 源码');
   button(copy,'writingAction','copyAsPlain','复制为纯文本');
   button(copy,'writingAction','pastePlain','粘贴为纯文本','Ctrl+Shift+V').className='context-section';
 
-  const formats=row('context-format-row','常用格式');
-  for(const [name,label,key] of [['bold','加粗','B'],['italic','斜体','I'],['inlineCode','行内代码'],['link','链接','K'],['quote','引用'],['list','项目列表','Shift+8'],['number','编号列表','Shift+7'],['taskList','待办列表']]){
-    const item=button(formats,'format',name,label);
-    item.title=key?label+'（Ctrl+'+key+'）':label;
-    item.insertAdjacentHTML('afterbegin',icon(name));
-  }
-
-  const paragraphs=submenu('paragraphMenu','段落');
-  button(paragraphs,'format','paragraph','正文');
-  for(let level=1;level<=6;level++){
-    const item=button(paragraphs,'format','heading'+level,'一二三四五六'[level-1]+'级标题');
-    item.insertAdjacentHTML('afterbegin',icon('heading'+level));
-  }
-  const insert=submenu('insertMenu','插入');
+  const insert=submenu('insertMenu','插入内容',{iconName:'plus'});
   for(const [name,label,key] of [
-    ['image','图片','Ctrl+Shift+I'],['table','表格…','Ctrl+T'],['codeblock','代码块','Ctrl+Shift+K'],
-    ['math','公式块'],['rule','水平分隔线'],['footnote','脚注'],['linkref','链接引用'],
-    ['toc','内容目录'],['frontmatter','文稿元数据 · YAML'],['before','在上方插入段落'],['after','在下方插入段落']
+    ['image','图片','Ctrl+Shift+I'],['table','表格','Ctrl+T'],['codeblock','代码块','Ctrl+Shift+K'],
+    ['math','公式块'],['rule','水平分割线'],['footnote','脚注'],['linkref','引用链接'],
+    ['toc','文内目录'],['frontmatter','文稿元数据 · YAML'],['before','在上方插入段落'],['after','在下方插入段落']
   ]){
     const item=button(insert,'insertItem',name,label,key);
     if(name==='footnote'||name==='before')item.className='context-section';
-  }
-  const more=submenu('moreMenu','更多格式');
-  for(const [name,label,hint] of [['underline','下划线','Ctrl+U'],['strike','删除线'],['highlight','高亮','Ctrl+Shift+H'],['clear','清除格式']]){
-    const item=button(more,'format',name,label,hint);
-    item.insertAdjacentHTML('afterbegin',icon(name));
-  }
-  for(const item of codeActions){
-    item.textContent=item.title;
-    more.append(item);
   }
   return {codeActions,paragraphs};
 }

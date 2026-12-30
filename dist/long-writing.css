@@ -476,7 +476,7 @@ body.fomo-shell .writing-window-tools .writing-menu-group button{width:100%;min-
 
 /* Context menu. Fixed submenus stay inside the viewport even in a short window. */
 .writing-context-menu,.writing-context-menu .context-copy-row{
-  position:fixed;z-index:80;box-sizing:border-box;width:min(236px,calc(100vw - 16px));
+  position:fixed;z-index:80;box-sizing:border-box;width:min(204px,calc(100vw - 16px));
   max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;
   padding:6px;border-radius:12px;border:1px solid var(--writing-rule,var(--line,#ddd));
   color:var(--writing-ink,var(--text,#333));background:var(--writing-page,var(--surface,#fff));
@@ -487,19 +487,23 @@ body.fomo-shell .writing-window-tools .writing-menu-group button{width:100%;min-
 .writing-context-menu .context-submenu-group:not([data-open=true])>.context-copy-row,
 .writing-context-menu:not([data-drill]) [data-back]{display:none!important}
 .writing-context-menu button{
-  width:100%;box-sizing:border-box;min-height:32px;display:flex;align-items:center;gap:9px;
+  width:100%;box-sizing:border-box;min-height:30px;display:flex;align-items:center;gap:7px;
   border:0;border-radius:6px;padding:5px 10px;background:none;color:inherit;
   font:inherit;text-align:start;white-space:nowrap;cursor:pointer
 }
 .writing-context-menu svg{flex:none;display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .writing-context-menu .context-edit-row,.writing-context-menu .context-format-row{display:grid;gap:2px;grid-template-columns:repeat(5,1fr)}
-.writing-context-menu .context-edit-row button{justify-content:center;padding:4px}
+.writing-context-menu .context-edit-row{padding-block:3px;border-bottom:1px solid var(--writing-rule,var(--line,#ddd))}
 .writing-context-menu .context-format-row{
-  grid-template-columns:repeat(4,1fr);padding-block:5px;margin-block:4px;
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding-block:4px;margin-block:3px;
   border-block:1px solid var(--writing-rule,var(--line,#ddd))
 }
-.writing-context-menu .context-format-row button{flex-direction:column;gap:3px;font-size:11px;padding:6px 1px}
-.writing-context-menu .context-format-row svg{width:17px;height:17px}
+.writing-context-menu .context-icon-button{justify-content:center;padding:3px;min-height:32px;gap:0;flex-direction:row}
+.writing-context-menu .context-format-row .context-icon-button svg{width:16px;height:16px}
+.writing-context-menu .context-math-glyph{font-size:16px;line-height:1;font-weight:500}
+.writing-context-menu .context-menu-label{overflow:hidden;text-overflow:ellipsis}
+.writing-context-menu .context-icon-submenu>.context-submenu::after{display:none}
+.writing-context-menu .context-icon-submenu{min-width:0}
 .writing-context-menu .context-submenu::after,.writing-context-menu [data-back]::before{
   content:'';width:6px;height:6px;border-top:1.5px solid;border-right:1.5px solid;
   transform:rotate(45deg);margin-inline:auto 3px;opacity:.65
