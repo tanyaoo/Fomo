@@ -72,4 +72,3 @@ if(typeof electron==='string'){
  }).catch(e=>{console.error(e);fs.writeFileSync(path.join(dir,'metrics.json'),JSON.stringify(measurements,null,2));console.log('EVIDENCE '+dir);app.exit(1)});
  require('../desktop/main.cjs');
 }
-

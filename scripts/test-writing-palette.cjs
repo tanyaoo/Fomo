@@ -56,4 +56,3 @@ app.whenReady().then(async()=>{
 }).catch(e=>{console.error(e);fs.writeFileSync(path.join(dir,'metrics.json'),JSON.stringify(evidence,null,2));console.log('Evidence '+dir);app.exit(1)});
 require('../desktop/main.cjs');
 })()
-
