@@ -1,0 +1,6 @@
+'use strict';
+// Informational benchmark on synthetic records, no external model or user data.
+// Timings vary by machine; ranking equivalence is tested separately.
+const Core=require('../dist/core.js'),{performance}=require('node:perf_hooks');
+const words=['持续记录 写作灵感 反馈复盘','运动习惯 睡眠恢复 心理韧性','市场结构 交易策略 风险止损','工作流程 产品审美 交互细节'];
+for(const n of [1000,5000]){const notes=Array.from({length:n},(_,i)=>({id:'note-'+i,content:((words[i%4]+' #主题'+i%11+' '+(i%3?'行动计划 与记录':'深入理解 反复思考')+' '+i+'。').repeat(9)),created:new Date(1700000000000+i*60000).toISOString(),updated:new Date(1700000000000+i*60000).toISOString(),images:[],deleted:false})),q='持续记录 写作灵感 反馈 复盘 思考 工作 流程';let p=performance.now();const rows=Core.semanticSearch(notes,q,{limit:20});const searchCold=performance.now()-p;p=performance.now();for(let i=0;i<4;i++)Core.semanticSearch(notes,q,{limit:20});const searchWarm=(performance.now()-p)/4;p=performance.now();const related=Core.recommendMemos(notes,'note-0',{limit:8,minimum:.12});const relatedCold=performance.now()-p;p=performance.now();Core.recommendMemos(notes,'note-1',{limit:8,minimum:.12});const relatedWarm=performance.now()-p;console.log(JSON.stringify({n,searchColdMs:searchCold,searchWarmMs:searchWarm,relatedColdMs:relatedCold,relatedWarmMs:relatedWarm,results:rows.length,related:related.length}));}

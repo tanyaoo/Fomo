@@ -49,7 +49,9 @@ function fixture(getNewNoteCloseAfterPublish) {
     getNewNoteCloseAfterPublish,
     onShowPublished: async (id, bounds) => { shown.push({ id, bounds }); return true; }
   });
+  const mainFrame={url:compose.viewURL};
   const window = {
+    webContents:{mainFrame,getURL:()=>mainFrame.url},
     closed: false,
     getBounds() { return { x: 120, y: 80, width: 500, height: 620 }; },
     isDestroyed() { return false; },
@@ -113,9 +115,9 @@ test('a reused submission identity cannot overwrite a different saved note', asy
 
 test('closing the composer leaves its persisted draft untouched', async () => {
   const f = fixture();
-  f.window.webContents = {};
+
   const close = handlers.get('compose:close');
-  assert.equal(await close({ sender: f.window.webContents }), true);
+  assert.equal(await close({ sender: f.window.webContents, senderFrame:f.window.webContents.mainFrame }), true);
   assert.equal(f.window.closed, true);
 });
 
@@ -132,38 +134,40 @@ test('an in-progress window open blocks draft transfer and clears its guard on f
   assert.equal(f.compose.opening, false);
 });
 test('reopening a composer reconciles a draft already committed under its submission identity', async () => {
-  const f=fixture();f.window.webContents={};
+  const f=fixture();
   const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'已提交',html:'<p>已提交</p>',images:[]};
   const blank={submissionId:'87654321-4321-4321-4321-cba987654321',content:'',html:'',images:[]};
   let reads=0,cleared=false;
   f.store.ensureComposeDraftId=async()=>++reads===1?draft:blank;
   f.store.readState=async()=>({...Core.blank(),memos:[{...draft,id:draft.submissionId,created:new Date().toISOString(),updated:new Date().toISOString(),deleted:false,starred:false}]});
   f.store.clearComposeDraftIfMatches=async value=>{assert.deepEqual(value,draft);cleared=true;return true;};
-  assert.deepEqual(await handlers.get('compose:read-draft')({sender:f.window.webContents}),blank);assert.equal(cleared,true);
+  assert.deepEqual(await handlers.get('compose:read-draft')({sender:f.window.webContents,senderFrame:f.window.webContents.mainFrame}),blank);assert.equal(cleared,true);
 });
 test('reopening preserves a changed draft when its earlier submission was already saved', async () => {
-  const f=fixture();f.window.webContents={};
+  const f=fixture();
   const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'继续编辑的内容',html:'<p>继续编辑的内容</p>',images:[]};
   f.store.ensureComposeDraftId=async()=>draft;
   f.store.readState=async()=>({...Core.blank(),memos:[{...draft,id:draft.submissionId,content:'先前保存的内容',created:new Date().toISOString(),updated:new Date().toISOString(),deleted:false,starred:false}]});
   let written;f.store.replaceComposeDraftIfMatches=async (expected,value)=>{assert.deepEqual(expected,draft);written=value;return true;};
-  const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents});
+  const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents,senderFrame:f.window.webContents.mainFrame});
   assert.equal(recovered.content,draft.content);assert.notEqual(recovered.submissionId,draft.submissionId);assert.deepEqual(written,recovered);
 });
 test('reopening a changed draft recognizes a migrated old ID', async () => {
-  const f=fixture();f.window.webContents={};
+  const f=fixture();
   const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'继续编辑',html:'<p>继续编辑</p>',images:[]};
   f.store.ensureComposeDraftId=async()=>draft;
   f.store.readState=async()=>({...Core.blank(),memos:[{...draft,id:'20261202063052-abababababababab',legacyIds:[draft.submissionId],content:'已保存',created:new Date().toISOString(),updated:new Date().toISOString(),deleted:false,starred:false}]});
   let saved;f.store.replaceComposeDraftIfMatches=async (_expected,value)=>{saved=value;return true;};
-  const result=await handlers.get('compose:read-draft')({sender:f.window.webContents});
+  const result=await handlers.get('compose:read-draft')({sender:f.window.webContents,senderFrame:f.window.webContents.mainFrame});
   assert.equal(result.content,draft.content);assert.match(result.submissionId,/^\d{14}-[a-f0-9]{16}$/);assert.deepEqual(saved,result);
 });
 test('an unsaved legacy composer draft receives a new identity without losing content', async () => {
-  const f=fixture();f.window.webContents={};
+  const f=fixture();
   const draft={submissionId:'12345678-1234-1234-1234-123456789abc',content:'尚未保存',html:'<p>尚未保存</p>',images:[]};
   f.store.ensureComposeDraftId=async()=>draft;f.store.readState=async()=>Core.blank();
   let written;f.store.replaceComposeDraftIfMatches=async(expected,value)=>{assert.deepEqual(expected,draft);written=value;return true;};
-  const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents});
+  const recovered=await handlers.get('compose:read-draft')({sender:f.window.webContents,senderFrame:f.window.webContents.mainFrame});
   assert.match(recovered.submissionId,/^\d{14}-[a-f0-9]{16}$/);assert.equal(recovered.content,draft.content);assert.deepEqual(written,recovered);
 });
+
+test('compose router rejects a foreign subframe before dispatching any draft operation',async()=>{const f=fixture(),handler=handlers.get('compose:read-draft');await assert.rejects(async()=>handler({sender:f.window.webContents,senderFrame:{url:f.compose.viewURL}}),/拒绝非新建窗口请求/);});

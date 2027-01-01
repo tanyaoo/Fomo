@@ -1,9 +1,10 @@
 'use strict';
+const Core=require('../dist/core.js');
 const MAX_CHARS=42000;
 const NOTE_CHARS=4000;
 function buildLibraryContext(memos, question=''){
   const active=(Array.isArray(memos)?memos:[]).filter(m=>!m.deleted&&typeof m.content==='string'&&m.content.trim()).sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));
-  const format=m=>`[笔记 ${String(m.id).slice(0,100)}｜${String(m.created||'').slice(0,10)}]\n${m.content.slice(0,NOTE_CHARS)}`;
+  const format=m=>`[笔记 ${String(m.id).slice(0,100)}｜${Core.memoDateLabel(m.created)}]\n${m.content.slice(0,NOTE_CHARS)}`;
   const totalChars=active.reduce((sum,m)=>sum+format(m).length+2,0);
   const complete=totalChars<=MAX_CHARS&&active.every(m=>m.content.length<=NOTE_CHARS);
   let ordered=active;
@@ -20,7 +21,7 @@ function buildLibraryContext(memos, question=''){
     ordered=merged;
   }
   const notes=[];let used=0;
-  for(const memo of ordered){const record=format(memo),remaining=MAX_CHARS-used;if(remaining<100)break;const header=`[笔记 ${String(memo.id).slice(0,100)}｜${String(memo.created||'').slice(0,10)}]\n`;const content=memo.content.slice(0,Math.max(0,Math.min(NOTE_CHARS,remaining-header.length-2)));notes.push({id:String(memo.id),created:String(memo.created||''),content});used+=header.length+content.length+2;}
+  for(const memo of ordered){const record=format(memo),remaining=MAX_CHARS-used;if(remaining<100)break;const header=`[笔记 ${String(memo.id).slice(0,100)}｜${Core.memoDateLabel(memo.created)}]\n`;const content=memo.content.slice(0,Math.max(0,Math.min(NOTE_CHARS,remaining-header.length-2)));notes.push({id:String(memo.id),created:String(memo.created||''),content});used+=header.length+content.length+2;}
   const truncated=!complete||notes.length<active.length;
   return {total:active.length,included:notes.length,truncated,notes};
 }

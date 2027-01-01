@@ -3,6 +3,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const composeURL=pathToFileURL(path.join(__dirname,'../dist/compose.html')).href;
 const {dialog,ipcMain}=require('electron');
+const {trustedWritingHost}=require('./ipc-boundary.cjs');
 const {LocalFiles,distinguish}=require('./local-files.cjs');
 const {fromMarkdown}=require('./writing-markdown.cjs');
 const validateDocument=text=>fromMarkdown(text,{tables:true,local:{key:'validation',links:new Map(),blocks:[]}});
@@ -165,8 +166,8 @@ function createLocalWorkspace({profile,dataDir,canOpen,hosts,newHost}){
   }
   const lastSearch=new WeakMap();
   async function dispatch(event,op,p={}){
-    const win=hosts().find(h=>h.longMode&&h.window&&!h.window.isDestroyed()&&h.window.webContents===event.sender)?.window;
-    if(!win||event.senderFrame!==event.sender.mainFrame||!['fomo://app/note.html',composeURL].includes(event.senderFrame.url.split('?')[0]))throw Error('拒绝外部访问');
+    const win=trustedWritingHost(event,hosts().filter(h=>h.longMode),composeURL)?.window;
+    if(!win)throw Error('拒绝外部访问');
     try{
       const files=await library();
       if(op==='list')lastSearch.set(win,p.seq);

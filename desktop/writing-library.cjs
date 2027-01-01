@@ -19,7 +19,7 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
   let failed=0;
   if(filter==='material-preview'){
     const note=notes.find(m=>m.id===query);if(!note)throw Error('原笔记暂不可用（可能已删除）');
-    return {source:{id:note.id,created:note.created,updated:note.updated,title:documentTitle(note),content:note.content,html:note.html,images:note.images||[]}};
+    return {source:{id:note.id,created:note.created,updated:note.updated,kind:isDocument(note)?'document':'note',title:documentTitle(note),content:note.content,html:note.html,images:note.images||[]}};
   }
   if(filter==='related-materials'||filter==='context-materials'){
     const candidates=notes.filter(m=>!isDocument(m));
@@ -38,12 +38,12 @@ async function listWriting(store,filter,query,limit=60,state=undefined){
     if(!note)throw Error('素材已删除或归入文稿，请刷新后重试');
     return {source:{id:note.id,created:note.created,updated:note.updated,content:note.content.slice(0,1024)}};
   }
-  if(filter==='materials'){
-    rows=notes.filter(m=>!isDocument(m)).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
+  if(filter==='materials'||filter==='agent-materials'){
+    rows=notes.filter(m=>filter==='agent-materials'?String(m.content||'').trim():!isDocument(m)).sort((a,b)=>Date.parse(b.updated||b.created)-Date.parse(a.updated||a.created))
       .map(m=>{
         const title=documentTitle(m),offset=term?m.content.toLocaleLowerCase().indexOf(term):-1;
         const summary=offset>=title.length?m.content.slice(Math.max(0,offset-12),offset+60):m.content.replace(title,'').trim().slice(0,72);
-        return {id:m.id,kind:'note',title,summary,content:m.content,updated:m.updated||m.created};
+        return {id:m.id,kind:isDocument(m)?'document':'note',title,summary,content:m.content,updated:m.updated||m.created};
       });
   }else if(filter==='drafts'){
     const addDraft=async(read,kind,id,file)=>{

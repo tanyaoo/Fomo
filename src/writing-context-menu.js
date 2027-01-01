@@ -106,6 +106,7 @@ const colorMenu=submenu('colorMenu','文字颜色与高亮',{parent:formats,icon
   button(reactions,'reaction','none','移除表情');
   const revise=iconOnly(button(review,'aiSkill','manual','修订'),'修订','edit');
   const utility=row('context-utility-row','文稿操作');
+  const continueAI=button(utility,'writingAction','continueAi','AI 续写');continueAI.title='在光标处生成候选内容';
   const copy=submenu('copyAs','复制',{parent:utility,iconName:'copy'});
   const edit=row('context-edit-row','剪贴板与历史',copy);
   for(const [name,label,key] of [['cut','剪切','X'],['copy','复制','C'],['paste','粘贴','V'],['undo','撤销','Z'],['redo','重做','Y']]){

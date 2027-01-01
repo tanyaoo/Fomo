@@ -132,7 +132,7 @@ export function createReviewRail(element,editor,{onEdit,canEdit,documentKey=()=>
   toggle.hidden=!has;toggle.setAttribute('aria-expanded',String(shown));toggle.setAttribute('aria-label','批注与表情'+(count?' '+count:''));panel.hidden=!shown;
   if(!shown){syncDock(false,260);document.body.classList.remove('writing-review-open');opened=false;return;}
   const style=getComputedStyle(document.body),column=parseFloat(style.getPropertyValue('--writing-column-width'))||680;
-  const width=Math.min(260,Math.max(196,innerWidth-28)),dock=innerWidth>=column+width+64;
+  const ai=document.body.classList.contains('writing-ai-docked-open')?parseFloat(style.getPropertyValue('--writing-ai-space'))||0:0;const width=Math.min(260,Math.max(196,innerWidth-ai-28)),dock=innerWidth>=column+width+ai+64;
   if(!opened){
    const outline=document.querySelector('.writing-outline'),outlineToggle=document.querySelector('.writing-outline-toggle');
    if(outline&&!outline.hidden&&(!dock||innerWidth<column+width+outline.offsetWidth+96))outlineToggle?.click();
@@ -164,7 +164,7 @@ export function createReviewRail(element,editor,{onEdit,canEdit,documentKey=()=>
  }
  toggle.onclick=()=>{open=!open;schedule();if(open&&draft)focusDraft();};dismiss.onclick=()=>{open=false;schedule();};
  const changed=()=>{entriesDirty=true;schedule();};
- element.addEventListener('writing-document-change',changed);document.addEventListener('writing-column-width-changed',schedule);window.addEventListener('resize',schedule);document.addEventListener('scroll',event=>{if(!panel.contains(event.target)){if(panel.dataset.docked==='true')panel.scrollTop=0;schedule();}},true);
+ element.addEventListener('writing-document-change',changed);document.addEventListener('writing-column-width-changed',schedule);document.addEventListener('writing-ai-layout-changed',schedule);window.addEventListener('resize',schedule);document.addEventListener('scroll',event=>{if(!panel.contains(event.target)){if(panel.dataset.docked==='true')panel.scrollTop=0;schedule();}},true);
  const observer=new MutationObserver(schedule);observer.observe(document.body,{attributes:true,attributeFilter:['class']});observer.observe(element,{attributes:true,attributeFilter:['hidden','contenteditable']});const reading=document.querySelector('#noteContent');if(reading)new MutationObserver(changed).observe(reading,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','data-writing-comment','data-writing-comment-body','data-writing-reaction','data-writing-reaction-values']});
  new ResizeObserver(schedule).observe(element);if(reading)new ResizeObserver(schedule).observe(reading);
  schedule();return {panel,toggle};

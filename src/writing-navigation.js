@@ -470,14 +470,14 @@ export function createOutline(element,editor,{enabled,canInsert,editorView,insta
    const style=getComputedStyle(document.body),pref=parseFloat(style.getPropertyValue('--rail-pref'))||264;
    const column=parseFloat(style.getPropertyValue('--writing-column-width'))||680;
    const rail=Math.max(168,Math.min(maxRailWidth(),pref));
-   const review=document.body.classList.contains('writing-review-docked')?parseFloat(style.getPropertyValue('--review-space'))||0:0;return !panel.hidden&&innerWidth>=Math.max(760,rail+column+review+64);
+   const review=document.body.classList.contains('writing-review-docked')?parseFloat(style.getPropertyValue('--review-space'))||0:0;const ai=document.body.classList.contains('writing-ai-docked-open')?parseFloat(style.getPropertyValue('--writing-ai-space'))||0:0;return !panel.hidden&&innerWidth>=Math.max(760,rail+column+review+ai+64);
  };
  function syncRailLayout(){
    const next=docked();
    if(document.body.classList.contains('writing-outline-docked')!==next)document.body.classList.toggle('writing-outline-docked',next);
  }
  window.addEventListener('resize',syncRailLayout);
- document.addEventListener('writing-column-width-changed',syncRailLayout);document.addEventListener('writing-review-layout-changed',syncRailLayout);
+ document.addEventListener('writing-column-width-changed',syncRailLayout);document.addEventListener('writing-review-layout-changed',syncRailLayout);document.addEventListener('writing-ai-layout-changed',syncRailLayout);
  function resizeRail(value,persist=false){
    const px=Math.max(168,Math.min(400,Math.round(value)||264));
    const before=drag?.anchor||position();

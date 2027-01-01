@@ -1,6 +1,6 @@
 {
   "name": "fomo",
-  "version": "1.0.83",
+  "version": "1.0.84",
   "private": true,
   "description": "本地优先的个人卡片笔记桌面应用。",
   "author": "Tyao",
@@ -44,9 +44,19 @@
     "test:exports": "node scripts/test-exports.cjs",
     "pretest:settings": "node scripts/check-env.cjs && node scripts/build-editor.cjs",
     "test:settings": "node scripts/test-settings.cjs",
+    "test:ai-regression": "node scripts/test-ai-regression.cjs",
+    "test:ai-full": "node scripts/test-ai-regression.cjs --full",
+    "test:agent-library-context": "node scripts/test-agent-library-context.cjs",
     "test:agent-chat": "node scripts/test-agent-chat.cjs",
+    "test:ai-chat-drafts": "node scripts/test-ai-chat-drafts.cjs",
+    "test:ai-flomo-flow": "node scripts/test-ai-flomo-flow.cjs",
+    "test:ai-insights": "node scripts/test-ai-insights.cjs",
+    "test:ai-insight-coverage": "node scripts/test-ai-insight-coverage.cjs",
+    "test:ai-providers": "node scripts/test-ai-providers.cjs",
+    "test:chatgpt-auth": "node scripts/test-chatgpt-auth.cjs",
     "test:dialogs": "node scripts/test-dialogs.cjs",
     "test:discovery": "node scripts/test-discovery.cjs",
+    "test:discovery-ai": "node scripts/test-discovery-ai.cjs",
     "pretest:feedback": "node scripts/check-env.cjs && node scripts/build-editor.cjs",
     "test:feedback": "node scripts/test-feedback.cjs",
     "pretest:editor": "node scripts/check-env.cjs && node scripts/build-editor.cjs",
@@ -95,6 +105,17 @@
     "test:typora-autosave": "node scripts/test-typora-autosave.cjs",
     "test:manual-writing": "node scripts/test-manual-writing-save.cjs",
     "test:ux-polish": "node scripts/test-ux-polish.cjs",
+    "test:ux-contract": "node scripts/test-ux-contract.cjs",
+    "test:engineering-standard": "node --test tests/engineering-standard.test.cjs tests/ipc-boundary.test.cjs",
+    "test:ipc-window-boundary": "node scripts/test-ipc-window-boundary.cjs",
+    "test:diagnostics": "node scripts/test-diagnostics.cjs",
+    "test:renderer-recovery": "node scripts/test-renderer-recovery.cjs",
+    "test:global-shortcuts": "node scripts/test-global-shortcuts.cjs",
+    "test:window-geometry": "node scripts/test-window-geometry.cjs",
+    "test:high-dpi": "node scripts/test-high-dpi.cjs",
+    "test:ux-latency": "node scripts/test-ux-latency.cjs",
+    "test:ai-entry-latency": "node scripts/test-ai-entry-latency.cjs",
+    "test:ai-global-zoom": "node scripts/test-ai-global-zoom.cjs",
     "test:writing-images": "node scripts/test-writing-images.cjs",
     "test:ui-detail-upgrade": "node scripts/test-ui-detail-upgrade.cjs",
     "test:accent-theme": "node scripts/test-accent-theme.cjs",
@@ -186,12 +207,24 @@
   },
   "overrides": {
     "app-builder-lib": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.31",
+      "js-yaml": "4.3.3"
     },
     "@electron/universal": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.31"
     },
-    "tar": "8.0.2",
-    "cross-spawn": "7.1.2"
+    "tar": "8.2.3",
+    "cross-spawn": "7.1.2",
+    "electron-updater": {
+      "js-yaml": "4.3.3"
+    },
+    "builder-util": {
+      "js-yaml": "4.3.3"
+    },
+    "dmg-builder": {
+      "js-yaml": "4.3.3"
+    },
+    "@isaacs/nonrecursive-glob-match": "1.1.14",
+    "semver@^7.0.0": "7.8.6"
   }
 }

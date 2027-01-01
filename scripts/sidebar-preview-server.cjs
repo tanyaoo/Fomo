@@ -25,7 +25,7 @@ let previewHtml = '';
 let previewRevision = '';
 let rebuildTimer;
 const cssFiles = ['style.css', 'classic.css', 'reference.css', 'fidelity.css', 'numbers-font.css', 'ui-font.css', 'sidebar.css', 'cards.css', 'share.css'];
-const scriptFiles = ['icons.js', 'classic.js', 'core.js', 'markup.js', 'editor.js', 'interactions.js', 'store.js', 'tag-sidebar.js', 'export.js', 'app.js'];
+const scriptFiles = ['icons.js','ai-reasoning.js', 'classic.js', 'core.js','ai-context.js','ai-insights.js', 'markup.js', 'editor.js', 'interactions.js', 'store.js', 'tag-sidebar.js', 'export.js', 'app.js'];
 
 async function buildPreviewDocument(prefix) {
   const dist = path.join(root, 'dist');

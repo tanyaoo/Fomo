@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),Core=require('../dist/core.js');
+const day='2026-12-30T12:00:00Z',n=(id,content,extra={})=>({id,content,created:day,updated:day,deleted:false,images:[],...extra});
+test('conservative default recommendations reject boilerplate matches but preserve real untagged ideas and explicit links',()=>{const rows=[n('anchor','原始笔记记录：睡眠恢复需要运动习惯'),n('generic','原始笔记内容记录需要检查'),n('similar','运动习惯帮助睡眠恢复，不必依赖标签'),n('direct','不同主题',{references:['anchor']}),n('noise','土壤灌溉与植物')];const matches=Core.recommendMemos(rows,'anchor',{limit:20,minimum:.12,strictContent:true});assert.ok(matches.some(r=>r.memo.id==='similar'));assert.ok(matches.some(r=>r.memo.id==='direct'));assert.ok(!matches.some(r=>r.memo.id==='generic'));assert.ok(!matches.some(r=>r.memo.id==='noise'));const regular=Core.recommendMemos(rows,'anchor',{limit:20,minimum:.12});assert.ok(regular.some(r=>r.memo.id==='generic'));});

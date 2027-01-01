@@ -2,6 +2,7 @@ import {validReaction,reactionValues,openReactionPicker} from './writing-reactio
 import {createReviewRail} from './writing-review-rail.js';
 import {installWritingMention} from './writing-mention.js';
 import {openWritingAI} from './writing-ai.js';
+const updateAiEntryVisibility=()=>{try{document.documentElement.classList.toggle('ai-entries-hidden',localStorage.getItem('fomo-ai-entries-v1')==='off');}catch{}};updateAiEntryVisibility();const visibilityBridge=window.memoNote||window.memoCompose||window.memoDesktop,acceptVisibility=value=>document.documentElement.classList.toggle('ai-entries-hidden',value===false);visibilityBridge?.getAIEntriesVisible?.().then(acceptVisibility).catch(()=>{});visibilityBridge?.onAIEntriesChanged?.(acceptVisibility);window.addEventListener('storage',event=>{if(event.key==='fomo-ai-entries-v1')updateAiEntryVisibility();});window.addEventListener('fomo-ai-visibility',updateAiEntryVisibility);
 import {buildWritingMenu,installMenuNavigation} from './writing-context-menu.js';
 import {installReadingSettings} from './writing-reading-settings.js';
 import {confirmDiscard,chooseUnsavedAction,createSaveFailure} from './writing-feedback.js';
@@ -59,6 +60,9 @@ function referenceLabel(memo){
  return [stamp,preview||'图片笔记'].join(' ');
 }
 const schema=new Schema({nodes:nodes.addToEnd('writing_block',blockSpec).addToEnd('writing_footnote',footnoteSpec).addToEnd('writing_inline_math',inlineMathSpec),marks});
+const safeRevisionMarks=new Set(['strong','em','underline','strike','highlight','writing_color']);
+function uniformRevisionMarks(doc,from,to){if(!doc||!Number.isInteger(from)||!Number.isInteger(to)||from>=to||from<0||to>doc.content.size)return null;const start=doc.resolve(from),end=doc.resolve(to);if(!start.sameParent(end)||start.parent.type!==schema.nodes.paragraph)return null;let common=null,invalid=false;doc.nodesBetween(from,to,node=>{if(node.isText){if(node.marks.some(mark=>!safeRevisionMarks.has(mark.type.name))){invalid=true;return;}if(common===null)common=node.marks;else if(common.length!==node.marks.length||!common.every((mark,i)=>mark.eq(node.marks[i])))invalid=true;}else if(node.isInline)invalid=true;});return invalid||common===null?null:common;}
+
 const highlightPattern=/==(?!\s+==)([^=]+)==(?!\s+==)$/;
 const highlightInputRule=new InputRule(highlightPattern, (state,match,start,end)=>{
   const content=match[1];
@@ -711,15 +715,17 @@ function create(element,options={}){
       if(scroll.scrollTop>0&&scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=2)return headings.length-1;
       return active;
     },
-    applyWritingRevision(value,range,mode){
+    applyWritingRevision(value,range,mode,sources=[]){
       if(!editable||typeof value!=='string'||!value.trim()||value.length>30000)return false;
       this.restoreSelection(range);
-      if(mode==='insert')return this.pasteText(value,range);
-      const {state}=view,selection=state.selection,tr=state.tr;
+      const hasMarkdown=/(?:^|\n)\s*(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|~~~|```|\|.+\|)|\*\*[^*]+\*\*|`[^`]+`/.test(value);
+      if(mode==='insert'&&!hasMarkdown)return this.pasteText(value,range);
+      if(mode==='insert-rich'||mode==='replace-rich'||(mode==='replace'||mode==='insert')&&hasMarkdown){const holder=document.createElement('div');holder.innerHTML=WritingMarkdown.renderAI(value);if(sources.length){const walker=document.createTreeWalker(holder,NodeFilter.SHOW_TEXT),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);for(const node of nodes){if(node.parentElement.closest('a,pre,code'))continue;const text=node.nodeValue,re=/\[(\d{1,2})\]/g,frag=document.createDocumentFragment();let match,last=0,found=false;while((match=re.exec(text))){const source=sources[Number(match[1])-1];if(!source||! /^[a-zA-Z0-9-]{1,100}$/.test(source.id))continue;found=true;frag.append(document.createTextNode(text.slice(last,match.index)));const link=document.createElement('a');link.href='fomo://note/'+source.id;link.dataset.memoId=source.id;link.textContent=match[0];frag.append(link);last=match.index+match[0].length;}if(found){frag.append(document.createTextNode(text.slice(last)));node.replaceWith(frag);}}}const tr=insertHTMLTransaction(holder.innerHTML);if(!pasteFits(tr))return false;view.dispatch(closeHistory(tr).scrollIntoView());view.focus();return true;}
+      const {state}=view,selection=state.selection,tr=state.tr,revisionMarks=mode==='replace'?uniformRevisionMarks(state.doc,selection.from,selection.to):[];if(revisionMarks===null)return false;
       const lines=value.replace(/\r\n?/g,'\n').split('\n');
-      if(lines.length===1)tr.insertText(lines[0],selection.from,selection.to);
+      if(lines.length===1){tr.replaceWith(selection.from,selection.to,schema.text(lines[0],revisionMarks));tr.setSelection(TextSelection.create(tr.doc,selection.from+lines[0].length));}
       else{
-        const blocks=lines.map(line=>schema.nodes.paragraph.create(null,line?schema.text(line):null));
+        const blocks=lines.map(line=>schema.nodes.paragraph.create(null,line?schema.text(line,revisionMarks):null));
         tr.replaceSelection(new Slice(Fragment.fromArray(blocks),1,1));
       }
       const ok=commitStructure(tr);if(ok)view.focus();return ok;
@@ -1169,22 +1175,28 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     if(!aiBridge?.writingAIInfo)return;if(skillRequest){if(force)skillRequest.finally(()=>refreshCustomSkills(true));return;}if(!force&&Date.now()-skillRefreshAt<30000)return;
     skillRefreshAt=Date.now();skillRequest=aiBridge.writingAIInfo().then(state=>{customSkillCache=(state.skills||[]).filter(skill=>skill.custom);}).catch(()=>{}).finally(()=>skillRequest=null);
   }
+  const writingAIEntry=document.createElement('button');writingAIEntry.type='button';writingAIEntry.id='writingAIDockToggle';writingAIEntry.className='writing-ai-dock-toggle';writingAIEntry.setAttribute('aria-label','打开 Fomo AI 侧栏');writingAIEntry.title='打开 Fomo AI 侧栏';writingAIEntry.innerHTML=window.memoIcons.sparkles;writingAIEntry.onpointerdown=e=>e.preventDefault();writingAIEntry.onclick=()=>{const existing=document.querySelector('.writing-ai-dock[open]');if(existing){existing.requestWritingAIClose?.();return;}launchAI('ask',false,false,true);};document.body.append(writingAIEntry);function syncWritingAIEntry(){const long=document.body.classList.contains('long-writing'),visible=!document.documentElement.classList.contains('ai-entries-hidden')&&!!aiBridge?.writingAIInfo;writingAIEntry.hidden=!long||!visible;writingAIEntry.disabled=!enabled();writingAIEntry.setAttribute('aria-expanded',String(!!document.querySelector('.writing-ai-dock[open]')));if(!long||!visible){const open=document.querySelector('.writing-ai-dock[open]');if(open)open.requestWritingAIClose?.();}}const writingAIEntryObserver=new MutationObserver(syncWritingAIEntry);writingAIEntryObserver.observe(document.body,{attributes:true,attributeFilter:['class']});writingAIEntryObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class']});writingAIEntryObserver.observe(element,{attributes:true,attributeFilter:['hidden','contenteditable']});syncWritingAIEntry();
   function renderCustomSkills(){
     customSkills.replaceChildren();
     for(const skill of customSkillCache){
       const button=document.createElement('button');button.type='button';button.dataset.aiSkill=skill.id;button.textContent=skill.name;button.title=skill.name;customSkills.append(button);
     }
   }
-  function launchAI(initialSkill,manage=false){
+  let writingChatSession=null;const writingChatSessions=new Map();element.cancelWritingAIChatClose=()=>{for(const session of writingChatSessions.values())session.cancelArchiveClose?.();};element.flushWritingAIChat=async()=>{for(const session of writingChatSessions.values())if(session.flushArchive&&!await session.flushArchive()){element.cancelWritingAIChatClose();return false;}return true;};
+  function launchAI(initialSkill,manage=false,insertion=false,dock=false){if(document.documentElement.classList.contains('ai-entries-hidden')||!enabled())return;const previous=document.querySelector('.writing-ai-dock[open]');if(previous){if(!previous.requestWritingAIClose?.(false,true))return;dock=true;}
     if(!aiBridge?.writingAIInfo)return;
-    const original=editor.captureFileState().doc,initialSelection=editor.getSelection(),text=editor.selectedText(),html=editor.selectedHTML(),from=Math.min(initialSelection.anchor,initialSelection.head),to=Math.max(initialSelection.anchor,initialSelection.head),key=documentKey();
-    if(!manage&&!text.trim())return;
-    const canReplace=!/data-image-index|data-writing-inline-math|data-writing-footnote|data-writing-comment|data-writing-reaction|data-memo-id|data-writing-block|<table/i.test(html);
+    const original=editor.captureFileState().doc,initialSelection=editor.getSelection(),text=editor.selectedText(),from=Math.min(initialSelection.anchor,initialSelection.head),to=Math.max(initialSelection.anchor,initialSelection.head),key=documentKey();
+    if(!manage&&!insertion&&!text.trim()&&!dock)return;const wholeDocument=dock&&!text.trim()&&!manage;if(wholeDocument)insertion=true;
+    const originalHTML=wholeDocument?editor.getHTML():null,protectedFull=wholeDocument&&/<img\b|data-writing-(?:comment|reaction|block|footnote)|data-memo-id=|fomo:\/\/note\//i.test(originalHTML);
+    const canReplace=wholeDocument?!protectedFull:!insertion&&uniformRevisionMarks(original,from,to)!==null;
+    const context=wholeDocument?(canReplace?WritingMarkdown.toMarkdown(originalHTML,{content:original.textBetween(0,original.content.size,'\n','')}):original.textBetween(0,original.content.size,'\n','')).trim():insertion?original.textBetween(Math.max(0,from-1200),from,'\n','').trim():text;
+    const chatKey=element.writingFiles?.active?null:key;if(dock&&(!chatKey||!writingChatSession||writingChatSession.key!==chatKey)){writingChatSession=(chatKey&&writingChatSessions.get(chatKey))||{key:chatKey,turns:[],draft:'',archives:[]};if(chatKey)writingChatSessions.set(chatKey,writingChatSession);}
     hide();
-    openWritingAI({bridge:aiBridge,text,initialSkill,manage,canReplace,copy:value=>onCopyAs?.({text:value}),onClose:()=>{editor.focus();refreshCustomSkills(true);},anchor:()=>editor.selectionRect()||editor.caretRect(),apply:(value,mode)=>{
-      if(!value.trim()||editor.captureFileState().doc!==original||documentKey()!==key||!enabled()||mode==='replace'&&!canReplace)return false;
-      const selection=mode==='insert'?{anchor:to,head:to}:{anchor:from,head:to};
-      const ok=editor.applyWritingRevision(value,selection,mode);if(ok)onFormat();return ok;
+    openWritingAI({bridge:aiBridge,text:context,initialSkill,manage,canReplace,insertion,wholeDocument,dock,chatSession:dock?writingChatSession:null,documentCurrent:()=>documentKey()===key&&enabled()&&(!element.writingFiles?.active||editor.captureFileState().doc===original),contextCurrent:()=>editor.captureFileState().doc===original&&documentKey()===key&&enabled(),dockContext:wholeDocument?'当前文稿':insertion?'光标前文':'当前选区',onRefresh:()=>launchAI('ask',false,false,true),materialIds:element.writingFiles?.active?[]:getMaterialIds(),copy:value=>onCopyAs?.({text:value}),onClose:()=>{editor.focus();refreshCustomSkills(true);syncWritingAIEntry();},anchor:()=>editor.selectionRect()||editor.caretRect(),apply:(value,mode,sources)=>{
+      if(!value.trim()||editor.captureFileState().doc!==original||documentKey()!==key||!enabled()||mode.startsWith('replace')&&!canReplace)return false;
+      const replacingWhole=wholeDocument&&mode.startsWith('replace');if(replacingWhole){const before=window.MemoCore.tagsOf(original.textBetween(0,original.content.size,'\n','')),after=window.MemoCore.tagsOf(value);if(before.some(t=>!after.includes(t))||after.some(t=>!before.includes(t)))return false;}
+      const selection=mode.startsWith('insert')?{anchor:to,head:to}:replacingWhole?{anchor:1,head:Math.max(1,original.content.size-1)}:{anchor:from,head:to};
+      const ok=editor.applyWritingRevision(value,selection,replacingWhole?'replace-rich':mode,sources);if(ok)onFormat();return ok;
     }});
   }
   const menuScrollers=[element,element.closest('.note-window-content')].filter(Boolean);
@@ -1209,7 +1221,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     menu.querySelector('.context-ai-group').hidden=!selected;
     renderCustomSkills();refreshCustomSkills();
     for(const b of menu.querySelectorAll('[data-ai-skill]'))b.disabled=!aiBridge?.writingAIInfo||!selected;
-    for(const manage of menu.querySelectorAll('[data-writing-action=manageAiSkills]'))manage.disabled=!aiBridge?.writingAIInfo;
+    for(const manage of menu.querySelectorAll('[data-writing-action=manageAiSkills],[data-writing-action=continueAi]'))manage.disabled=!aiBridge?.writingAIInfo;
     const reaction=menu.querySelector('[data-writing-action=reactionMenu]'),currentReactions=editor.getWritingReactions(),currentReaction=currentReactions[0];if(reaction)reaction.disabled=anchor===head&&!currentReaction;
     for(const b of menu.querySelectorAll('button[data-reaction]'))b.setAttribute('aria-pressed',String(currentReactions.includes(b.dataset.reaction)));
     const comment=menu.querySelector('[data-writing-action=comment]'),existingComment=editor.getWritingComment();if(comment){comment.disabled=anchor===head&&!existingComment;comment.querySelector('.context-menu-label').textContent=existingComment?'编辑批注':'批注';}menu.querySelector('.context-review-row').hidden=!selected&&!existingComment&&!currentReaction;
@@ -1270,6 +1282,7 @@ function createFormatMenu(element,editor,{menu,enabled=()=>true,onOpen=()=>{},on
     if(reaction){editor.setWritingReaction(reaction);hide();onFormat();return;}
     if(writingAction==='moreReactions'){const original=editor.captureFileState().doc,selection=editor.getSelection(),anchor=editor.selectionRect()||editor.caretRect();hide();openReactionPicker({anchor,onPick:value=>{if(editor.captureFileState().doc!==original)return;editor.restoreSelection(selection);editor.setWritingReaction(value);onFormat();},onClose:()=>editor.focus()});return;}
     if(aiSkill){launchAI(aiSkill);return;}
+    if(writingAction==='continueAi'){launchAI('continue',false,true);return;}
     if(writingAction==='manageAiSkills'){launchAI('ask',true);return;}
     if(writingAction==='comment'){hide();editor.openWritingComment();return;}
     if(colorKind){editor.setWritingColor(colorKind,writingColor);hide();onFormat();editor.focus();return;}

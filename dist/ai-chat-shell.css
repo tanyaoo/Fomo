@@ -1,0 +1,707 @@
+/* Unified conversation frame. Only adapter-specific context and delivery controls differ. */
+body.fomo-shell .fomo-chat-shell{--chat-space:var(--ui-space-12);--chat-paper:var(--tonal-popover,var(--surface));--chat-ink:var(--text);--chat-meta:var(--fomo-meta-ink,var(--muted));}
+body.fomo-shell .fomo-chat-shell .fomo-chat-head{flex:0 0 auto;min-height:var(--ui-header);border-bottom:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-body{flex:1 1 0;min-height:0;overscroll-behavior:contain}
+body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-body:not([hidden]){flex:1 1 0;min-height:0;display:flex;flex-direction:column;}
+body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-notice{margin:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-welcome{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:0;margin:0;padding:var(--ui-space-8) 0 var(--ui-space-12);min-height:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-welcome[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-shell .fomo-chat-welcome h3{font-size:var(--ui-font-title);line-height:var(--ui-line-control);font-weight:var(--ui-weight-title);letter-spacing:-.25px;color:var(--chat-ink);margin:0 0 var(--ui-space-8)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-welcome>p{font-size:var(--ui-font-label);line-height:var(--ui-line-body);color:var(--chat-meta);margin:0 0 var(--ui-space-12);max-width:none}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestions{display:flex;flex-direction:column;gap:2px;align-items:stretch;margin:0;max-width:none;width:100%}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestions>button{display:flex;align-items:center;justify-content:flex-start;gap:var(--ui-space-8);min-height:var(--ui-hit-field);padding:5px 2px;text-align:left;font-size:var(--ui-font-label);line-height:var(--ui-line-control);font-weight:400;background:transparent;border:0;color:var(--chat-ink);border-radius:var(--ui-radius-control);white-space:normal}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestions>button::after{display:none}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestions>button:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestion-icon{display:grid;place-items:center;flex:0 0 var(--ui-icon);color:var(--chat-meta)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-suggestion-icon svg{width:var(--ui-icon);height:var(--ui-icon)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message{display:flex;flex-direction:column;align-items:stretch;min-width:0;margin:0 0 var(--ui-space-12);font-size:var(--ui-font-body);line-height:var(--ui-line-reading);overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message.user{align-items:flex-end}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message.user .fomo-chat-message-content{max-width:94%;white-space:pre-wrap;background:var(--tonal-inset);padding:10px 12px;border-radius:var(--ui-radius-panel) var(--ui-radius-panel) var(--ui-space-4) var(--ui-radius-panel)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message.assistant .fomo-chat-message-content{color:var(--chat-ink)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-composer{background:var(--chat-paper);border-color:var(--tonal-divider);border-radius:var(--ui-radius-panel);box-shadow:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-composer{margin-block-end:var(--ui-space-12)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-composer:has(#agentInput:focus),body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-input-shell:has([data-ai-prompt]:focus){border-color:var(--chat-meta);box-shadow:none}
+@container(max-width:239px){body.fomo-shell #agentPanel.fomo-chat-shell .agent-composer{margin-block-end:var(--ui-space-8)}}
+@media(max-height:460px){body.fomo-shell #agentPanel.fomo-chat-shell .agent-composer{margin-block-end:var(--ui-space-8)}}
+body.fomo-shell .fomo-chat-shell .fomo-chat-notice{font-size:var(--ui-font-footnote);line-height:var(--ui-line-control);color:var(--chat-meta);text-align:center;flex:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-welcome{padding:8px 0 12px}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-suggestion-caption{display:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-welcome{margin:0;padding:8px 0 12px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-body{padding:8px 0 0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts{border:0;padding:0;display:flex;flex-wrap:wrap}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts details{border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control);padding:2px 6px;max-width:100%;background:transparent}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts details[open]{width:100%}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-prompt]{height:54px;min-height:46px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-label{margin:0;min-width:0;flex:0 1 auto}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-label>span:first-child{display:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-trigger{font-size:var(--ui-font-meta);max-width:108px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px;padding-top:4px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-model-row{flex:1 1 72px;min-width:0;margin:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-actions{flex:0 0 auto;margin:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-generate]{min-width:28px;width:28px;height:28px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:var(--ui-font-section)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-generate][disabled]{background:var(--tonal-inset);color:var(--chat-meta)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-result-tools]{margin:0;padding:6px 8px;background:var(--tonal-inset);border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-rendered]{max-height:none;overflow:visible;white-space:normal}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-result-actions{justify-content:flex-start;padding:6px 0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-turn-context{font-size:var(--ui-font-meta);color:var(--chat-meta);margin:-5px 0 9px}
+@media(max-height:480px){body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-body{flex:1 1 0;margin-top:0}body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-notice{margin-bottom:0}}
+
+body.fomo-shell .fomo-chat-shell .fomo-chat-brand{width:19px;height:19px;object-fit:cover;object-position:left;flex:none;display:block;border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-title{gap:6px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head{display:flex;align-items:center;gap:4px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head strong{margin-right:auto}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head button{width:28px;height:28px;min-width:28px;padding:0;border-radius:var(--ui-radius-control);font-size:var(--ui-font-section);background:transparent;color:var(--chat-meta)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head button:hover{background:var(--tonal-inset)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-context-toggle{border:0;background:transparent;color:var(--chat-meta);font-size:var(--ui-font-meta);padding:2px 6px;min-height:24px;border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-context-toggle:hover{background:var(--tonal-inset)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts details:has(+.fomo-chat-context-toggle){flex:0 1 auto}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts{gap:3px}
+
+/* Shared quick-action rows form one compact, centered task group with the welcome title. */
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-quick-actions>button,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-quick>button{justify-content:flex-start;gap:var(--ui-space-8);text-align:left;min-height:var(--ui-hit-action);padding:var(--ui-space-4) var(--ui-space-8)}
+@media(max-height:460px){body.fomo-shell #agentPanel.fomo-chat-shell .agent-quick-actions>button,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-quick>button{min-height:var(--ui-hit-field)}}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-quick-actions>button>span:last-child,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-quick>button>span:last-child{flex:1;text-align:left}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-history-toggle{flex:1;min-width:0;width:auto;height:28px;font-size:var(--ui-font-label);font-weight:var(--ui-weight-title);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--chat-ink);padding-inline:4px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-model-row{display:flex;justify-content:flex-end}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-model-row [data-ai-model-name]{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;min-width:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-skill-label{flex:none}
+body.fomo-shell .writing-ai-model-effort{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px;font-size:var(--ui-font-meta)}
+body.fomo-shell .writing-ai-model-effort[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-writing-history{position:fixed;inset:auto;width:230px;max-width:calc(100vw - 16px);max-height:280px;overflow:auto;margin:0;padding:8px;box-sizing:border-box;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);background:var(--tonal-popover);color:var(--text);box-shadow:var(--tonal-popover-shadow,0 9px 25px #0002);font-size:var(--ui-font-label)}
+body.fomo-shell .fomo-chat-writing-history p{color:var(--fomo-meta-ink,var(--muted));padding:4px 6px;margin:0;font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-chat-writing-history button{display:block;width:100%;min-height:var(--ui-hit-action);text-align:left;padding:var(--ui-space-8);background:transparent;color:var(--text);border:0;border-radius:var(--ui-radius-control);font-size:var(--ui-font-label);line-height:var(--ui-line-control);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell .fomo-chat-writing-history button:hover{background:var(--tonal-inset)}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head{flex-wrap:nowrap}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-model-row [data-ai-model-name]{background:transparent;border:0;box-shadow:none;padding-inline:5px;font-size:var(--ui-font-meta)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-model-row [data-ai-model-name]:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:1px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-history-toggle{min-width:0}
+@media(max-width:620px){body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head{gap:2px}body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head button:not(.fomo-chat-history-toggle){width:22px;min-width:22px;height:26px}body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-brand{width:17px;height:17px}}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentScopeChip{width:auto;min-width:0;max-width:104px;padding-inline:4px;color:var(--chat-meta);font-size:var(--ui-font-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-scope-row #agentLibraryToggle{min-height:28px;border:0;border-radius:var(--ui-radius-control);background:var(--tonal-inset);color:var(--text);padding-inline:8px;font-size:var(--ui-font-meta);width:auto}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-scope-row #agentLibraryToggle[aria-pressed=true]{background:var(--accent-tag-fill);color:var(--accent-tag-base-ink)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate{min-width:0;flex:none;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);overflow:hidden;background:var(--tonal-card);margin:4px 0 16px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate[hidden]{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate>header{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-8);padding:var(--ui-space-8) var(--ui-space-12);background:transparent;border-bottom:1px solid var(--tonal-divider);font-size:var(--ui-font-label)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate>header span{color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate [data-ai-rendered]{padding:var(--ui-space-12);min-height:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate [data-ai-result-tools]{margin:0;background:transparent;padding:3px 8px 0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-candidate .writing-ai-result-actions{padding:var(--ui-space-8);margin:0;border-top:1px solid var(--tonal-divider)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell[data-chat-permission=readonly] .fomo-chat-candidate :is([data-ai-replace],[data-ai-insert],[data-ai-rich-insert]){display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-previous-candidate{padding:9px 10px;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-previous-candidate>small{font-size:var(--ui-font-meta);color:var(--chat-meta);margin-bottom:5px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-previous-candidate>button{align-self:flex-start;padding:4px 7px;background:transparent;color:var(--chat-meta);border-radius:var(--ui-radius-control);font-size:var(--ui-font-meta);border:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-previous-candidate>button:hover{background:var(--tonal-inset)}
+
+body.fomo-shell .fomo-chat-writing-history .fomo-chat-history-row{display:flex;align-items:center;gap:2px}
+body.fomo-shell.long-writing .writing-ai-dialog .fomo-chat-writing-history .fomo-chat-history-row>button:first-child{flex:1;min-width:0;min-height:var(--ui-hit-action);padding:var(--ui-space-4) var(--ui-space-8);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+body.fomo-shell .fomo-chat-writing-history .fomo-chat-history-row .fomo-chat-history-delete{width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);height:var(--ui-hit-icon);min-height:var(--ui-hit-icon);flex:none;text-align:center;color:var(--fomo-meta-ink,var(--muted));padding:0;font-size:var(--ui-font-title);line-height:1}
+body.fomo-shell .fomo-chat-writing-history .fomo-chat-history-row .fomo-chat-history-delete:hover{color:var(--fomo-status-error);background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-writing-history .fomo-chat-history-row button:focus-visible{outline:2px solid var(--fomo-meta-ink);outline-offset:-2px}
+@container(max-width:239px){body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-welcome h3{font-size:var(--ui-font-section)}}
+
+@container(max-width:300px){body.fomo-shell #agentPanel.fomo-chat-shell .agent-title .fomo-chat-brand{display:none}}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover{position:absolute;bottom:auto;left:8px;right:8px;width:auto;max-width:calc(100% - 16px);z-index:12;margin:0;padding:9px;min-width:0;overflow:auto;box-sizing:border-box;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);background:var(--tonal-popover);box-shadow:var(--tonal-popover-shadow,0 8px 20px #0002)}
+body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover #agentLibraryToggle{grid-column:1/-1;justify-self:start}
+body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover[hidden]{display:none!important}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-streaming .fomo-chat-message-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:var(--ui-line-reading)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-streaming[hidden],body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-interrupted[hidden]{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-interrupted{margin-top:var(--ui-space-8);min-width:0;flex:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-card{padding:var(--ui-space-12);border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);color:var(--chat-ink);font-size:var(--ui-font-body);line-height:var(--ui-line-reading)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-card>small{font-size:var(--ui-font-meta);font-weight:var(--ui-weight-label);color:var(--chat-meta)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--ui-space-8) 0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-4)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-actions button{border:0;background:transparent;color:var(--chat-meta);font-size:var(--ui-font-meta);min-height:var(--ui-hit-icon);padding:3px var(--ui-space-8);border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-actions button:hover{background:var(--tonal-inset)}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-generate][hidden],body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-cancel][hidden]{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-cancel]{display:grid;place-items:center;width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);height:var(--ui-hit-icon);padding:0;border-radius:50%;font-size:var(--ui-font-meta);color:var(--chat-paper);background:var(--chat-ink);border:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-cancel]:hover{opacity:.85}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-actions:has([data-ai-cancel]:not([hidden])){margin-inline-start:auto}
+
+/* Claudian reference: transcript first, session navigation and input at the bottom. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-head{flex:0 0 auto;height:auto;min-height:var(--ui-hit-icon);padding-block:var(--ui-space-4)}
+body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-welcome{margin:auto 0;align-items:center;text-align:center;padding:var(--ui-space-16) var(--ui-space-8)}
+body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-welcome>p{max-width:260px}
+body.fomo-shell .fomo-chat-shell.fomo-chat-empty .fomo-chat-suggestions{max-width:250px}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message.user{align-items:stretch}
+body.fomo-shell .fomo-chat-shell .fomo-chat-message.user .fomo-chat-message-content{max-width:100%;border-radius:var(--ui-radius-panel)}
+body.fomo-shell #agentPanel.fomo-chat-shell .ai-find-message.user .ai-find-bubble{width:100%;max-width:100%;box-sizing:border-box;border-radius:var(--ui-radius-panel)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-head-menu{top:calc(100% + var(--ui-space-4));bottom:auto;max-height:min(60vh,400px);overflow:auto}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-title{min-width:0;overflow:hidden}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentThreadTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-title .fomo-chat-brand,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-brand{display:block}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>.agent-tool-spacer{order:3}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentProviderSetup{order:-2;text-align:left}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentScopeChip{order:4}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentStop,body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentSend{order:5}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentStop{margin-inline-start:auto}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer{justify-content:flex-start;text-align:left}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-model-row{order:-2;justify-content:flex-start}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-disclosure{text-align:left}
+
+body.fomo-shell .fomo-chat-shell .fomo-chat-message,body.fomo-shell #agentPanel.fomo-chat-shell .ai-find-message.user .ai-find-bubble,body.fomo-shell #agentPanel.fomo-chat-shell .ai-find-message:not(.user) .ai-find-answer{font-size:calc(var(--ui-font-body) * var(--chat-text-scale,1))}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>button:is(#agentMention,#agentSkill,#agentImagePick) svg{width:var(--ui-icon);height:var(--ui-icon);fill:none;stroke:currentColor;stroke-width:1.5}
+
+body.fomo-shell .fomo-chat-shell .fomo-chat-permission{order:4;display:grid;place-items:center;width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);height:var(--ui-hit-icon);border:0;background:transparent;color:var(--chat-meta);padding:0;border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-permission:hover,body.fomo-shell .fomo-chat-shell .fomo-chat-permission[aria-expanded=true]{background:var(--tonal-inset);color:var(--chat-ink)}
+body.fomo-shell .fomo-chat-permission svg{width:var(--ui-icon);height:var(--ui-icon)}
+body.fomo-shell .fomo-chat-permission[data-permission=readonly] svg path:last-child{display:none}
+body.fomo-shell .fomo-chat-permission-menu{position:fixed;inset:auto;margin:0;width:220px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:var(--ui-space-4);background:var(--tonal-popover);color:var(--text);border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);box-shadow:var(--tonal-popover-shadow);box-sizing:border-box}
+body.fomo-shell .fomo-chat-permission-menu>button{display:grid;grid-template-columns:minmax(0,1fr) 12px;column-gap:var(--ui-space-8);row-gap:var(--ui-space-2);align-items:start;width:100%;min-height:var(--ui-hit-action);border:0;background:transparent;text-align:left;padding:var(--ui-space-8);border-radius:var(--ui-radius-control);color:var(--text)}
+body.fomo-shell .fomo-chat-permission-menu>button strong{grid-column:1;grid-row:1;line-height:var(--ui-line-control)}
+body.fomo-shell .fomo-chat-permission-menu>button small{grid-column:1/-1;grid-row:2;line-height:var(--ui-line-body)}
+body.fomo-shell .fomo-chat-permission-menu>button[aria-checked=true]::after{content:"";grid-column:2;grid-row:1;justify-self:center;width:5px;height:9px;margin-top:2px;border-right:1.5px solid var(--fomo-status-success);border-bottom:1.5px solid var(--fomo-status-success);transform:rotate(45deg)}
+body.fomo-shell .fomo-chat-permission-menu>button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:-2px}
+body.fomo-shell .fomo-chat-permission-menu>button:is(:hover,[aria-checked=true]){background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-permission-menu>button strong{display:block;font-size:var(--ui-font-label);font-weight:var(--ui-weight-label)}
+body.fomo-shell .fomo-chat-permission-menu>button small{display:block;font-size:var(--ui-font-meta);color:var(--fomo-meta-ink)}
+body.fomo-shell .fomo-chat-shell[data-chat-permission=readonly] .fomo-chat-write-action{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-actions{order:5}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools .fomo-chat-permission svg{fill:none;stroke:currentColor;stroke-width:1.5}
+body.fomo-shell #agentPanel.fomo-chat-shell.fomo-chat-empty .agent-welcome{margin:auto 0;text-align:center;align-items:center;justify-content:flex-start;flex-shrink:0}
+body.fomo-shell #agentPanel.fomo-chat-shell.fomo-chat-empty .agent-welcome h3{text-align:center}
+
+/* Notion-inspired compact top conversation bar; preserve the Claudian composer. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-head{min-height:var(--ui-header);height:var(--ui-header);padding-block:var(--ui-space-4)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-title #agentHistory{flex:1 1 auto;min-width:0;text-align:left}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentThreadTitle{display:block;max-width:none;min-width:0;flex:0 1 auto;color:var(--chat-ink);font-size:var(--ui-font-label);font-weight:var(--ui-weight-label)}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentThreadTitle:empty::before{content:'新的 AI 对话'}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentHistory #agentNameText[hidden]{display:none!important}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-title .fomo-chat-brand,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-brand{width:var(--ui-icon);height:var(--ui-icon);flex:none}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentPopout{width:100%;height:auto;text-align:left;justify-content:flex-start;display:flex}
+@container(max-width:239px){body.fomo-shell #agentPanel.fomo-chat-shell #agentThreadTitle{font-size:var(--ui-font-meta)}}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-head-actions>button:is(#agentNew,#agentClose) svg,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head button svg{fill:none;stroke:currentColor;stroke-width:1.5;width:var(--ui-icon);height:var(--ui-icon)}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell.fomo-chat-empty .writing-ai-dock-welcome{margin:auto 0;flex-shrink:0;justify-content:flex-start}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-history-toggle:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:1px}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-head .fomo-chat-history-toggle{flex:0 1 auto;max-width:100%;margin-right:auto;font-weight:var(--ui-weight-label)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .fomo-chat-permission svg{fill:none;stroke:currentColor;stroke-width:1.5}
+
+/* Shared composer tool grammar and transient writing attachments. */
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-model-row{flex:1 1 60px;min-width:0;justify-content:flex-start}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-attachment-icon,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-trigger{display:grid;place-items:center;width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);height:var(--ui-hit-icon);padding:0;border:0;background:transparent;color:var(--chat-meta);border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell :is(.fomo-chat-attachment-icon,.writing-ai-skill-trigger):hover{background:var(--tonal-inset);color:var(--chat-ink)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell :is(.fomo-chat-attachment-icon,.writing-ai-skill-trigger) svg{width:var(--ui-icon);height:var(--ui-icon);fill:none;stroke:currentColor}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-trigger .writing-ai-select-arrow{display:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-skill-trigger[data-active-skill=true]{background:var(--tonal-inset);color:var(--chat-ink)}
+body.fomo-shell .fomo-writing-attachments{display:flex;flex-wrap:wrap;gap:var(--ui-space-4);padding-block:var(--ui-space-4)}
+body.fomo-shell .fomo-writing-attachments[hidden]{display:none}
+body.fomo-shell .fomo-writing-attachments .agent-image-preview{position:relative;flex:none;width:44px;height:44px}
+body.fomo-shell .fomo-writing-attachments .agent-image-preview img{width:100%;height:100%;object-fit:cover;border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-writing-attachments .agent-image-preview button{position:absolute;top:0;right:0;width:20px;height:20px;padding:0}
+body.fomo-shell .fomo-writing-attachments small{width:100%;color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-writing-attachments .fomo-writing-note-chip{min-width:0;max-width:100%;padding:var(--ui-space-4);font-size:var(--ui-font-meta);background:var(--tonal-inset);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-writing-note-chip pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:100px;overflow:auto;font:inherit}
+body.fomo-shell .fomo-writing-mention-menu{max-height:min(310px,65vh);overflow:auto}
+body.fomo-shell .fomo-writing-mention-menu input{width:100%;min-width:0;box-sizing:border-box;margin-bottom:var(--ui-space-4)}
+body.fomo-shell #agentPanel.fomo-chat-shell :is(#agentNoteSearch,#agentSkillSearch,#agentHistorySearch),body.fomo-shell .fomo-writing-mention-menu input{box-sizing:border-box;width:100%;min-width:0;min-height:var(--ui-hit-field);padding:var(--ui-space-4) var(--ui-space-8);border:1px solid transparent;border-radius:var(--ui-radius-control);background:var(--tonal-inset);color:var(--text);font-size:var(--ui-font-label);line-height:var(--ui-line-control);box-shadow:none}
+body.fomo-shell #agentPanel.fomo-chat-shell :is(#agentNoteSearch,#agentSkillSearch,#agentHistorySearch):focus,body.fomo-shell.long-writing .fomo-writing-mention-menu input:focus{outline:2px solid var(--fomo-meta-ink);outline-offset:-2px;border-color:transparent;box-shadow:none!important}
+body.fomo-shell .fomo-writing-mention-results button strong,body.fomo-shell .fomo-writing-mention-results button small{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:var(--ui-font-meta);line-height:var(--ui-line-control)}
+body.fomo-shell .fomo-writing-mention-results button small{color:var(--fomo-meta-ink)}
+
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-4);padding-block:var(--ui-space-4)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer #agentScopeChip{background:transparent;border:0;color:var(--chat-meta);font-size:var(--ui-font-meta);padding:var(--ui-space-4);border-radius:var(--ui-radius-control);text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer #agentScopeChip:hover{background:var(--tonal-inset)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer .agent-data-notice{flex:1 1 100px;min-width:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-context-info{flex:0 1 auto;max-height:34%;min-height:0;overflow:auto;margin-top:var(--ui-space-4);scrollbar-width:thin}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-model-row [data-ai-model-name]{text-align:left;margin-right:auto}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-skill-trigger{max-width:var(--ui-hit-icon)}
+
+body.fomo-shell .fomo-profile-menu:empty{display:none}
+body.fomo-shell .fomo-profile-menu{padding-block:var(--ui-space-4);border-bottom:1px solid var(--tonal-divider);max-height:132px;overflow:auto}
+body.fomo-shell .fomo-profile-menu-label{display:block;color:var(--fomo-meta-ink);font-size:var(--ui-font-meta);padding:var(--ui-space-4)}
+body.fomo-shell .fomo-profile-menu .fomo-profile-choice{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:var(--ui-hit-field);height:auto;padding:var(--ui-space-4);text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:var(--ui-radius-control);background:transparent;color:var(--text)}
+body.fomo-shell .fomo-profile-menu .fomo-profile-choice:is(:hover,[aria-pressed=true]){background:var(--tonal-inset)}
+body.fomo-shell .fomo-profile-menu .fomo-profile-choice:disabled{opacity:.65;cursor:default}
+body.fomo-shell .fomo-profile-menu .fomo-profile-choice strong{font-size:var(--ui-font-label);font-weight:var(--ui-weight-label)}
+body.fomo-shell .fomo-profile-menu .fomo-profile-choice small{color:var(--fomo-meta-ink);font-size:var(--ui-font-meta)}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-writing-jump-latest{align-self:center;flex:none;border:0;background:var(--tonal-inset);color:var(--chat-meta);font-size:var(--ui-font-meta);padding:var(--ui-space-4) var(--ui-space-8);border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-writing-jump-latest[hidden]{display:none!important}
+
+body.fomo-shell #agentPanel .fomo-chat-provider-row,body.fomo-shell .writing-ai-model-menu .fomo-chat-provider-row{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-8);padding:var(--ui-space-4);font-size:var(--ui-font-meta);color:var(--fomo-meta-ink)}
+body.fomo-shell .fomo-chat-provider-row select{min-width:0;max-width:72%;font-size:var(--ui-font-label)}
+
+body.fomo-shell .fomo-chat-provider-row select{background:var(--tonal-inset);color:var(--text);border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control);padding:3px var(--ui-space-4);min-height:var(--ui-hit-icon)}
+
+/* A narrow dock must wrap the provider field as a unit, not break its label into vertical text. */
+body.fomo-shell #agentPanel .fomo-chat-provider-row,body.fomo-shell .writing-ai-model-menu .fomo-chat-provider-row{flex-wrap:wrap;column-gap:var(--ui-space-8);row-gap:var(--ui-space-4)}
+body.fomo-shell .fomo-chat-provider-row label{flex:0 0 auto;white-space:nowrap}
+body.fomo-shell .fomo-chat-provider-row select{flex:1 1 112px;max-width:100%;text-overflow:ellipsis}
+
+/* Compact, labelled response actions are identical in the main and writing chat. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action{position:relative;display:inline-grid;place-items:center;inline-size:var(--ui-hit-icon,28px);min-inline-size:var(--ui-hit-icon,28px);block-size:var(--ui-hit-icon,28px);min-block-size:var(--ui-hit-icon,28px);padding:0!important;border:0;background:transparent;border-radius:var(--ui-radius-control,6px);color:var(--chat-meta);cursor:pointer;box-sizing:border-box;flex:none}
+body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action:hover,body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action:focus-visible{background:var(--tonal-inset);color:var(--text)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action[disabled]{opacity:.45;cursor:default}
+body.fomo-shell .fomo-chat-action-glyph{display:grid;place-items:center;pointer-events:none}
+body.fomo-shell .fomo-chat-action-glyph svg{width:16px;height:16px}
+body.fomo-shell .fomo-chat-action-label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.fomo-shell .fomo-chat-shell .fomo-chat-icon-action[data-copied=true]{color:var(--accent)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-turn-actions{display:flex;align-items:center;gap:3px;margin-top:3px}
+body.fomo-shell .fomo-chat-shell .fomo-chat-question-actions{justify-content:flex-end;opacity:0;pointer-events:none;transition:opacity 100ms ease;margin:0}
+body.fomo-shell .fomo-chat-message.user:is(:hover,:focus-within) .fomo-chat-question-actions{opacity:1;pointer-events:auto}
+@media(hover:none){body.fomo-shell .fomo-chat-shell .fomo-chat-question-actions{opacity:1;pointer-events:auto}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell .fomo-chat-shell .fomo-chat-question-actions{transition:none}}
+
+body.fomo-shell .fomo-chat-shell :is(.agent-question-actions,.fomo-chat-question-actions) .fomo-chat-icon-action{inline-size:var(--ui-hit-tight,24px);min-inline-size:var(--ui-hit-tight,24px);block-size:var(--ui-hit-tight,24px);min-block-size:var(--ui-hit-tight,24px)}
+
+/* Ensure outline glyphs survive legacy generic SVG rules and keep the question
+   source metadata and optional copy affordance on one stable line. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-action-glyph svg,body.fomo-shell .fomo-chat-shell .fomo-chat-action-glyph svg :is(path,rect,circle){fill:none!important;stroke:currentColor!important;stroke-width:1.5!important;stroke-linecap:round;stroke-linejoin:round}
+body.fomo-shell .fomo-chat-shell [data-chat-action=more] .fomo-chat-action-glyph circle{fill:currentColor!important;stroke:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions{justify-content:space-between;opacity:1;pointer-events:auto;min-width:0;gap:6px;margin:2px 2px 0;padding-right:2px}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.writing-ai-turn-context{flex:1 1 auto;min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.fomo-chat-icon-action{margin-left:auto;opacity:0;pointer-events:none;transition:opacity 100ms ease}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-message.user:is(:hover,:focus-within) .fomo-chat-question-actions>.fomo-chat-icon-action{opacity:1;pointer-events:auto}
+@media(hover:none){body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.fomo-chat-icon-action{opacity:1;pointer-events:auto}}
+@media(prefers-reduced-motion:reduce){body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.fomo-chat-icon-action{transition:none}}
+
+/* The writing assistant uses the same constrained Markdown presentation as the main chat.
+   Keep scrollable blocks self-contained rather than expanding the document or conversation. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-rich-content{min-width:0;max-width:100%;overflow-wrap:anywhere}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(h1,h2,h3,h4,h5,h6){line-height:1.4;margin:15px 0 8px;font-weight:600;overflow-wrap:anywhere}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(h1,h2){font-size:calc(var(--ui-font-title,16px) * var(--chat-text-scale,1))}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(h3,h4,h5,h6){font-size:calc(var(--ui-font-body,14px) * var(--chat-text-scale,1))}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content p{margin:0 0 10px;line-height:var(--ui-line-reading)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content > :first-child{margin-top:0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content :is(ul,ol){padding-inline-start:1.4em;margin:6px 0 10px}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content blockquote{margin:9px 0;padding:2px 0 2px 12px;border-left:2px solid var(--tonal-divider);color:var(--chat-meta)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content a{color:var(--text);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--chat-meta);overflow-wrap:anywhere}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-table-wrap{max-width:100%;overflow-x:auto;margin:10px 0;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control,8px)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content table{width:100%;min-width:max-content;border-collapse:collapse;font-size:calc(var(--ui-font-meta,12px) * var(--chat-text-scale,1));line-height:1.5;table-layout:auto}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content :is(th,td){padding:8px 10px;border-bottom:1px solid var(--tonal-divider);border-right:1px solid var(--tonal-divider);text-align:left;max-width:260px;min-width:64px;white-space:normal;overflow-wrap:anywhere}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content th{font-weight:600;background:var(--tonal-inset)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content tr:last-child td{border-bottom:0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content :is(th,td):last-child{border-right:0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-code-wrap{min-width:0;max-width:100%;margin:10px 0;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control,8px);overflow:hidden;background:var(--tonal-inset)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-code-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;color:var(--chat-meta);font-size:var(--ui-font-meta);border-bottom:1px solid var(--tonal-divider)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-code-head span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-code-head button{flex:none;min-height:var(--ui-hit-tight,24px);padding:2px 5px;border:0;border-radius:var(--ui-radius-control,6px);background:none;color:var(--chat-meta);font-size:var(--ui-font-meta);cursor:pointer}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content .agent-code-head button:hover{color:var(--text);background:var(--tonal-divider)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content pre{max-width:100%;box-sizing:border-box;white-space:pre;overflow-x:auto;margin:0;padding:9px 10px;background:none;border-radius:0;font-size:calc(var(--ui-font-meta,12px) * var(--chat-text-scale,1));line-height:1.6}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-rich-content pre code{display:block;background:none;padding:0;white-space:pre;font:inherit;overflow-wrap:normal;word-break:normal}
+body.fomo-shell .fomo-chat-shell .fomo-chat-rich-content :is(.agent-table-wrap,pre):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* At short high-DPI viewports preserve conversation space; input still grows with actual text. */
+@media(max-height:460px){body.fomo-shell.long-writing.writing-ai-focus-only .writing-ai-dock.fomo-chat-shell [data-ai-prompt]{height:40px;min-height:38px}body.fomo-shell.long-writing.writing-ai-focus-only .writing-ai-dock.fomo-chat-shell.fomo-chat-empty .writing-ai-dock-welcome{padding-block:4px}body.fomo-shell.long-writing.writing-ai-focus-only .writing-ai-dock.fomo-chat-shell.fomo-chat-empty .writing-ai-dock-welcome h3{margin-bottom:4px}}
+
+/* Writing conversation citations refer only to a verified per-turn local excerpt. */
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-citation{display:inline-block;min-width:0;min-height:0;margin:0 2px;padding:1px 3px;border:0;border-radius:var(--ui-radius-control);background:var(--tonal-inset);color:var(--accent-text,var(--accent));font:inherit;font-size:.89em;line-height:1.2;cursor:pointer;vertical-align:baseline}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-citation:hover{background:var(--tonal-divider)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-sources{min-width:0;margin:6px 0 0;padding:0;border:0;color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-sources summary{cursor:pointer;min-height:var(--ui-hit-tight);line-height:var(--ui-line-control);overflow-wrap:anywhere;padding:3px 2px}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item{min-width:0;margin:0;padding:var(--ui-space-4);border:0;border-bottom:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control);background:transparent;color:var(--text)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item:last-child{border-bottom-color:transparent}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item[open]{padding:var(--ui-space-8);background:var(--tonal-inset)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item>summary{font-size:var(--ui-font-label);line-height:var(--ui-line-control);font-weight:var(--ui-weight-label);color:var(--chat-ink);border-radius:var(--ui-radius-control)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item:not([open])>summary:hover{background:var(--tonal-inset)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item>summary:focus-visible{outline:2px solid var(--chat-meta);outline-offset:-2px}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item :is(.fomo-writing-source-meta,.fomo-writing-source-status,.fomo-writing-legacy-source){display:block;color:var(--chat-meta);font-size:var(--ui-font-meta);line-height:1.4;margin:4px 0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-item pre{max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:inherit;color:var(--text);line-height:var(--ui-line-reading);margin:5px 0;padding:5px 0;background:none}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-open{min-height:var(--ui-hit-tight);font-size:var(--ui-font-meta);color:var(--chat-ink);background:transparent;border:0;border-radius:var(--ui-radius-control);padding:3px 5px;margin-top:3px;cursor:pointer}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-open:hover{background:var(--tonal-divider)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-source-open:disabled{opacity:.5;cursor:default}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-writing-legacy-source{display:block;color:var(--chat-meta);font-size:var(--ui-font-meta);margin:5px 0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell :is(.fomo-writing-citation,.fomo-writing-sources summary,.fomo-writing-source-open):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* One compact, inspectable context shelf per conversation. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group{display:block;box-sizing:border-box;width:100%;min-width:0;max-height:min(190px,30vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font-size:var(--ui-font-meta);color:var(--chat-meta);margin:0 0 var(--ui-space-4);padding:0;background:transparent;border:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group>summary{cursor:pointer;padding:var(--ui-space-4) var(--ui-space-8);border-radius:var(--ui-radius-control);background:var(--tonal-inset);color:var(--chat-ink);overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:var(--ui-line-control)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group>summary:hover{background:var(--tonal-inset-hover,var(--hover))}
+body.fomo-shell .fomo-chat-context-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--ui-space-4);padding:var(--ui-space-4) 0}
+body.fomo-shell .fomo-chat-context-actions button,body.fomo-shell .fomo-chat-context-remove{border:0;background:transparent;color:var(--chat-meta,var(--muted));border-radius:var(--ui-radius-control);font-size:var(--ui-font-meta);min-height:var(--ui-hit-field);padding:0 var(--ui-space-8);cursor:pointer}
+body.fomo-shell .fomo-chat-context-actions button:hover,body.fomo-shell .fomo-chat-context-remove:hover{background:var(--tonal-inset);color:var(--text)}
+body.fomo-shell .fomo-chat-context-row{display:flex;align-items:flex-start;gap:var(--ui-space-4);min-width:0;border-bottom:1px solid var(--tonal-divider);padding:var(--ui-space-4) 0}
+body.fomo-shell .fomo-chat-context-row>details{flex:1;min-width:0;width:auto!important;padding:0!important;border:0!important;background:transparent!important}
+body.fomo-shell .fomo-chat-context-row summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:var(--ui-space-2);min-width:0;padding:var(--ui-space-4);color:var(--text);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-chat-context-row summary:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-context-row summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ui-font-label)}
+body.fomo-shell .fomo-chat-context-row summary small{overflow-wrap:anywhere;color:var(--chat-meta,var(--muted));font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-chat-context-row pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:110px;overflow:auto;font:inherit;color:var(--text);margin:var(--ui-space-4);padding:var(--ui-space-8);background:var(--tonal-inset);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-chat-context-row .fomo-chat-context-remove{flex:none;min-width:var(--ui-hit-icon);padding:0;font-size:var(--ui-font-body)}
+body.fomo-shell #agentPanel #agentSelectedNotes:not(.has-missing),body.fomo-shell #agentPanel #agentSelectedNotes [data-missing=false]{display:none!important}
+body.fomo-shell #agentPanel #agentContextPreview[open]+#agentSelectedNotes{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-contexts.fomo-chat-context-group{display:block;max-height:min(190px,30vh);margin:0 0 var(--ui-space-4);padding:0}
+body.fomo-shell .fomo-writing-current-context{display:flex;align-items:flex-start;gap:var(--ui-space-4);min-width:0;padding-top:var(--ui-space-4)}
+body.fomo-shell .fomo-writing-current-context>details{flex:1;min-width:0}
+body.fomo-shell .fomo-writing-context-references[hidden]{display:none!important}
+
+body.fomo-shell .fomo-chat-context-row summary{position:relative;padding-inline-start:var(--ui-space-12)}
+body.fomo-shell .fomo-chat-context-row summary::before{content:"›";position:absolute;left:0;top:var(--ui-space-4);color:var(--chat-meta,var(--muted))}
+body.fomo-shell .fomo-chat-context-row details[open]>summary::before{transform:rotate(90deg)}
+body.fomo-shell .fomo-chat-context-group>summary{white-space:normal;overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-context-actions button[disabled],body.fomo-shell .fomo-chat-context-remove[disabled]{opacity:.5;cursor:default}
+body.fomo-shell .fomo-chat-context-group :is(summary,button):focus-visible{outline:2px solid var(--fomo-focus);outline-offset:-2px}
+
+body.fomo-shell .fomo-chat-context-status{font-size:var(--ui-font-meta);color:var(--chat-meta,var(--muted));line-height:var(--ui-line-body);margin:var(--ui-space-4) var(--ui-space-4) 0;overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-context-status[hidden]{display:none!important}
+
+/* Codex-inspired service rail / searchable model list / reasoning column. */
+body.fomo-shell #agentPanel .agent-tools #agentModelMenu.fomo-model-picker,
+body.fomo-shell .writing-ai-model-menu.fomo-model-picker:popover-open{display:flex;flex-direction:column;gap:0;width:min(360px,100%);padding:var(--ui-space-8);background:var(--tonal-popover,var(--surface));border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);box-sizing:border-box;overflow:hidden;container-type:inline-size;box-shadow:var(--ui-popover-shadow,0 6px 22px #0002)}
+body.fomo-shell #agentPanel .agent-tools #agentModelMenu.fomo-model-picker[hidden]{display:none!important}
+body.fomo-shell .fomo-model-picker .fomo-model-native{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);pointer-events:none;opacity:0;padding:0!important;margin:0!important}
+body.fomo-shell .fomo-model-picker .fomo-model-grid{display:grid;grid-template-columns:34px minmax(0,1fr) 86px;min-height:0;flex:1 1 auto;gap:var(--ui-space-4);overflow:hidden}
+body.fomo-shell .fomo-model-grid.no-effort{grid-template-columns:34px minmax(0,1fr)}
+body.fomo-shell .fomo-model-grid.no-provider{grid-template-columns:minmax(0,1fr) 86px}
+body.fomo-shell .fomo-model-grid.no-provider.no-effort{grid-template-columns:minmax(0,1fr)}
+body.fomo-shell .fomo-model-picker :is(.fomo-model-rail,.fomo-model-center,.fomo-model-effort){display:flex;flex-direction:column;min-width:0;min-height:0;gap:var(--ui-space-4)}
+body.fomo-shell .fomo-model-picker :is(.fomo-model-rail,.fomo-model-effort)[hidden]{display:none!important}
+body.fomo-shell .fomo-model-rail{border-inline-end:1px solid var(--tonal-divider);padding-inline-end:var(--ui-space-4)}
+body.fomo-shell .fomo-model-effort{border-inline-start:1px solid var(--tonal-divider);padding-inline-start:var(--ui-space-4)}
+body.fomo-shell .fomo-model-caption{font-size:var(--ui-font-meta);line-height:var(--ui-line-control);font-weight:500;color:var(--fomo-meta-ink,var(--muted));padding:var(--ui-space-4);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell .fomo-model-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-4);min-width:0;flex:none}
+body.fomo-shell .fomo-model-count{font-size:var(--ui-font-footnote);color:var(--fomo-meta-ink,var(--muted));flex:none}
+body.fomo-shell .fomo-model-provider-rows,body.fomo-shell .fomo-model-effort-rows{display:flex;flex-direction:column;gap:var(--ui-space-2);overflow:auto;scrollbar-width:thin;min-width:0;min-height:0}
+body.fomo-shell .fomo-model-picker :is(.fomo-model-provider-rows,.fomo-model-effort-rows) button{display:flex;align-items:center;gap:var(--ui-space-4);border:0;background:transparent;border-radius:var(--ui-radius-control);min-height:var(--ui-hit-icon);padding:var(--ui-space-4);font-size:var(--ui-font-meta);color:var(--text);cursor:pointer;text-align:left;white-space:nowrap}
+body.fomo-shell .fomo-model-provider-rows button{justify-content:center;font-weight:600;padding-inline:0!important}
+body.fomo-shell .fomo-model-picker :is(.fomo-model-provider-rows,.fomo-model-effort-rows) button:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-model-picker :is(.fomo-model-provider-rows,.fomo-model-effort-rows) button[aria-pressed=true]{background:var(--tonal-inset);color:var(--text);font-weight:600}
+body.fomo-shell .fomo-model-provider-rows button[aria-pressed=true]{box-shadow:inset 2px 0 var(--text)}
+body.fomo-shell .fomo-model-bars{display:flex;align-items:end;gap:1px;height:12px;flex:none}
+body.fomo-shell .fomo-model-bars i{width:2px;height:3px;background:var(--tonal-divider);border-radius:var(--ui-space-2)}
+body.fomo-shell .fomo-model-bars i:nth-child(2){height:5px}body.fomo-shell .fomo-model-bars i:nth-child(3){height:7px}body.fomo-shell .fomo-model-bars i:nth-child(4){height:9px}body.fomo-shell .fomo-model-bars i:nth-child(5){height:11px}
+body.fomo-shell .fomo-model-bars i.is-on{background:var(--fomo-meta-ink,var(--muted))}
+body.fomo-shell .fomo-model-effort-rows button[aria-pressed=true] i.is-on{background:var(--text)}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker input,body.fomo-shell .writing-ai-model-menu.fomo-model-picker input{min-height:var(--ui-hit-field);width:100%;min-width:0;box-sizing:border-box;padding:var(--ui-space-4) var(--ui-space-8);margin:0;border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-control);background:transparent;color:var(--text);font-size:var(--ui-font-meta);outline:none;box-shadow:none}
+body.fomo-shell .fomo-model-picker input:focus-visible{outline:1px solid var(--fomo-focus)!important;outline-offset:-1px}
+body.fomo-shell .fomo-model-scroll{overflow:auto;min-height:0;max-height:228px;scrollbar-width:thin;overscroll-behavior:contain}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker #agentModelChoices,body.fomo-shell .writing-ai-model-menu.fomo-model-picker .writing-ai-model-choices,body.fomo-shell .fomo-model-picker .fomo-profile-menu{display:flex;flex-direction:column;max-height:none;overflow:visible;margin:0;gap:var(--ui-space-2);padding:0}
+body.fomo-shell .fomo-model-picker .fomo-profile-menu:empty{display:none}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker .fomo-model-choice,body.fomo-shell .writing-ai-model-menu.fomo-model-picker .fomo-model-choice{display:flex;align-items:center;justify-content:flex-start;gap:var(--ui-space-4);min-height:var(--ui-hit-field);padding:var(--ui-space-4);border:0;background:transparent;border-radius:var(--ui-radius-control);font-size:var(--ui-font-label);color:var(--text);text-align:left;min-width:0;white-space:normal}
+body.fomo-shell .fomo-model-picker .fomo-model-choice span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fomo-shell .fomo-model-picker .fomo-model-choice small{font-size:var(--ui-font-footnote);color:var(--fomo-meta-ink,var(--muted));flex:none}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker .fomo-model-choice:is(:hover,[aria-pressed=true]),body.fomo-shell .writing-ai-model-menu.fomo-model-picker .fomo-model-choice:is(:hover,[aria-selected=true]){background:var(--tonal-inset)}
+body.fomo-shell .fomo-model-choice[aria-pressed=true]::after,body.fomo-shell .fomo-model-choice[aria-selected=true]::after{content:"";width:5px;height:9px;flex:none;border-right:1.5px solid var(--text);border-bottom:1.5px solid var(--text);transform:rotate(45deg);margin-inline:2px}
+body.fomo-shell .fomo-model-footer{display:flex;align-items:center;gap:var(--ui-space-4);border-top:1px solid var(--tonal-divider);margin-top:var(--ui-space-4);padding-top:var(--ui-space-4);flex:none}
+body.fomo-shell .fomo-model-billing{margin-right:auto;color:var(--fomo-meta-ink,var(--muted));font-size:var(--ui-font-meta);padding:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body.fomo-shell .fomo-model-footer button{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-4);border:0;background:transparent;padding:var(--ui-space-4);min-height:var(--ui-hit-icon);color:var(--fomo-meta-ink,var(--muted));font-size:var(--ui-font-meta);border-radius:var(--ui-radius-control);cursor:pointer}
+body.fomo-shell .fomo-model-footer button svg{width:var(--ui-icon);height:var(--ui-icon);flex:none}
+body.fomo-shell .fomo-model-footer button:hover{background:var(--tonal-inset);color:var(--text)}
+body.fomo-shell .fomo-model-footer button:disabled{opacity:.5;cursor:default}
+body.fomo-shell .fomo-model-status{color:var(--fomo-meta-ink,var(--muted));font-size:var(--ui-font-meta);line-height:var(--ui-line-control);max-height:3em;overflow:auto;overflow-wrap:anywhere;flex:none}
+body.fomo-shell .fomo-model-status:empty{display:none}
+body.fomo-shell .fomo-model-picker button:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:-2px}
+@container(max-width:253px){
+ body.fomo-shell .fomo-model-picker .fomo-model-grid{grid-template-columns:34px minmax(0,1fr)}
+ body.fomo-shell .fomo-model-picker .fomo-model-grid.no-provider{grid-template-columns:minmax(0,1fr)}
+ body.fomo-shell .fomo-model-picker .fomo-model-effort{grid-column:1/-1;border-inline-start:0;border-top:1px solid var(--tonal-divider);padding:var(--ui-space-4) 0 0}
+ body.fomo-shell .fomo-model-picker .fomo-model-effort-rows{flex-direction:row;flex-wrap:wrap;overflow:visible}
+ body.fomo-shell .fomo-model-picker .fomo-model-effort-rows button{min-height:var(--ui-hit-icon);flex:0 0 auto}
+ body.fomo-shell .fomo-model-picker .fomo-model-scroll{max-height:145px}
+}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker.is-short,body.fomo-shell .writing-ai-model-menu.fomo-model-picker.is-short{overflow:auto;scrollbar-width:thin}
+body.fomo-shell .fomo-model-picker.is-short .fomo-model-grid{flex:none;overflow:visible}
+body.fomo-shell .fomo-model-picker.is-short .fomo-model-scroll{max-height:130px}
+
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker{max-width:none}
+body.fomo-shell .fomo-model-rail>.fomo-model-caption{text-align:center;padding-inline:0;overflow:visible}
+body.fomo-shell .fomo-model-picker .fomo-model-provider-rows button{width:100%;min-width:0;justify-content:center;letter-spacing:-.25px;padding-inline:0!important;font-size:var(--ui-font-footnote)}
+body.fomo-shell .fomo-model-footer{justify-content:flex-end}
+body.fomo-shell .fomo-model-footer .fomo-model-billing{flex:none;min-width:24px;white-space:nowrap}
+body.fomo-shell #agentPanel .fomo-model-footer button{flex:0 0 auto}
+body.fomo-shell .fomo-model-footer button svg{fill:none!important;stroke:currentColor!important}
+body.fomo-shell .fomo-model-name-stack{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--ui-space-2)}
+body.fomo-shell .fomo-model-name-stack>span,body.fomo-shell .fomo-model-name-stack>small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}
+body.fomo-shell .fomo-model-picker input{max-width:100%;min-width:0}
+
+body.fomo-shell .fomo-model-picker .fomo-model-name-stack>span,body.fomo-shell .fomo-model-picker .fomo-model-name-stack>small{white-space:normal!important;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;line-height:var(--ui-line-control)}
+
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker .fomo-model-footer button{width:auto!important;min-width:0;max-width:100%;flex:0 0 auto;margin:0}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker .fomo-model-footer button span{width:auto;min-width:0;flex:none}
+body.fomo-shell .fomo-model-picker .fomo-model-footer button{white-space:nowrap}
+
+body.fomo-shell .fomo-model-picker>.fomo-model-status{display:block;max-width:100%;padding:var(--ui-space-4);margin-top:var(--ui-space-4);background:var(--tonal-inset);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-model-picker>.fomo-model-status:empty{display:none}
+
+/* Match the supplied official picker: brand symbols, official names and descending effort levels. */
+body.fomo-shell .fomo-model-picker .fomo-model-rail{padding-top:var(--ui-space-4)}
+body.fomo-shell .fomo-model-picker .fomo-model-rail>.fomo-model-caption[hidden],body.fomo-shell .fomo-model-picker .fomo-model-count[hidden],body.fomo-shell .fomo-model-picker input[hidden],body.fomo-shell .fomo-model-picker .fomo-model-footer[hidden]{display:none!important}
+body.fomo-shell .fomo-model-provider-rows .fomo-provider-logo{width:var(--ui-icon);height:var(--ui-icon);object-fit:contain;display:block;flex:none}
+body.fomo-shell.dark .fomo-provider-logo.is-mono{filter:invert(1)}
+body.fomo-shell .fomo-model-picker .fomo-model-provider-rows button{height:var(--ui-hit-icon);width:100%;padding:0!important}
+body.fomo-shell .fomo-model-picker .fomo-model-provider-rows button[aria-pressed=true]{background:transparent;box-shadow:none;position:relative}
+body.fomo-shell .fomo-model-picker .fomo-model-provider-rows button[aria-pressed=true]::before{content:"";position:absolute;left:0;top:var(--ui-space-4);bottom:var(--ui-space-4);width:2px;background:var(--text);border-radius:var(--ui-space-2)}
+body.fomo-shell .fomo-model-picker .fomo-model-header-action{display:grid;place-items:center;min-width:var(--ui-hit-icon);width:var(--ui-hit-icon);height:var(--ui-hit-icon);min-height:var(--ui-hit-icon);padding:0!important;margin:0!important;border:0;background:transparent;color:var(--fomo-meta-ink,var(--muted));border-radius:var(--ui-radius-control);flex:none;cursor:pointer}
+body.fomo-shell #agentPanel .fomo-model-picker .fomo-model-header-action{width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);flex:none}
+body.fomo-shell .fomo-model-picker .fomo-model-header-action svg{width:var(--ui-icon);height:var(--ui-icon);fill:none!important;stroke:currentColor!important}
+body.fomo-shell .fomo-model-picker .fomo-model-header-action:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-model-picker .fomo-model-header-action:disabled{opacity:.45;cursor:default}
+body.fomo-shell .fomo-model-picker .fomo-model-rail>.fomo-model-header-action{margin-top:auto!important}
+body.fomo-shell .fomo-model-name-stack>small{line-height:var(--ui-line-control);white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;color:var(--fomo-meta-ink,var(--muted))}
+body.fomo-shell .fomo-model-choice[aria-pressed=true]::after,body.fomo-shell .fomo-model-choice[aria-selected=true]::after{border-color:var(--fomo-status-success,var(--text))}
+body.fomo-shell .fomo-model-picker .fomo-model-grid{grid-template-columns:32px minmax(0,1fr) 88px}
+body.fomo-shell .fomo-model-picker .fomo-model-grid.no-effort{grid-template-columns:32px minmax(0,1fr)}
+body.fomo-shell .fomo-model-picker .fomo-model-grid.no-provider{grid-template-columns:minmax(0,1fr) 88px}
+body.fomo-shell .fomo-model-picker .fomo-model-grid.no-provider.no-effort{grid-template-columns:minmax(0,1fr)}
+@container(max-width:253px){body.fomo-shell .fomo-model-picker .fomo-model-grid{grid-template-columns:32px minmax(0,1fr)}body.fomo-shell .fomo-model-picker .fomo-model-grid.no-provider{grid-template-columns:minmax(0,1fr)}}
+
+body.fomo-shell .fomo-chat-shell :is(#agentProviderSetup,[data-ai-model-name]) .fomo-provider-logo{width:var(--ui-icon);height:var(--ui-icon);object-fit:contain;display:block;flex:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentProviderSetup{max-width:56%;justify-content:flex-start}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell [data-ai-model-name]{display:flex;align-items:center;gap:var(--ui-space-4);text-align:left}
+body.fomo-shell .fomo-writing-model-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Latest user-approved quiet composer: keyboard send and direct paste/drop, no redundant footer. */
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-disclaimer,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-disclosure{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);margin:0!important;padding:0!important;pointer-events:none}
+body.fomo-shell #agentPanel .agent-tools>#agentImagePick,body.fomo-shell #agentPanel .agent-tools>#agentSend,body.fomo-shell .writing-ai-dock [data-ai-image],body.fomo-shell .writing-ai-dock [data-ai-generate]{display:none!important}
+body.fomo-shell #agentPanel .agent-tools>.agent-tool-spacer{display:none!important}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools,body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-4)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentProviderSetup{flex:1 1 146px;max-width:none;min-width:0;width:auto;height:auto;min-height:var(--ui-hit-icon);white-space:normal;text-align:left;overflow:visible;text-overflow:clip;justify-content:flex-start;margin:0}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-model-name{flex:0 1 auto;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:var(--ui-line-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup :is(.agent-effort-value,.agent-model-chevron){flex:none;white-space:nowrap}
+body.fomo-shell .fomo-chat-shell :is(#agentProviderSetup,[data-ai-model-name]) .fomo-provider-logo{width:12px;height:12px;flex:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls .writing-ai-model-row{flex:1 1 146px;min-width:0;width:auto;max-width:none}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .writing-ai-dock-controls [data-ai-model-name]{flex:1;max-width:100%;min-width:0;white-space:normal;height:auto;min-height:var(--ui-hit-icon);overflow:visible;text-overflow:clip;justify-content:flex-start}
+body.fomo-shell .fomo-writing-model-label{min-width:0;flex:0 1 auto;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:var(--ui-line-control)}
+body.fomo-shell .fomo-writing-effort-label,body.fomo-shell .fomo-writing-model-chevron{flex:none;white-space:nowrap}
+body.fomo-shell .writing-ai-dock .writing-ai-actions:has([data-ai-cancel][hidden]){display:none}
+body.fomo-shell .fomo-chat-shell .is-image-drop{outline:1px dashed var(--fomo-focus);outline-offset:-2px}
+body.fomo-shell .fomo-model-picker .fomo-model-count{display:none!important}
+body.fomo-shell #agentPanel #agentModelMenu.fomo-model-picker .fomo-model-choice,body.fomo-shell .writing-ai-model-menu.fomo-model-picker .fomo-model-choice{font-size:var(--ui-font-meta);min-height:var(--ui-hit-icon);padding:var(--ui-space-4)}
+body.fomo-shell .fomo-model-picker .fomo-model-rail .fomo-provider-logo{width:14px;height:14px}
+body.fomo-shell .fomo-model-picker .fomo-model-effort-rows button{font-size:var(--ui-font-meta);min-height:var(--ui-hit-icon)}
+body.fomo-shell .fomo-model-bars i:nth-child(6){height:13px}
+
+/* Keep only meaningful context in the composer; @ remains the single add entry. */
+body.fomo-shell .fomo-chat-shell .fomo-writing-current-context[hidden],body.fomo-shell .fomo-chat-shell .fomo-chat-context-actions[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group>summary{background:transparent;color:var(--chat-meta);padding:var(--ui-space-4);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group>summary:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group[open]>summary{color:var(--chat-ink)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row:last-child{border-bottom:0}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-writing-current-context>details{border:0;padding:0 var(--ui-space-4);background:transparent}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-writing-context-references .fomo-chat-context-row{padding-block:var(--ui-space-2)}
+
+/* Calm, compact note results; the selected snapshot remains fully reviewable. */
+body.fomo-shell .fomo-writing-mention-results button strong,body.fomo-shell .fomo-writing-mention-results button small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:var(--ui-line-body)}
+body.fomo-shell .fomo-writing-mention-results button strong{font-weight:var(--ui-weight-label)}
+body.fomo-shell .fomo-writing-mention-results button small{margin-top:var(--ui-space-2)}
+
+/* At a truly narrow dock, give the full model name its own line rather than squeezing it letter by letter beside the reasoning level. */
+body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-effort-value::before{content:' · '}
+@container (max-width:239px){
+ body.fomo-shell #agentPanel.fomo-chat-shell .agent-tools>#agentProviderSetup:has(.agent-model-name){display:grid;grid-template-columns:12px minmax(0,1fr) 8px;column-gap:4px;row-gap:1px;align-items:start;justify-items:start;align-content:start;flex:1 0 100%;padding-inline:4px}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .fomo-provider-logo{grid-column:1;grid-row:1;align-self:center}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-model-name{grid-column:2;grid-row:1;min-width:0;overflow-wrap:break-word;word-break:normal}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-effort-value{grid-column:2;grid-row:2;white-space:normal;overflow-wrap:break-word}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-effort-value::before{content:none}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .agent-model-chevron{grid-column:3;grid-row:1}
+ body.fomo-shell #agentPanel.fomo-chat-shell #agentProviderSetup .fomo-profile-active-mark{grid-column:3;grid-row:2}
+}
+
+@container (max-width:239px){
+ body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover{grid-template-columns:minmax(0,1fr);gap:4px;padding:7px}
+ body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover .settings-select:has(#agentScopeTag){grid-column:1}
+ body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-scope-popover label{white-space:normal}
+}
+
+/* Archive feedback is shared by all three chat hosts, never a permanent status row. */
+body.fomo-shell .fomo-chat-shell .agent-history-status[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-shell .agent-history-status{flex:none;margin:0;padding:4px 12px;color:var(--fomo-status-error,#bd433c)!important;font-size:var(--ui-font-meta,12px);line-height:1.4}
+body.fomo-shell .fomo-chat-shell .agent-history-status[data-state=saving]{color:var(--fomo-meta-ink,var(--muted))!important}
+body.fomo-shell .fomo-chat-shell .agent-history-status[data-state=failed]{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+body.fomo-shell .fomo-chat-shell .agent-history-status[data-state=failed] :is(span,button){color:var(--fomo-status-error,#bd433c)!important}
+body.fomo-shell .fomo-chat-shell .agent-history-status[data-state=failed] button{border:0;background:transparent;min-height:28px;padding:0 8px;border-radius:var(--fomo-radius-control,6px)}
+body.fomo-shell .fomo-chat-shell .agent-history-status[data-state=failed] button:hover{background:var(--fomo-control-hover,var(--hover))}
+
+/* An unavailable archive is not an empty usable chat. Restore the composer only after a successful read. */
+body.fomo-shell .fomo-chat-shell[data-archive-read-empty=true] .agent-composer{display:none!important}
+
+/* Chat result inspector: reading first, secondary editing actions near their content,
+   delivery actions together at the bottom. Main, floating and detached share this tree. */
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector{
+ inset:var(--ui-header) 0 0;min-width:0;padding:var(--ui-space-12) var(--ui-space-16);
+ gap:var(--ui-space-12);background:var(--chat-paper);border-radius:0 0 var(--ui-radius-panel) var(--ui-radius-panel);
+}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector header{gap:var(--ui-space-8)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector header strong{font-size:var(--ui-font-section);font-weight:var(--ui-weight-title);line-height:var(--ui-line-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentInspectorBack{display:grid;place-items:center;width:var(--ui-hit-icon);min-width:var(--ui-hit-icon);height:var(--ui-hit-icon);padding:0;color:var(--chat-meta);border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentInspectorBack svg{width:var(--ui-icon);height:var(--ui-icon)}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentInspectorBack svg path{fill:none!important;stroke:currentColor!important;stroke-width:1.5!important}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentInspectorBack:focus-visible{outline:2px solid var(--fomo-meta-ink);outline-offset:-2px}
+body.fomo-shell #agentPanel.fomo-chat-shell :is(#agentInspectorMeta,.agent-inspector-body p,.agent-inspector .agent-answer-meta){font-size:var(--ui-font-meta);line-height:var(--ui-line-body);color:var(--chat-meta);margin:0;opacity:1}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-body{gap:var(--ui-space-8);scrollbar-width:thin;overscroll-behavior:contain}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-body pre{font-size:var(--ui-font-body);line-height:var(--ui-line-reading);color:var(--chat-ink)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-artifact-tabs{flex-wrap:wrap;gap:var(--ui-space-4);align-items:center}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-artifact-tabs button{min-height:var(--ui-hit-icon);font-size:var(--ui-font-label);padding:var(--ui-space-4) var(--ui-space-8);color:var(--chat-meta);border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-artifact-tabs button[aria-pressed=true]{background:var(--tonal-inset);color:var(--chat-ink);font-weight:var(--ui-weight-label)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-artifact-count{margin-inline-start:auto;white-space:nowrap;font-size:var(--ui-font-meta);color:var(--chat-meta)}
+body.fomo-shell #agentPanel.fomo-chat-shell :is(.agent-inspector-body textarea,.agent-artifact-preview){padding:var(--ui-space-12);border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-panel);background:var(--chat-paper);line-height:var(--ui-line-reading);color:var(--chat-ink)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-body textarea{min-height:100px}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-body textarea:focus-visible{outline:none;border-color:var(--chat-meta);box-shadow:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions{gap:var(--ui-space-4);flex-wrap:wrap;align-items:center;padding-block-start:var(--ui-space-8);border-top:1px solid var(--tonal-divider)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions:empty{display:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions button{min-height:var(--ui-hit-action);font-size:var(--ui-font-label);padding:var(--ui-space-4) var(--ui-space-8);border-radius:var(--ui-radius-control);color:var(--chat-ink)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions button.is-primary{background:var(--tonal-inset);font-weight:var(--ui-weight-title)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions button.is-primary:hover{background:var(--tonal-inset-hover)}
+@container(max-width:239px){
+ body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector{padding:var(--ui-space-8);gap:var(--ui-space-8)}
+ body.fomo-shell #agentPanel.fomo-chat-shell .agent-artifact-tabs button:not(.fomo-chat-icon-action){padding-inline:var(--ui-space-4)}
+ body.fomo-shell #agentPanel.fomo-chat-shell .agent-inspector-actions button{width:100%;min-height:var(--ui-hit-field)}
+}
+
+/* History uses the same filter, hit area, selected treatment and menu rhythm as the composer. */
+body.fomo-shell #agentPanel.fomo-chat-shell #agentHistorySearch{flex:1;min-width:0;width:0}
+body.fomo-shell #agentPanel.fomo-chat-shell #agentHistoryBack{min-height:var(--ui-hit-field);padding:var(--ui-space-4) var(--ui-space-8);color:var(--chat-meta);font-size:var(--ui-font-meta);border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-history-row.is-current{position:relative;background:var(--tonal-inset);border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-history-row.is-current::before{content:"";position:absolute;inset-block:var(--ui-space-8);inset-inline-start:0;width:2px;background:var(--chat-meta);border-radius:var(--ui-space-2);pointer-events:none}
+body.fomo-shell #agentPanel.fomo-chat-shell .agent-history-row>button[aria-current=true]{font-weight:var(--ui-weight-label)}
+
+/* Shared compact reference shelf: add with @; reveal source metadata only on expansion. */
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-group>summary.fomo-chat-context-header{display:flex;align-items:center;gap:var(--ui-space-4);list-style:none;min-height:var(--ui-hit-tight)}
+body.fomo-shell .fomo-chat-context-group>summary.fomo-chat-context-header::-webkit-details-marker{display:none}
+body.fomo-shell .fomo-chat-context-group>summary.fomo-chat-context-header::before{content:"›";flex:none;color:var(--chat-meta)}
+body.fomo-shell .fomo-chat-context-group[open]>summary.fomo-chat-context-header::before{transform:rotate(90deg)}
+body.fomo-shell .fomo-chat-context-header>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-context-header .fomo-chat-context-actions{display:none;padding:0;flex:none}
+body.fomo-shell .fomo-chat-context-group[open]>summary .fomo-chat-context-actions:not([hidden]):has(button:not([hidden])){display:flex}
+body.fomo-shell .fomo-chat-context-header .fomo-chat-context-actions button{min-height:var(--ui-hit-icon);padding:0 var(--ui-space-4);white-space:nowrap}
+body.fomo-shell .fomo-chat-context-header .fomo-chat-context-actions button:hover{color:var(--text);background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-context-row{align-items:flex-start;padding-block:var(--ui-space-2)}
+body.fomo-shell .fomo-chat-context-row summary{display:flex;flex-direction:row;align-items:center;gap:var(--ui-space-8);min-height:var(--ui-hit-field);box-sizing:border-box}
+body.fomo-shell .fomo-chat-context-row summary>span{flex:1;min-width:0}
+body.fomo-shell .fomo-chat-context-row summary>small{flex:none;max-width:50%;white-space:normal;text-align:right}
+body.fomo-shell .fomo-chat-context-row summary>small[hidden]{display:none!important}
+body.fomo-shell .fomo-chat-context-row summary>small:not([hidden]){font-size:var(--ui-font-footnote);color:var(--chat-meta);white-space:nowrap}
+body.fomo-shell .fomo-chat-context-row summary::before{top:50%;transform:translateY(-50%)}
+body.fomo-shell .fomo-chat-context-row details[open]>summary::before{transform:translateY(-50%) rotate(90deg)}
+body.fomo-shell .fomo-chat-context-row details[open]>summary{background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-context-row details:not([open])>.fomo-chat-context-detail-meta{display:none}
+body.fomo-shell .fomo-chat-context-detail-meta{color:var(--chat-meta);font-size:var(--ui-font-meta);line-height:var(--ui-line-control);padding:var(--ui-space-4) var(--ui-space-8);overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-context-row .fomo-chat-context-remove{min-height:var(--ui-hit-icon);margin-block-start:var(--ui-space-2)}
+@container(max-width:239px){body.fomo-shell .fomo-chat-context-row summary{align-items:flex-start;flex-direction:column;gap:var(--ui-space-2)}body.fomo-shell .fomo-chat-context-row summary>span{width:100%}body.fomo-shell .fomo-chat-context-row summary>small{max-width:100%;text-align:left}body.fomo-shell .fomo-chat-context-row summary::before{top:var(--ui-space-4);transform:none}body.fomo-shell .fomo-chat-context-row details[open]>summary::before{transform:rotate(90deg)}}
+
+/* Claudian-inspired low-density source chips; technical metadata stays in details. */
+body.fomo-shell .fomo-chat-shell :is(#agentContextList,.fomo-writing-context-references){display:flex;align-items:flex-start;flex-wrap:wrap;gap:var(--ui-space-4);min-width:0;padding-block:var(--ui-space-4)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row{flex:0 1 auto;width:auto;max-width:min(270px,100%);min-width:0;gap:0;padding:0 var(--ui-space-2);background:var(--tonal-inset);border:0;border-radius:var(--ui-radius-group)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row:has(details[open]){flex-basis:100%;max-width:100%;background:transparent}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row>details{flex:1 1 auto;min-width:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row summary{flex-direction:row;align-items:center;gap:var(--ui-space-4);min-height:var(--ui-hit-icon);padding:0 var(--ui-space-4);box-sizing:border-box}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row summary::before{display:none}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-kind{flex:none;width:var(--ui-icon);height:var(--ui-icon);fill:none;stroke:var(--chat-meta);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row summary>span{font-size:var(--ui-font-meta);flex:1 1 auto;width:auto;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row summary>small{max-width:none;flex:none;font-size:var(--ui-font-footnote);white-space:nowrap}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row .fomo-chat-context-remove{min-height:var(--ui-hit-icon);min-width:var(--ui-hit-icon);margin:0}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row:has(details[open]) summary{padding-block:var(--ui-space-2)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row:has(details[open]) .fomo-chat-context-detail-meta{padding-block:var(--ui-space-4)}
+
+/* Prior-turn evidence and actual processing totals are low-frequency scope controls, not composer metadata. */
+body.fomo-shell #agentPanel .agent-scope-row>:is(.agent-context-tools,.agent-history-evidence,.fomo-chat-context-status){grid-column:1/-1;min-width:0}
+body.fomo-shell #agentPanel .agent-scope-row .agent-history-evidence{margin:var(--ui-space-4) 0;padding:var(--ui-space-4) 0;border-top:1px solid var(--tonal-divider)}
+body.fomo-shell #agentPanel .agent-scope-row .agent-history-evidence small{font-size:var(--ui-font-footnote);color:var(--fomo-meta-ink)}
+body.fomo-shell #agentPanel .agent-scope-row .agent-context-tools small{color:var(--fomo-meta-ink)}
+
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-row[hidden],body.fomo-shell .fomo-chat-shell .fomo-chat-context-origin[hidden],body.fomo-shell .fomo-chat-shell .fomo-chat-context-row details:not([open])>:is(.fomo-chat-context-detail-line,.fomo-chat-context-origin){display:none!important}
+body.fomo-shell .fomo-chat-context-more{flex:none;border:0;color:var(--chat-meta);background:var(--tonal-inset);font-size:var(--ui-font-meta);min-width:var(--ui-hit-icon);min-height:var(--ui-hit-icon);padding:0 var(--ui-space-8);border-radius:var(--ui-radius-group);cursor:pointer}
+body.fomo-shell .fomo-chat-context-more:hover{color:var(--text);background:var(--tonal-hover)}
+body.fomo-shell .fomo-chat-context-detail-line{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-4);min-width:0}
+body.fomo-shell .fomo-chat-context-detail-toggle{flex:none;background:none;border:0;color:var(--chat-meta);font-size:var(--ui-font-footnote);min-height:var(--ui-hit-icon);padding:0 var(--ui-space-4);border-radius:var(--ui-radius-control)}
+body.fomo-shell .fomo-chat-context-detail-toggle:hover{background:var(--tonal-inset);color:var(--text)}
+body.fomo-shell .fomo-chat-context-origin{color:var(--chat-meta);font-size:var(--ui-font-meta);line-height:var(--ui-line-control);padding:var(--ui-space-4) var(--ui-space-8);overflow-wrap:anywhere}
+
+/* Optional user-approved background inside the shared context chooser. */
+.fomo-writing-background-picks{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-4)}
+.fomo-writing-background-picks[hidden],.fomo-writing-background-picks [hidden]{display:none!important}
+.fomo-writing-background-picks>button{flex:0 1 auto!important;width:auto!important;padding:var(--ui-space-4) var(--ui-space-8)!important;min-height:var(--ui-hit-icon)}
+.fomo-writing-background-picks>button[aria-pressed=true]{background:var(--tonal-inset,var(--hover));color:var(--text)}
+.fomo-writing-background-picks>details{flex-basis:100%;min-width:0;color:var(--fomo-meta-ink,var(--text));font-size:var(--ui-font-meta)}
+.fomo-writing-background-picks pre{max-height:120px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fomo-meta-ink,var(--text));margin:var(--ui-space-4) 0}
+
+.fomo-writing-background-picks>button[aria-pressed=true]::before{content:"✓";display:inline-block;margin-inline-end:var(--ui-space-4);color:var(--accent-text,var(--text))}
+.fomo-writing-mention-menu>[data-ai-library-mode][aria-pressed=true]::before{content:"✓";display:inline-block;margin-inline-end:var(--ui-space-4);color:var(--accent-text,var(--text))}
+
+/* Conversation reading lane — short, right-aligned questions and a flat,
+   typography-led assistant response; shared across all Agent hosts. */
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell :is(.ai-find-message.user,.fomo-chat-message.user){
+ align-items:flex-end;display:flex;flex-direction:column;min-width:0;margin-bottom:var(--ui-space-4);
+}
+body.fomo-shell #agentPanel.fomo-chat-shell .ai-find-message.user .ai-find-bubble,
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-message.user .fomo-chat-message-content{
+ width:max-content;max-width:92%;box-sizing:border-box;align-self:flex-end;white-space:pre-wrap;overflow-wrap:anywhere;
+ background:var(--tonal-inset);color:var(--chat-ink);border:0;border-radius:var(--ui-radius-panel) var(--ui-radius-panel) var(--ui-space-4) var(--ui-radius-panel);
+ padding:var(--ui-space-8) var(--ui-space-12);line-height:var(--ui-line-body);
+}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell :is(.ai-find-message:not(.user),.fomo-chat-message.assistant){
+ margin:0 0 var(--ui-space-20);min-width:0;padding:0;background:transparent;border:0;
+}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell :is(.ai-find-answer,.fomo-chat-message.assistant .fomo-chat-message-content){
+ font-size:calc(var(--ui-font-body)*var(--chat-text-scale,1));line-height:var(--ui-line-reading);letter-spacing:normal;color:var(--chat-ink);min-width:0;max-width:100%;user-select:text;
+}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(p,li){line-height:var(--ui-line-reading)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content p{margin:0 0 var(--ui-space-8)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content > :last-child{margin-bottom:0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content h1{font-size:calc(var(--ui-font-title)*var(--chat-text-scale,1));line-height:1.35;font-weight:var(--ui-weight-title)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content h2{font-size:calc(var(--ui-font-section)*var(--chat-text-scale,1));line-height:1.4}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(h3,h4,h5,h6){font-size:calc(var(--ui-font-body)*var(--chat-text-scale,1));line-height:1.45}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(h1,h2,h3,h4,h5,h6){margin:var(--ui-space-16) 0 var(--ui-space-8);font-weight:var(--ui-weight-title)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content > :first-child{margin-top:0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(ul,ol){margin:var(--ui-space-4) 0 var(--ui-space-12);padding-inline-start:1.45em}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content li+li{margin-top:var(--ui-space-4)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content li>p{margin-bottom:var(--ui-space-4)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content blockquote{margin:var(--ui-space-8) 0 var(--ui-space-12);padding:var(--ui-space-4) 0 var(--ui-space-4) var(--ui-space-12);border-left:2px solid var(--tonal-divider);background:transparent;color:var(--chat-meta)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content hr{border:0;border-top:1px solid var(--tonal-divider);margin:var(--ui-space-16) 0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content .agent-table-wrap{border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-group);margin:var(--ui-space-12) 0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content th{background:var(--tonal-inset);color:var(--chat-ink);font-weight:var(--ui-weight-title)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(th,td){border-right:1px solid var(--tonal-edge);border-bottom:1px solid var(--tonal-divider);padding:var(--ui-space-8)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content :is(th,td):last-child{border-right:0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content tr:last-child td{border-bottom:0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content .agent-code-wrap{background:var(--tonal-inset);border:1px solid var(--tonal-divider);border-radius:var(--ui-radius-group);margin:var(--ui-space-12) 0}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell .fomo-chat-rich-content .agent-code-head{border-bottom:1px solid var(--tonal-edge);padding:var(--ui-space-4) var(--ui-space-8);color:var(--chat-meta)}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell :is(.agent-inline-citation,.fomo-writing-citation){display:inline-flex;align-items:center;padding:0 var(--ui-space-4);margin:0 1px;border:0;border-radius:var(--ui-radius-control);background:var(--tonal-inset);color:var(--chat-meta);font:inherit;font-size:.85em;line-height:1.45;vertical-align:baseline;cursor:pointer}
+body.fomo-shell :is(#agentPanel,.writing-ai-dock).fomo-chat-shell :is(.agent-inline-citation,.fomo-writing-citation):hover{background:var(--tonal-inset-hover);color:var(--chat-ink)}
+body.fomo-shell .fomo-chat-shell .fomo-chat-local-origin{font-size:var(--ui-font-meta);color:var(--chat-meta);margin-bottom:var(--ui-space-4)}
+body.fomo-shell .fomo-chat-shell :is(.fomo-chat-context-receipt,.fomo-chat-context-receipt-simple){color:var(--chat-meta);font-size:var(--ui-font-meta);line-height:var(--ui-line-control);max-width:100%;min-width:0;overflow-wrap:anywhere}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-receipt>summary{cursor:pointer;padding:var(--ui-space-2) 0;white-space:normal}
+body.fomo-shell .fomo-chat-shell .fomo-chat-context-receipt-detail{display:block;padding:var(--ui-space-4) 0 var(--ui-space-4) var(--ui-space-12);color:var(--chat-meta)}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions{width:100%;justify-content:flex-end;align-items:flex-start;margin-top:var(--ui-space-2)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.fomo-chat-context-receipt{margin-right:0}
+body.fomo-shell .fomo-chat-shell :is(.ai-find-refs,.fomo-writing-sources){margin:var(--ui-space-8) 0 0;padding:0;border:0;color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-chat-shell :is(.ai-find-refs,.fomo-writing-sources)>summary{width:max-content;max-width:100%;min-height:var(--ui-hit-tight);padding:var(--ui-space-2) 0;cursor:pointer;color:var(--chat-meta);font-weight:var(--ui-weight-label);line-height:var(--ui-line-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-source-row{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--ui-space-8);text-align:left;padding:var(--ui-space-8) var(--ui-space-4);margin:0;border:0;border-bottom:1px solid var(--tonal-edge);background:transparent;color:var(--chat-ink);border-radius:var(--ui-radius-control)}
+body.fomo-shell #agentPanel.fomo-chat-shell .fomo-chat-source-row:hover{background:var(--tonal-inset)}
+body.fomo-shell .fomo-chat-source-number{color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-chat-source-label{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:var(--ui-line-body)}
+body.fomo-shell .fomo-chat-source-type{grid-column:2;color:var(--chat-meta);font-size:var(--ui-font-meta)}
+body.fomo-shell .fomo-chat-shell :is(.agent-answer-actions,.fomo-chat-turn-actions){gap:var(--ui-space-4);margin-top:var(--ui-space-4)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-previous-candidate{padding:var(--ui-space-8) 0;border:0;border-left:2px solid var(--tonal-divider);padding-inline-start:var(--ui-space-12);border-radius:0}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-streaming .fomo-chat-message-content{white-space:normal}
+body.fomo-shell .writing-ai-dock.fomo-chat-shell .fomo-chat-incomplete-text.fomo-chat-rich-content{white-space:normal}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell details.fomo-chat-context-receipt{border:0;background:transparent;padding:0;margin:0;box-shadow:none;width:max-content;max-width:100%}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell details.fomo-chat-context-receipt>summary{border:0;background:transparent;margin:0;padding:var(--ui-space-2) var(--ui-space-4);min-height:var(--ui-hit-tight);text-align:start;line-height:var(--ui-line-control)}
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions{justify-content:flex-end;gap:var(--ui-space-4)}
+
+body.fomo-shell.long-writing .writing-ai-dock.fomo-chat-shell .fomo-chat-question-actions>.fomo-chat-icon-action{margin-left:0}
+
+/* A real edit result has its own compact, reversible action card. */
+body.fomo-shell .fomo-chat-edit-card{display:grid;gap:var(--ui-space-4);margin:var(--ui-space-12) 0;padding:var(--ui-space-8) var(--ui-space-12);border-radius:var(--ui-radius-group);background:var(--tonal-inset);min-width:0;color:var(--chat-ink,var(--text))}
+body.fomo-shell .fomo-chat-edit-card>strong{font-size:var(--ui-font-label);font-weight:var(--ui-weight-title);overflow-wrap:anywhere;min-width:0}
+body.fomo-shell .fomo-chat-edit-status{font-size:var(--ui-font-meta);color:var(--chat-meta,var(--muted));line-height:var(--ui-line-control)}
+body.fomo-shell .fomo-chat-edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-4)}
+body.fomo-shell .fomo-chat-edit-actions button{min-height:var(--ui-hit-icon);border:0;background:transparent;color:var(--chat-ink,var(--text));font-size:var(--ui-font-meta);padding:var(--ui-space-4) var(--ui-space-8);border-radius:var(--ui-radius-control);cursor:pointer}
+body.fomo-shell .fomo-chat-edit-actions button:hover{background:var(--tonal-inset-hover)}
+body.fomo-shell .fomo-chat-edit-actions button.is-primary{background:var(--tonal-card);font-weight:var(--ui-weight-label)}
+body.fomo-shell .fomo-chat-edit-card[data-state=applied] .fomo-chat-edit-status{color:var(--accent-text,var(--text))}
+
+body.fomo-shell .fomo-writing-edit-diff{font-size:var(--ui-font-label);padding:var(--ui-space-8) 0;color:var(--chat-ink,var(--text))}
+body.fomo-shell .fomo-writing-edit-diff .fomo-chat-rich-content{max-height:220px;overflow:auto;margin:var(--ui-space-8) 0;padding:var(--ui-space-8);background:var(--tonal-inset);border-radius:var(--ui-radius-group)}
+
+/* Make review body text as readable as the editor, keeping metadata quiet. */
+body.fomo-shell .agent-edit-preview>section{min-width:0;overflow:hidden}
+body.fomo-shell .agent-edit-preview>section>h3{font-size:var(--ui-font-label,13px);font-weight:var(--ui-weight-label,600);color:var(--muted);margin:0 0 10px}
+body.fomo-shell .agent-edit-preview .ai-find-answer{max-height:min(44vh,420px);overflow:auto;overflow-wrap:anywhere;color:var(--text);font-size:var(--ui-font-body,14px);line-height:var(--ui-line-reading,1.6);padding-right:6px;opacity:1}
+body.fomo-shell #dialogBody .agent-edit-preview .ai-find-answer :is(p,li,blockquote){color:var(--text);font-size:inherit;line-height:inherit;opacity:1}
+body.fomo-shell .agent-edit-preview .ai-find-answer :is(h1,h2,h3){font-size:var(--ui-font-title,16px);line-height:1.4;margin:0 0 10px}
+body.fomo-shell .agent-edit-preview .ai-find-answer :is(ul,ol){padding-inline-start:1.4em}
+body.fomo-shell .agent-edit-preview .ai-find-answer :is(table,pre){max-width:100%;overflow:auto}
+@media(min-width:651px){body.fomo-shell .agent-edit-preview>section+section{border-inline-start:1px solid var(--tonal-divider);padding-inline-start:12px}}
+body.fomo-shell .fomo-writing-edit-diff>summary{cursor:pointer;line-height:var(--ui-line-control);padding-block:var(--ui-space-4)}

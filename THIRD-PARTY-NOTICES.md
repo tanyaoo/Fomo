@@ -47,6 +47,11 @@ Barlow Regular and SemiBold — Copyright 2017 The Barlow Project Authors.
 Licensed under SIL OFL 1.1. Full license: dist/OFL-Barlow.txt (source: vendor/barlow/OFL.txt).
 Unmodified upstream fonts: google/fonts, ofl/barlow/Barlow-Regular.ttf and Barlow-SemiBold.ttf.
 
+## Lobe Icons static SVG 1.107.0
+The Kimi dark-theme vector changes only the original currentColor fill to white; original blue accent and geometry are unchanged.
+
+Provider identification icons are vendored from `@lobehub/icons-static-svg@1.107.0` (https://github.com/lobehub/lobe-icons), using the original SVG shapes. The MIT license is included in `dist/ai-provider-logos/LICENSE-LobeHub.txt`. Branding and marks remain the property of their respective holders; inclusion identifies a configured provider, not sponsorship or endorsement. The code license does not grant trademark rights. Review applicable brand permissions before a public release, including https://openai.com/brand/.
+
 <!-- STRUCTURED EDITOR DEPENDENCIES -->
 
 ## builder-util-runtime 9.7.0
@@ -185,7 +190,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## js-yaml 4.3.2
+## js-yaml 4.3.3
 
 (The MIT License)
 
@@ -208,24 +213,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-## semver 7.7.4
-
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## entities 8.1.0
 
@@ -990,6 +977,24 @@ No contributor can revoke this license.
 without any warranty or condition, and no contributor
 will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim.***
+
+## semver 7.8.6
+
+The ISC License
+
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## supports-color 7.2.0
 
