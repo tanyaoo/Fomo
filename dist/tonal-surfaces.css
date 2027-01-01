@@ -2,6 +2,14 @@
    UI chrome only. Written content, media, Markdown table/quote rules,
    explicit status indicators, accessibility focus and user color settings stay intact. */
 body.fomo-shell,body.fomo-float{
+/* FOMO UI standard v1.0: shared semantic scale (docs/fomo-ui-standard.md). */
+ --ui-font-footnote:11px;--ui-font-meta:12px;--ui-font-label:13px;--ui-font-body:14px;--ui-font-section:16px;--ui-font-title:20px;
+ --ui-line-control:1.4;--ui-line-body:1.65;--ui-line-reading:1.75;
+ --ui-weight-body:400;--ui-weight-label:500;--ui-weight-title:600;
+ --ui-space-2:2px;--ui-space-4:4px;--ui-space-8:8px;--ui-space-12:12px;--ui-space-16:16px;--ui-space-20:20px;--ui-space-24:24px;--ui-space-32:32px;
+ --ui-radius-control:var(--fomo-radius-control,6px);--ui-radius-group:8px;--ui-radius-panel:var(--fomo-radius-panel,12px);--ui-radius-dialog:var(--fomo-radius-dialog,14px);
+ --ui-icon:16px;--ui-hit-tight:24px;--ui-hit-icon:28px;--ui-hit-field:32px;--ui-hit-action:36px;--ui-header:44px;
+ --ui-motion-fast:var(--motion-fast,120ms);--ui-motion-standard:var(--motion-standard,180ms);--ui-motion-ease:var(--motion-ease,cubic-bezier(.2,0,0,1));
  --tonal-canvas:#f8f7f2;--tonal-card:#fffefa;--tonal-card-hover:#fcfbf6;
  --tonal-group:#fffefa;--tonal-rail:#f5f3ed;--tonal-inset:#f4f2ec;--tonal-inset-hover:#eeece6;
  --tonal-popover:#fffefa;--tonal-edge:rgba(54,48,39,.045);--tonal-divider:rgba(54,48,39,.065);
@@ -10,7 +18,7 @@ body.fomo-shell,body.fomo-float{
  --tonal-popover-shadow:0 2px 6px rgba(40,33,24,.045),0 10px 28px rgba(40,33,24,.09);
  --tonal-sheet-shadow:0 8px 24px rgba(40,33,24,.08),0 22px 52px rgba(40,33,24,.15);
 }
-body.fomo-shell.dark{
+body.fomo-shell.dark,body.fomo-float.dark{
  --tonal-canvas:#121212;--tonal-card:#222423;--tonal-card-hover:#292b29;
  --tonal-group:#202020;--tonal-rail:#1c1d1b;--tonal-inset:#292a27;--tonal-inset-hover:#343532;
  --tonal-popover:#262725;--tonal-edge:rgba(255,255,255,.045);--tonal-divider:rgba(255,255,255,.07);
@@ -163,13 +171,21 @@ body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.
 body.fomo-shell.long-writing :is(.writing-link-dialog,.writing-markdown-dialog,.writing-structure-dialog,.writing-reading-settings) :is(input:not([type=checkbox]),textarea,select){
  border-color:var(--tonal-edge);
 }
-body.fomo-shell :is(.float-overlay,.float-dock,.float-card){border-color:rgba(54,48,39,.045)}
-body.fomo-shell .float-card{background:#fffefa;box-shadow:none}
-body.fomo-shell .float-card .tag,body.fomo-shell.dark .float-card .tag{background:var(--accent-light-tag-fill)!important;color:var(--accent-light-tag-base-ink)!important;border:0;border-radius:6px;box-shadow:none}
+body.fomo-shell :is(.float-overlay,.float-dock,.float-card){border-color:var(--tonal-edge)}
+body.fomo-shell .float-card{background:var(--tonal-card);box-shadow:none}
+body.fomo-shell .float-card:hover{background:var(--tonal-card-hover)}
+body.fomo-shell .float-card .text{color:var(--tonal-nav-ink)}
+body.fomo-shell .float-card .tag{background:var(--accent-tag-fill)!important;color:var(--accent-tag-base-ink)!important;border:0;border-radius:6px;box-shadow:none}
+body.fomo-shell .float-card .remove,body.fomo-float .card .remove{color:var(--tonal-nav-icon)}
+body.fomo-shell .float-card .remove:hover,body.fomo-float .card .remove:hover{background:var(--tonal-inset-hover);color:var(--tonal-nav-ink)}
 body.fomo-float #panel{background:var(--tonal-inset);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow)}
 body.fomo-float #expand{background:var(--tonal-popover);border-color:var(--tonal-popover-edge);box-shadow:var(--tonal-popover-shadow)}
 body.fomo-float .card{background:var(--tonal-card);border-color:transparent;box-shadow:none}
 body.fomo-float .card:hover{background:var(--tonal-card-hover)}
+body.fomo-float{color:var(--tonal-nav-ink)}
+body.fomo-float :is(#count,header nav button,#empty,#status){color:var(--accent-meta)}
+body.fomo-float header nav button:hover{color:var(--accent-text)}
+body.fomo-float button:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 body.fomo-float .card .tag{background:var(--accent-tag-fill);color:var(--accent-tag-base-ink);border-radius:6px}
 body.fomo-shell :is(button,summary,[role=button],a[href]):focus-visible{outline-color:var(--fomo-focus)}
 }
@@ -192,7 +208,9 @@ body.fomo-shell .ai-memory-editor textarea:focus{border-color:var(--tonal-focus-
 body.fomo-shell .ai-fragment-card:hover{box-shadow:none;background:var(--tonal-card-hover)}
 body.fomo-shell .ai-fragment-card:focus-visible{outline:2px solid var(--fomo-focus);outline-offset:2px}
 body.fomo-shell .ai-find-fab,#aiFindFab{border-color:var(--tonal-edge);box-shadow:0 2px 8px rgba(0,0,0,.07)}
-body.fomo-shell .float-panel{background:transparent;border-color:transparent;box-shadow:none}
+body.fomo-shell .float-panel{background:var(--tonal-inset);border:1px solid var(--tonal-popover-edge);border-radius:var(--ui-radius-panel);box-shadow:var(--tonal-popover-shadow);padding:8px;gap:6px}
+body.fomo-shell .float-panel :is(.float-head,.float-head strong,.float-head button,.float-empty,.float-status){color:var(--tonal-nav-ink)}
+body.fomo-shell .float-panel .float-status{margin:0}
 body.fomo-shell :is(.writing-window-tools>div,.outline-copy,.share-settings-panel,.share-context-menu){border-color:var(--tonal-popover-edge)!important;box-shadow:var(--tonal-popover-shadow)!important}
 body.fomo-shell .writing-library input:not(:focus-visible){border-color:var(--tonal-edge);background:var(--writing-tint)}
 body.fomo-shell .share-template-strip{border-top-color:var(--tonal-divider)}

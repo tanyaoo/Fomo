@@ -942,6 +942,17 @@ body.fomo-shell.long-writing .writing-ai-dialog [role=status]{margin:5px 0 0}
 body.fomo-shell.long-writing .writing-context-menu .context-color-list{max-height:min(430px,calc(100dvh - 16px));scrollbar-width:thin!important;scrollbar-color:var(--writing-quote) transparent;scrollbar-gutter:stable}
 body.fomo-shell.long-writing .writing-context-menu .context-color-list::-webkit-scrollbar{display:block!important;width:5px!important}
 body.fomo-shell.long-writing .writing-context-menu .context-color-list::-webkit-scrollbar-thumb{background:var(--writing-quote);border-radius:5px}
+/* Scrollbars are normally hidden in the shell; overflow menus need an
+   affordance so lower commands are discoverable without moving the document. */
+body.fomo-shell.long-writing :is(#noteContextMenu,#composeContextMenu).writing-context-menu,
+body.fomo-shell.long-writing :is(#noteContextMenu,#composeContextMenu).writing-context-menu :is(.context-copy-row,.context-ai-skills){
+ scrollbar-width:thin!important;scrollbar-color:color-mix(in srgb,var(--writing-muted,var(--muted)) 55%,transparent) transparent;
+}
+body.fomo-shell.long-writing :is(#noteContextMenu,#composeContextMenu).writing-context-menu::-webkit-scrollbar,
+body.fomo-shell.long-writing :is(#noteContextMenu,#composeContextMenu).writing-context-menu :is(.context-copy-row,.context-ai-skills)::-webkit-scrollbar{
+ display:block!important;width:5px!important;height:5px!important
+}
+
 /* Notion-style margin discussion: a paper-width canvas and text-aligned cards. */
 body.fomo-shell.long-writing{--review-comment-mark:#f9efc9;--review-reaction-mark:#f1ede1;--review-comment-line:#d5ad57;--review-reaction-line:#c8bfa9}
 body.fomo-shell.long-writing.dark{--review-comment-mark:#403828;--review-reaction-mark:#36332e;--review-comment-line:#806b3c;--review-reaction-line:#696050}
@@ -1087,3 +1098,209 @@ body.fomo-shell.long-writing .material-preview-header{background:transparent}
 
 .material-drop-target{box-shadow:inset 0 1px 0 var(--writing-muted)}
 .material-reference-locations{font-size:12px;color:var(--writing-muted);padding:6px 2px}.material-reference-locations button{display:block;width:100%;text-align:left;border-radius:5px;padding:5px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.material-reference-locations button:hover{background:var(--writing-tint)}
+
+.writing-ai-dialog [data-ai-source-detail]{border:0;padding:4px 0}.writing-ai-dialog [data-ai-source-detail] textarea{max-height:94px}.writing-ai-dialog [data-ai-source-detail] summary{font-size:12px}.writing-ai-dialog [data-ai-result]{min-height:58px}.writing-ai-dialog [data-ai-reject]{background:transparent;color:var(--writing-muted)}
+
+.writing-ai-dialog.writing-ai-result-mode [data-ai-result]{min-height:52px;height:auto;max-height:160px}.writing-ai-dialog.writing-ai-result-mode [data-ai-source-detail]{padding:2px 0}.writing-ai-dialog.writing-ai-result-mode .writing-ai-disclosure{margin:4px 0}.writing-ai-dialog .writing-ai-skill-label[hidden],.writing-ai-dialog [data-ai-adjust][hidden]{display:none!important}
+
+/* Inline AI remains anchored and quiet; materials are opt-in, candidates are editable. */
+.writing-ai-dialog [data-ai-materials]{margin:9px 0;border:0}
+.writing-ai-dialog [data-ai-material-summary]{font-size:12px;color:var(--writing-muted);cursor:pointer;padding:5px 0}
+.writing-ai-dialog .writing-ai-material-hint{font-size:11px;color:var(--writing-muted);margin:5px 0;line-height:1.5}
+.writing-ai-dialog [data-ai-material-list]{max-height:220px;overflow:auto;border-radius:8px}
+.writing-ai-dialog .writing-ai-material-row{padding:6px 7px;border-bottom:1px solid var(--writing-rule)}
+.writing-ai-dialog .writing-ai-material-row:last-child{border-bottom:0}
+.writing-ai-dialog .writing-ai-material-row label{display:flex;align-items:center;gap:8px;margin:0;color:var(--writing-ink);cursor:pointer}
+.writing-ai-dialog .writing-ai-material-row input[type=checkbox]{width:15px;height:15px;flex:none;accent-color:var(--writing-ink)}
+.writing-ai-dialog .writing-ai-material-row label span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.writing-ai-dialog .writing-ai-material-row pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:130px;overflow:auto;font:inherit;font-size:12px;line-height:1.6;margin:7px 0 0;padding:7px;background:var(--writing-tint);border-radius:6px}
+.writing-ai-dialog .writing-ai-result-tools{display:flex;align-items:center;gap:4px;margin:8px 0 5px;flex-wrap:wrap}
+.writing-ai-dialog .writing-ai-result-tools button{background:transparent;color:var(--writing-muted);padding:5px 7px;font-size:12px}
+.writing-ai-dialog .writing-ai-result-tools button[aria-pressed=true]{background:var(--writing-tint);color:var(--writing-ink)}
+.writing-ai-dialog [data-ai-result-count]{margin-left:auto;font-size:11px;color:var(--writing-muted)}
+.writing-ai-dialog .writing-ai-rendered{max-height:30dvh;min-height:100px;overflow:auto;padding:10px 12px;border-radius:8px;border:1px solid var(--writing-rule);font-size:13px;line-height:1.7;color:var(--writing-ink)}
+.writing-ai-dialog .writing-ai-rendered :is(h1,h2,h3,h4,h5,h6){font-size:15px;line-height:1.5;margin:8px 0}
+.writing-ai-dialog .writing-ai-rendered p{margin:0 0 8px}
+.writing-ai-dialog .writing-ai-rendered blockquote{border-left:2px solid var(--writing-rule);margin:6px 0;padding-left:10px}
+.writing-ai-dialog .writing-ai-rendered pre{overflow:auto;padding:8px;border-radius:5px;background:var(--writing-tint);white-space:pre}
+.writing-ai-dialog .writing-ai-rendered table{border-collapse:collapse;width:max-content;min-width:100%;font-size:12px}
+.writing-ai-dialog .writing-ai-rendered :is(th,td){border:1px solid var(--writing-rule);padding:5px 8px}
+.writing-ai-dialog .writing-ai-rendered th{background:var(--writing-tint)}
+.writing-ai-dialog .writing-ai-rendered a{color:var(--writing-ink);text-decoration:underline;text-underline-offset:2px}
+.writing-ai-dialog .writing-ai-result-actions button[data-ai-rich-insert]{border:1px solid var(--writing-rule);background:transparent}
+.writing-ai-dialog :is(button,select,input):focus-visible{outline:1px solid var(--writing-muted);outline-offset:2px}
+
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-material-row label{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-material-row input[type=checkbox]{width:15px;min-width:15px;max-width:15px;height:15px;padding:0;margin:0;flex:0 0 15px;appearance:auto;accent-color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-material-row label span{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+body.fomo-shell.long-writing .writing-ai-dialog .writing-ai-result-actions{position:sticky;bottom:-11px;background:var(--writing-popover);padding:8px 0 5px;z-index:1;gap:4px}
+body.fomo-shell.long-writing .writing-ai-dialog [data-ai-result-tools] button[aria-pressed=true]{background:var(--writing-tint)}
+
+.ai-entries-hidden .context-ai-group,.ai-entries-hidden [data-writing-action="manageAiSkills"],.ai-entries-hidden [data-writing-action="continueAi"],.ai-entries-hidden [data-ai-skill]{display:none!important}
+
+/* Writing AI uses the same quiet, keyboard-navigable selection style as Agent. */
+.writing-ai-dialog .writing-ai-select{position:relative;display:block;min-width:0}
+.writing-ai-dialog .writing-ai-native-select{position:absolute!important;clip-path:inset(50%);width:1px!important;height:1px!important;padding:0!important;border:0!important;overflow:hidden;pointer-events:none}
+.writing-ai-dialog .writing-ai-skill-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:35px;padding:6px 9px;border:1px solid transparent;background:var(--writing-tint);color:var(--writing-ink);text-align:left;border-radius:7px}
+.writing-ai-dialog .writing-ai-skill-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing-ai-dialog .writing-ai-select-arrow{font-size:17px;line-height:1;color:var(--writing-muted);flex:none}
+.writing-ai-dialog .writing-ai-skill-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid var(--writing-rule);border-radius:10px;background:var(--writing-popover);color:var(--writing-ink);box-shadow:var(--writing-shadow);overflow:auto;font:inherit}
+.writing-ai-dialog .writing-ai-skill-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--writing-ink);text-align:left;font-size:13px}
+.writing-ai-dialog .writing-ai-skill-menu button:is(:hover,.is-current){background:var(--writing-tint)}
+.writing-ai-dialog .writing-ai-select-check{visibility:hidden;flex:none;font-size:12px;color:var(--writing-muted)}
+.writing-ai-dialog .writing-ai-skill-menu button[aria-selected=true] .writing-ai-select-check{visibility:visible}
+.writing-ai-dialog .writing-ai-actions>button:not(.writing-ai-primary),.writing-ai-dialog .writing-ai-result-actions>button:not(.writing-ai-primary){background:transparent;border-color:transparent}
+.writing-ai-dialog .writing-ai-actions>button:not(.writing-ai-primary):hover,.writing-ai-dialog .writing-ai-result-actions>button:not(.writing-ai-primary):hover{background:var(--writing-tint)}
+.writing-ai-dialog .writing-ai-head [data-ai-close]{background:transparent}
+.writing-ai-dialog .writing-ai-head [data-ai-close]:hover{background:var(--writing-tint)}
+.writing-ai-dialog .writing-ai-result-tools button[aria-pressed=true]{font-weight:550}
+.writing-ai-dialog textarea:focus{outline:none;border-color:var(--writing-rule);box-shadow:0 0 0 1px var(--writing-rule)}
+
+.writing-ai-dialog .writing-ai-skill-label{display:grid;gap:5px;margin:5px 0;color:var(--writing-muted)}
+
+body.fomo-shell.long-writing .writing-ai-dialog :is(textarea,input,button):focus-visible{outline:1px solid var(--writing-muted);outline-offset:1px}
+body.fomo-shell.long-writing .writing-ai-dialog textarea:focus-visible{outline-offset:0}
+body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-result-mode .writing-ai-disclosure{display:none}
+
+/* Notion-inspired AI dock: reserve an actual right-hand layout column. */
+.writing-ai-dock-toggle{display:none}
+body.fomo-shell.long-writing .writing-ai-dock-toggle:not([hidden]){display:grid;place-items:center;position:fixed;right:18px;bottom:18px;width:42px;height:42px;z-index:23;border:1px solid var(--writing-rule);border-radius:12px;background:var(--writing-popover);color:var(--writing-ink);box-shadow:var(--writing-shadow);cursor:pointer;-webkit-app-region:no-drag}
+body.fomo-shell.long-writing .writing-ai-dock-toggle svg{width:20px;height:20px}
+body.fomo-shell.long-writing .writing-ai-dock-toggle:hover{background:var(--writing-tint)}
+body.fomo-shell.long-writing .writing-ai-dock-toggle:disabled{opacity:.5;cursor:not-allowed}
+body.fomo-shell.long-writing.writing-ai-docked-open .writing-ai-dock-toggle{display:none}
+body.fomo-shell.long-writing.writing-ai-docked-open{--writing-ai-left-space:0px;--writing-ai-review-space:0px}
+body.fomo-shell.long-writing.writing-ai-docked-open.writing-outline-docked{--writing-ai-left-space:var(--rail-offset)}
+body.fomo-shell.long-writing.writing-ai-docked-open.writing-review-docked{--writing-ai-review-space:var(--review-space,292px)}
+body.fomo-shell.long-writing.writing-ai-docked-open:is(.compose-window,.note-window) :is(#trayComposer,.note-window-content){width:min(var(--writing-column-width,680px),max(0px,calc(100% - var(--writing-ai-space,360px) - var(--writing-ai-left-space) - var(--writing-ai-review-space) - 16px)));max-width:none;margin-left:calc(var(--writing-ai-left-space) + max(8px,(100% - var(--writing-ai-space,360px) - var(--writing-ai-left-space) - var(--writing-ai-review-space) - var(--writing-column-width,680px))/2));margin-right:auto;min-width:0}
+body.fomo-shell.long-writing.writing-ai-docked-open .writing-review-rail{right:calc(var(--writing-ai-space,360px) + 14px)}
+body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-dock{position:fixed;inset:48px 0 0 auto;left:auto!important;top:48px!important;right:0;bottom:0;width:var(--writing-ai-space,360px);max-width:none;height:auto;max-height:none;margin:0;padding:12px 14px;border:0;border-left:1px solid var(--writing-rule);border-radius:0;box-shadow:none;background:var(--writing-popover);overflow:auto;overscroll-behavior:contain;z-index:19}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-head{position:sticky;top:-12px;z-index:2;padding:9px 0;background:var(--writing-popover);border-bottom:1px solid var(--writing-rule);gap:5px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-head strong{flex:1;white-space:nowrap}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-refresh-scope{background:transparent;color:var(--writing-muted);font-size:11px;white-space:nowrap}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-result-actions{bottom:-12px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-result-actions button{flex:0 1 auto}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-disclosure{font-size:12px}
+@media(max-width:620px){body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-dock{padding:8px}.writing-ai-dock .writing-ai-head{flex-wrap:wrap}.writing-ai-dock .writing-ai-actions,.writing-ai-dock .writing-ai-result-actions{gap:3px}.writing-ai-dock .writing-ai-actions button,.writing-ai-dock .writing-ai-result-actions button{font-size:11px;padding:5px}.writing-ai-dock-toggle:not([hidden]){right:10px;bottom:12px}}
+
+body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-dock[open]{display:flex!important;flex-direction:column;gap:0;overflow:hidden!important;border-radius:0!important;box-shadow:none!important;border:0!important;border-left:1px solid var(--writing-rule)!important}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-head{position:static;flex:none;padding:4px 0 9px;margin-bottom:0}
+.writing-ai-dock-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px;padding:10px 0}
+.writing-ai-dock-welcome{display:flex;flex-direction:column;gap:8px;margin:12px 0 6px}
+.writing-ai-dock-welcome strong{font-size:15px;line-height:1.4;font-weight:650}
+.writing-ai-dock-welcome p{font-size:12px;line-height:1.65;color:var(--writing-muted);margin:0}
+.writing-ai-dock-quick{display:flex;flex-direction:column;gap:3px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick button{background:transparent;text-align:left;padding:7px 6px;border-radius:6px;color:var(--writing-ink);min-height:32px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick button:hover{background:var(--writing-tint)}
+.writing-ai-dock-composer{flex:0 1 auto;max-height:60%;overflow:auto;min-height:0;border-top:1px solid var(--writing-rule);padding-top:7px}
+.writing-ai-dock .writing-ai-dock-composer details{border-block:0;padding:2px 0}
+.writing-ai-dock .writing-ai-skill-label{display:flex;align-items:center;gap:7px;margin:5px 0;font-size:12px}
+.writing-ai-dock .writing-ai-skill-label .writing-ai-select{flex:1}
+.writing-ai-dock .writing-ai-skill-label>span:first-child{flex:none}
+.writing-ai-dock [data-ai-prompt]{min-height:60px}
+.writing-ai-dock [data-ai-result-row]{display:flex;flex:1;min-height:120px;flex-direction:column}
+.writing-ai-dock [data-ai-result]{flex:1;min-height:120px;max-height:none;resize:vertical}
+.writing-ai-dock .writing-ai-rendered{flex:1;max-height:none;min-height:120px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-result-actions{position:static;padding:7px 0}
+.writing-ai-dock .writing-ai-dock-body [role=status]{margin:4px 0}
+@media(max-width:620px){.writing-ai-dock-composer{max-height:65%;padding-top:4px}.writing-ai-dock-welcome{margin:6px 0}.writing-ai-dock-welcome strong{font-size:14px}.writing-ai-dock .writing-ai-skill-label{flex-wrap:wrap;gap:3px}.writing-ai-dock .writing-ai-skill-label .writing-ai-select{flex-basis:100%}}
+
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick button{display:flex;align-items:center;justify-content:space-between}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick button::after{content:"›";color:var(--writing-muted);font-size:16px}
+
+/* Use the same model and per-request thinking controls in inline writing and the writing dock. */
+.writing-ai-dialog .writing-ai-model-row{display:flex;align-items:center;gap:8px;min-width:0;margin:6px 0;font-size:12px;color:var(--writing-muted)}
+.writing-ai-dialog .writing-ai-model-row[hidden],.writing-ai-dialog [data-ai-reasoning][hidden]{display:none!important}
+.writing-ai-dialog [data-ai-model-name]{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing-ai-dialog [data-ai-reasoning]{flex:0 1 auto;min-width:0;width:auto;max-width:55%;font-size:12px;padding:3px 6px;color:var(--writing-text);border:1px solid var(--writing-rule);border-radius:6px;background:var(--writing-surface,var(--bg))}
+
+.writing-ai-dialog [data-ai-model-name]{text-align:left;background:transparent;border:0;min-width:0;padding:3px 0;color:var(--writing-muted);font:inherit;cursor:pointer}
+.writing-ai-dialog [data-ai-model-name]:hover{color:var(--writing-text)}
+.writing-ai-model-menu:popover-open{position:fixed;margin:0;padding:8px;border:1px solid var(--writing-rule);border-radius:10px;background:var(--writing-surface,var(--bg));color:var(--writing-text);box-shadow:0 10px 28px #0002;box-sizing:border-box;overflow:auto;font-size:12px}
+.writing-ai-model-menu input{width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid var(--writing-rule);border-radius:6px;background:transparent;color:inherit;font:inherit}
+.writing-ai-model-choices{display:grid;gap:2px;max-height:230px;overflow:auto;margin-top:5px}
+.writing-ai-model-choices button{display:flex;justify-content:space-between;gap:6px;text-align:left;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.writing-ai-model-choices button span{min-width:0;overflow-wrap:anywhere}.writing-ai-model-choices button small{flex:none;color:var(--writing-muted)}
+.writing-ai-model-choices button:is(:hover,:focus-visible,[aria-selected=true]){background:var(--writing-hover,var(--hover));outline:none}
+.writing-ai-model-notice{display:block;color:var(--writing-muted);padding:4px 0}.writing-ai-model-notice:empty{display:none}
+
+/* Keep model and generation actions accessible when the writing composer scrolls. */
+.writing-ai-dock-controls{flex:none;min-width:0;background:var(--writing-popover);padding-top:5px}
+body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-dock[open]{top:48px!important;right:var(--writing-ai-gutter,16px);bottom:12px;width:var(--writing-ai-panel-width,370px);border:1px solid var(--writing-rule)!important;border-radius:12px!important;box-sizing:border-box}
+@media(max-width:780px){body.fomo-shell.long-writing .writing-ai-dialog.writing-ai-dock[open]{bottom:8px;border-radius:10px!important}}
+
+/* A single compact writing composer: explicit context, a quiet prompt and persistent actions. */
+.writing-ai-dock .writing-ai-dock-body{padding-top:10px;gap:6px}
+.writing-ai-dock .writing-ai-dock-composer{padding-top:5px}
+.writing-ai-dock-contexts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:2px 0 6px;align-items:start}
+.writing-ai-dock-contexts:has([data-ai-materials][hidden]){grid-template-columns:minmax(0,1fr)}
+.writing-ai-dock .writing-ai-dock-contexts details{min-width:0;padding:2px 4px;border-radius:5px}
+.writing-ai-dock .writing-ai-dock-contexts details[open]{grid-column:1/-1;background:var(--writing-tint)}
+.writing-ai-dock-contexts summary{white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:12px;color:var(--writing-muted)}
+.writing-ai-dock .writing-ai-dock-contexts details:not([open]):hover{background:var(--writing-tint)}
+.writing-ai-dock [data-ai-prompt-row]{display:block;margin:0 0 5px}
+.writing-ai-dock [data-ai-prompt-row][hidden]{display:none!important}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-prompt]{background:var(--writing-tint);border:1px solid var(--writing-rule);min-height:76px;width:100%;padding:10px;resize:vertical;border-radius:8px;font-size:13px;line-height:1.55;box-sizing:border-box}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-label{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;margin:4px 0}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-label .writing-ai-select{flex:1 1 auto;min-width:0}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-manage-toggle{flex:none;padding:5px 6px;background:transparent;color:var(--writing-muted);font-size:12px;border-radius:5px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-manage-toggle:is(:hover,[aria-expanded=true]){background:var(--writing-tint);color:var(--writing-ink)}
+.writing-ai-dock [data-ai-manage] summary[hidden]{display:none!important}
+.writing-ai-dock [data-ai-manage]:not([open]){display:none}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-disclosure{font-size:11px;line-height:1.5;color:var(--writing-muted);margin:4px 0 1px}
+.writing-ai-dock-controls{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.writing-ai-dock-controls .writing-ai-model-row{margin:2px 0;min-width:0}
+.writing-ai-dock-controls .writing-ai-actions{margin:0;flex:none}
+@media(min-width:900px){.writing-ai-dock-controls{flex-direction:row;align-items:center;justify-content:flex-end;gap:8px}.writing-ai-dock-controls .writing-ai-model-row{flex:1 1 auto}.writing-ai-dock-controls .writing-ai-actions{flex:0 0 auto}}
+@media(max-width:620px){.writing-ai-dock-contexts{grid-template-columns:minmax(0,1fr);gap:3px;margin-bottom:4px}.writing-ai-dock-controls .writing-ai-model-row{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}.writing-ai-dock-controls [data-ai-reasoning]{max-width:100%;justify-self:start}.writing-ai-dock .writing-ai-skill-label>span:first-child{display:none}.writing-ai-dock [data-ai-prompt]{min-height:60px}}
+
+.writing-ai-dock .writing-ai-dock-contexts details{margin:0!important;align-self:start}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-result-row]{flex:0 1 auto;min-height:0}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-result]{flex:0 1 auto;min-height:96px;max-height:380px;box-sizing:border-box}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-rendered]{flex:0 1 auto;min-height:64px;max-height:380px;overflow:auto}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-result-actions{margin:2px 0 0;padding:5px 0;justify-content:flex-end}
+
+.writing-ai-dock .writing-ai-dock-contexts summary{padding:3px 0!important;margin:0!important}
+.writing-ai-model-notice .writing-ai-model-retry{display:inline-block;margin-left:4px;padding:3px 5px;background:transparent;color:var(--writing-ink);border:0;border-radius:4px;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+
+/* Docked writing AI uses the conversation composer and reading hierarchy, not a settings form. */
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-head{border-bottom:0;padding:4px 0 10px;font-size:var(--ui-font-label)}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome{gap:8px;margin:16px 0 10px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome h3{font-size:var(--ui-font-title);line-height:var(--ui-line-control);font-weight:var(--ui-weight-title);letter-spacing:-.25px;color:var(--writing-ink);margin:0}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome p{font-size:var(--ui-font-label);line-height:var(--ui-line-body);color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick{gap:1px;margin-top:6px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick button{font-size:var(--ui-font-label);min-height:var(--ui-hit-field);padding-inline:4px}
+body.fomo-shell.long-writing .writing-ai-dock-input-shell{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;min-width:0;max-height:64%;box-sizing:border-box;padding:8px 10px 6px;border:1px solid var(--writing-rule);border-radius:var(--ui-radius-panel);background:var(--writing-popover);container-type:inline-size}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-composer{flex:1 1 auto;max-height:none;min-height:0;overflow:auto;border:0;padding:0;scrollbar-width:thin;overscroll-behavior:contain}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-contexts{margin:0 0 5px;padding:0 0 5px;border-bottom:1px solid var(--writing-rule);gap:3px 6px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-contexts details{padding:1px 3px;border-radius:var(--ui-radius-control)}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-prompt-row]{margin:0;padding:0}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-prompt]{height:64px;min-height:56px;max-height:132px;width:100%;padding:7px 2px;resize:none;border:0;border-radius:0;outline:0;box-shadow:none;background:transparent;font-size:var(--ui-font-body);line-height:var(--ui-line-body);color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-prompt]:focus-visible{outline:0;box-shadow:none}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-label{margin:2px 0 4px;gap:5px}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-trigger{background:transparent;border-radius:var(--ui-radius-control);min-height:var(--ui-hit-icon);padding:4px 6px;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-trigger:is(:hover,[aria-expanded=true]){background:var(--writing-tint)}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-controls{flex:none;min-width:0;background:transparent;flex-direction:column;gap:3px;padding:2px 0 0}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-controls .writing-ai-model-row{min-width:0;flex:1 1 auto;max-width:100%}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-controls .writing-ai-actions{flex:none;justify-content:flex-end;flex-wrap:wrap}
+body.fomo-shell.long-writing .writing-ai-dock>.writing-ai-disclosure{flex:none;text-align:center;font-size:var(--ui-font-footnote);line-height:var(--ui-line-control);margin:6px 0 0;color:var(--writing-muted)}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-rendered]{min-height:0;max-height:none;padding:6px 1px;border:0;border-radius:0;background:transparent;font-size:var(--ui-font-body);line-height:var(--ui-line-reading);overflow:auto;color:var(--writing-ink)}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-rendered]>p:last-child{margin-bottom:0}
+body.fomo-shell.long-writing .writing-ai-dock [data-ai-result]{background:transparent;font-size:var(--ui-font-body);line-height:var(--ui-line-reading)}
+body.fomo-shell.long-writing .writing-ai-dock .writing-ai-result-tools button{min-height:var(--ui-hit-icon);border-radius:var(--ui-radius-control)}
+@container(min-width:310px){body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-controls{flex-direction:row;align-items:center;gap:6px}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-controls .writing-ai-actions{flex:0 0 auto}}
+body.fomo-shell.long-writing .writing-ai-dock-body{scrollbar-width:thin;overscroll-behavior:contain;scrollbar-color:color-mix(in srgb,var(--writing-muted) 45%,transparent) transparent}
+@media(max-width:620px){body.fomo-shell.long-writing .writing-ai-dock-input-shell{padding:6px;max-height:70%}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome{margin:6px 0;gap:4px}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome h3{font-size:var(--ui-font-section)}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-welcome p{display:none}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-dock-quick{margin-top:2px}body.fomo-shell.long-writing .writing-ai-dock [data-ai-prompt]{height:52px;min-height:48px}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-skill-trigger{font-size:var(--ui-font-meta);padding-inline:3px}body.fomo-shell.long-writing .writing-ai-dock .writing-ai-manage-toggle{padding-inline:3px}}
+/* UX07: share the main chat's <360 CSS px temporary focus layout. The editor is
+   hidden, not squeezed to a few pixels or overlaid while remaining interactive. */
+body.fomo-shell.long-writing.writing-ai-docked-open.writing-ai-focus-only :is(#trayComposer,.note-window-content,#writingOutline,#writingReviewRail,.writing-sidebar-resize,.writing-outline-toggle,.writing-review-toggle){visibility:hidden!important;pointer-events:none!important}
+body.fomo-shell.long-writing.writing-ai-docked-open.writing-ai-focus-only .writing-ai-dialog.writing-ai-dock[open]{left:var(--writing-ai-gutter,8px)!important;right:var(--writing-ai-gutter,8px);width:var(--writing-ai-panel-width);max-width:calc(100vw - 16px)}
+
+/* Keep the existing writing column during a native dock transaction. The panel
+   becomes visible only after the actual viewport has settled. */
+body.fomo-shell.long-writing.writing-ai-layout-pending :is(#trayComposer,.note-window-content){
+ width:var(--writing-ai-transition-width,var(--writing-column-width,680px))!important;
+ max-width:var(--writing-ai-transition-width,var(--writing-column-width,680px))!important;
+ margin-left:var(--writing-ai-transition-left,0px)!important;transition:none!important;
+}
+body.fomo-shell.long-writing.writing-ai-layout-pending .writing-ai-dock[open]{visibility:hidden;pointer-events:none}

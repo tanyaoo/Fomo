@@ -308,18 +308,36 @@
       await draftWrites;
       if (draftError) throw draftError;
     }
-    async function requestClose() {
+    let noteCloseInFlight = null;
+    function requestClose() {
+      if (noteCloseInFlight) return noteCloseInFlight;
+      const task = performNoteClose();
+      noteCloseInFlight = task;
+      task.then(() => {
+        if (noteCloseInFlight === task) noteCloseInFlight = null;
+      }, () => {
+        if (noteCloseInFlight === task) noteCloseInFlight = null;
+      });
+      return task;
+    }
+    async function performNoteClose() {
       if (document.activeElement?.matches(".writing-caption-input")) document.activeElement.blur();
       if (autoPending) await autoPending;
       if (saving || reading) return;
       if ($("#noteEditor").writingFiles && !await $("#noteEditor").writingFiles.leave()) return;
       rememberReadingView();
       try {
+        if ($("#noteEditor").flushWritingAIChat && !await $("#noteEditor").flushWritingAIChat()) {
+          $("#noteWindowStatus").textContent = "AI \u5BF9\u8BDD\u5C1A\u672A\u4FDD\u5B58\uFF0C\u8BF7\u6253\u5F00 AI \u4FA7\u680F\u91CD\u8BD5\u540E\u5173\u95ED\u3002";
+          return;
+        }
         if (longMode && !await leaveWriting()) return;
         await flushDraft();
         await window.memoNote.close();
       } catch (error) {
         $("#noteWindowStatus").textContent = "\u5173\u95ED\u5931\u8D25\uFF0C\u5185\u5BB9\u4ECD\u4FDD\u7559\uFF1A" + error.message;
+      } finally {
+        $("#noteEditor").cancelWritingAIChatClose?.();
       }
     }
     function compactReferences(root, links) {

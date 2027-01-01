@@ -18,11 +18,13 @@ function validateMigratedDraft(draft) {
   if(draft.annotationDrafts&&(typeof draft.annotationDrafts!=='object'||Array.isArray(draft.annotationDrafts)||Object.entries(draft.annotationDrafts).some(([id,value])=>!Core.annotationDraft(id,value))))throw Error('批注草稿结构无效');
 }
 
+let storageDiagnostics=null;
+function setStorageDiagnostics(observer){storageDiagnostics=typeof observer==='function'?observer:null;}
 async function atomicWrite(file, value, io = fs) {
-  await io.mkdir(path.dirname(file), { recursive: true });
   const temp = file + '.' + randomUUID() + '.tmp';
   let handle;
   try {
+    await io.mkdir(path.dirname(file), { recursive: true });
     handle = await io.open(temp, 'wx');
     await handle.writeFile(value);
     await handle.sync();
@@ -43,6 +45,7 @@ async function atomicWrite(file, value, io = fs) {
   } catch (error) {
     await handle?.close().catch(() => {});
     await io.unlink(temp).catch(() => {});
+    try{storageDiagnostics?.(error);}catch{}
     throw error;
   }
 }
@@ -290,6 +293,8 @@ class FileStore {
   restoreComposeDraftBackup(request) { return this.serialize(() => this.backups.restoreComposeDraft(request)); }
   deleteBackup(id) { return this.serialize(() => this.backups.remove(id)); }
   restoreBackup(request) { return this.serialize(() => this.backups.restore(request)); }
+  restoreAiMemoryBackup(request) { return this.serialize(()=>this.backups.restoreMemoryProfile(request)); }
+  restoreAiTaskBackup(request) { return this.serialize(()=>this.backups.restoreTaskArchive(request)); }
   restoreAiConversationBackup(request) { return this.serialize(() => this.backups.restoreConversations(request)); }
   purge(ids) {
     return this.serialize(async () => {
@@ -467,4 +472,4 @@ class FileStore {
     } catch (error) { this.warning = '笔记已保存，Markdown 副本生成失败：' + error.message; }
   }
 }
-module.exports = { FileStore, atomicWrite, markdown, validComposeDraft };
+module.exports = { FileStore, atomicWrite, markdown, validComposeDraft, setStorageDiagnostics };

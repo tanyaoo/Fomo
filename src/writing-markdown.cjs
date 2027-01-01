@@ -247,4 +247,22 @@ function toMarkdown(html,{content='',images=[],imageURL=index=>images[index],reu
  return (result+(definitions.length?'\n\n'+definitions.join('\n\n'):'')).trim();
 }
 
-module.exports={fromMarkdown,toMarkdown,safeURL};
+const aiParser=new MarkdownIt({html:false,linkify:false,typographer:false,breaks:true});
+aiParser.validateLink=url=>typeof url==='string'&&/^https?:\/\//i.test(url)&&safeURL(url);
+aiParser.renderer.rules.image=(tokens,i)=>'<span class="ai-image-placeholder">[图片：'+escapeHTML(tokens[i].content||'未附带原图')+']</span>';
+function renderAI(source){return aiParser.render(String(source??'').slice(0,60000));}
+// Match the editor's ordinary block text representation for local search and
+// history. Keep headings as text, list markers and stable note-reference URLs.
+function plainTextHTML(html){
+ function block(n,depth=0){
+  if(n.type==='text')return n.data||'';const tag=n.name||'',attrs=n.attribs||{},children=n.children||[];
+  if(tag==='img')return '';if(tag==='br')return '\n';
+  if(tag==='a'&&/^fomo:\/\/note\/[a-zA-Z0-9-]{1,100}$/.test(attrs.href||''))return attrs.href;
+  if((tag==='p'||/^h[1-6]$/.test(tag))&&children.length===1&&children[0].name==='br')return '';
+  if(tag==='ul'||tag==='ol')return children.filter(c=>c.name==='li').map((c,i)=>'  '.repeat(depth)+(tag==='ol'?String((Number(attrs.start)||1)+i)+'. ':c.attribs?.['data-checked']==='true'?'- [x] ':'- ')+block(c,depth+1).trim()).join('\n');
+  const inline=['p','h1','h2','h3','h4','h5','h6','span','strong','em','b','i','s','del','code','a','u','mark','pre'].includes(tag);
+  return children.map(c=>block(c,depth)).join(inline?'':'\n');
+ }
+ return block(parseDocument(String(html||''))).trim();
+}
+module.exports={fromMarkdown,toMarkdown,safeURL,renderAI,plainTextHTML};

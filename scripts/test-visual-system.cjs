@@ -98,7 +98,7 @@ if(typeof electron==='string'){
   await wait(()=>ev(note,'document.body.classList.contains("local-active")&&document.querySelector("#noteEditor").textContent.includes("原生拖入 Markdown")'),'native file drop');await ev(note,'document.querySelector("#dropFixture").remove()');assert.equal(fs.readFileSync(file,'utf8'),original);await measure(note,'local-markdown',true);
   await click(note,'#returnToWriting');await wait(()=>ev(note,'!document.body.classList.contains("local-active")'),'return without losing document');assert.equal(fs.readFileSync(file,'utf8'),original);
   // New compose editor has the same geometry and uses its own draft.
-  await ev(note,'document.querySelector("#composeNote").click()');const compose=await win('compose');await wait(()=>ev(compose,'!!document.querySelector("#composeEditor")?.memoEditor'),'compose');
+  await ev(note,'document.querySelector("#composeNote").click()');const compose=await win('compose');await wait(()=>ev(compose,'!!document.querySelector("#composeEditor")?.memoEditor&&document.querySelector("#composeEditor").getAttribute("aria-busy")==="false"&&!document.querySelector("#writingMode").disabled'),'compose ready');
   await ev(compose,'if(!document.body.classList.contains("long-writing"))document.querySelector("#writingMode").click()');await wait(()=>ev(compose,'document.body.classList.contains("long-writing")'),'compose writing mode');await ev(compose,`document.querySelector('#composeEditor').memoEditor.setHTML(${JSON.stringify(html)})`);await measure(compose,'new-compose',true);
   console.log(`PASS: ${matrix} theme/width/zoom checks, outline wrapping and durable fold, library search and scroll, OS-backed markdown drop, original unchanged. Evidence: ${directory}`);
   app.exit(0);

@@ -172,7 +172,10 @@ body.compose-window.dark #tagMenu[aria-label="引用建议"] button:is(:hover,.s
  background:var(--reference-selection);color:var(--reference-text);box-shadow:none;
 }
 :is(.fomo-shell #tagSuggestions[data-kind=reference],body.compose-window #tagMenu[aria-label="引用建议"]) :is(.suggestion-date,.reference-date) {
- font-size:var(--memo-tag-font-size,12px);line-height:1.5;margin-bottom:6px;color:#949494;
+ font-size:var(--memo-tag-font-size,12px);line-height:1.5;margin-bottom:6px;color:var(--fomo-meta-ink,var(--muted));
+}
+:is(.fomo-shell #tagSuggestions[data-kind=reference],body.compose-window #tagMenu[aria-label="引用建议"]) button:is(:hover,.selected,[aria-selected=true]) :is(.suggestion-date,.reference-date) {
+ color:var(--tonal-nav-ink,var(--fomo-meta-ink,var(--muted)));
 }
 :is(.fomo-shell #tagSuggestions[data-kind=reference],body.compose-window #tagMenu[aria-label="引用建议"]) :is(.suggestion-title,.reference-label) {
  font-size:var(--memo-font-size,14px);line-height:var(--memo-line-height,1.8);color:var(--reference-text);word-break:break-all;
@@ -1142,3 +1145,66 @@ body.fomo-shell mark[data-writing-highlight]{--fomo-highlight-fill:var(--writing
 .fomo-shell #dialog #discoveryRows{max-height:max(100px,calc(100dvh - 270px));overflow:auto;scrollbar-width:thin}
 .fomo-shell #dialog .discovery-actions{position:static;flex:none;margin-top:4px;padding:4px 0}
 .discovery-card input[type=checkbox]{accent-color:var(--accent-color,#72b98e)}
+
+/* Scoped, opt-in AI thinking inside the existing note discovery flow. */
+.discovery-ai-pane{border-top:1px solid var(--tonal-divider,var(--line));padding:13px 0 0;display:grid;gap:8px;color:var(--text);font-size:13px}
+.discovery-ai-pane[hidden],.discovery-ai-pane [hidden]{display:none!important}
+.discovery-ai-pane :is(h3,h4,p){margin:0;line-height:1.65}
+.discovery-ai-pane h3{font-size:15px;font-weight:600}
+.discovery-ai-pane h4{font-size:13px;font-weight:600}
+.discovery-ai-pane>p,.discovery-ai-scope,#discoveryAiStatus{color:var(--muted)}
+.discovery-ai-scope{font-variant-numeric:tabular-nums}
+.discovery-ai-pane textarea{width:100%;min-height:56px;box-sizing:border-box;padding:9px 10px;border:1px solid var(--tonal-edge,var(--line));border-radius:8px;resize:vertical;background:var(--tonal-inset,var(--surface));color:var(--text);font:inherit}
+.discovery-ai-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.discovery-ai-controls button{min-height:32px;padding:5px 9px;border-radius:6px;font-size:13px}
+.discovery-ai-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:14px;padding:12px 13px;margin:6px 0 8px;border-radius:8px;background:var(--tonal-group,var(--hover));user-select:text}
+.discovery-source-number{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+.discovery-actions{flex-wrap:wrap}
+
+.discovery-ai-result-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.discovery-ai-result-head button{color:var(--muted);font-size:12px;padding:4px 6px;border-radius:5px}
+.discovery-ai-result-head button:hover{background:var(--hover);color:var(--text)}
+.discovery-ai-pane #discoveryAiContent:focus{outline:0}
+.discovery-ai-pane #discoveryAiContent:focus-visible{outline:1px solid var(--fomo-focus);outline-offset:2px}
+.discovery-card .discovery-source-number{margin-right:3px}
+
+.discovery-ai-input{display:grid;gap:8px}
+.discovery-ai-input p{color:var(--muted)}
+.discovery-show-result :is(.discovery-intro,#discoveryRows,#discoveryStatus,.discovery-actions,.discovery-ai-input){display:none!important}
+.discovery-show-result.discovery-show-sources #discoveryRows{display:block!important}
+.discovery-show-result .discovery-ai-pane{border-top:0;padding-top:0}
+.discovery-show-result .discovery-ai-content{max-height:min(350px,48dvh);overflow:auto}
+.discovery-show-result .discovery-ai-content:focus-visible{outline:1px solid var(--fomo-focus);outline-offset:2px}
+
+/* AI provider setup uses the shared settings surfaces and one compact model field. */
+.ai-provider-settings .ai-model-field{display:flex;align-items:center;gap:6px;min-width:0;flex:1;max-width:360px}
+.ai-provider-settings .ai-model-field input{min-width:0;flex:1;width:100%}
+.ai-provider-settings .ai-model-field button{white-space:nowrap;min-height:30px;padding:4px 8px;border-radius:6px;background:var(--tonal-inset,var(--hover));color:var(--text)}
+.ai-model-list-row{padding:8px 12px;display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.ai-model-list-row[hidden]{display:none!important}
+.ai-model-list-row select{max-width:100%;min-width:0;width:100%;padding:7px;border:1px solid var(--tonal-edge,var(--line));background:var(--tonal-inset,var(--surface));color:var(--text);border-radius:6px}
+.ai-provider-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:4px 0}
+.ai-provider-meta a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.ai-provider-meta a[hidden]{display:none}
+@media(max-width:580px){.ai-provider-settings .settings-row{flex-wrap:wrap}.ai-provider-settings .ai-model-field{max-width:100%;flex-basis:100%}.ai-provider-settings .settings-row>input{min-width:0;max-width:100%}}
+
+.ai-provider-intro{margin-bottom:10px}
+.ai-provider-settings .settings-row>input{width:min(360px,60%);max-width:none;text-overflow:ellipsis}
+.ai-provider-settings .settings-row .ai-model-field{width:min(360px,60%);max-width:none;flex:0 1 360px}
+.ai-provider-settings .settings-row .ai-model-field input{max-width:none;width:auto}
+.ai-provider-settings .settings-row .settings-select{width:min(360px,60%);max-width:none}
+.ai-provider-settings .settings-select-trigger{width:100%;justify-content:space-between}
+@media(max-width:620px){.ai-provider-settings .settings-row>input,.ai-provider-settings .settings-row .ai-model-field,.ai-provider-settings .settings-row .settings-select{width:100%;flex:1 1 100%}.ai-provider-settings .settings-row{gap:6px;flex-wrap:wrap}}
+
+.fomo-shell #dialog .ai-provider-settings .settings-row :is(#aiBaseInput,#aiKeyInput){width:min(360px,60%);max-width:none;min-width:0}
+@media(max-width:620px){.fomo-shell #dialog .ai-provider-settings .settings-row :is(#aiBaseInput,#aiKeyInput){width:100%;flex:1 1 100%}}
+.agent-provider-state{display:block;max-width:calc(100% - 28px);margin:0 14px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 6px;border-radius:5px;color:var(--muted);font-size:11px}
+.agent-provider-state:hover{background:var(--hover);color:var(--text)}
+
+/* Account authorization is a separate billing path, not an API-key form. */
+.ai-chatgpt-account{padding:12px 14px;border-bottom:1px solid var(--border,transparent)}.ai-chatgpt-summary strong{font-size:14px;font-weight:600}.ai-chatgpt-summary p{margin:5px 0 12px;font-size:12px;color:var(--muted);line-height:1.55}.ai-chatgpt-account-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}.ai-chatgpt-account-row select{flex:1;min-width:0;width:100%;max-width:100%}.ai-chatgpt-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.ai-chatgpt-actions a{font-size:12px;color:var(--muted);margin-left:auto}.ai-chatgpt-account[hidden],#aiBaseRow[hidden],#aiKeyRow[hidden],#clearAiKey[hidden],#aiChatGPTAdd[hidden],#aiChatGPTSignOut[hidden],#aiChatGPTCancel[hidden]{display:none!important}
+
+/* Fomo AI: restrained assistant surface with visible, bounded contextual sources. */
+.agent-panel .agent-welcome{padding:30px 18px 20px;align-items:stretch;justify-content:flex-start;min-height:auto;text-align:left}.agent-welcome h3{font-size:17px;line-height:1.4;color:var(--text);margin:0 0 7px;font-weight:600;letter-spacing:-.3px}.agent-welcome p{font-size:13px;line-height:1.65;margin:0 0 15px;color:var(--muted)}.agent-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.agent-quick-actions button{padding:9px;text-align:left;font-size:13px;border-radius:8px;background:var(--tonal-inset,var(--hover));color:var(--text);min-height:42px;white-space:normal}.agent-quick-actions button:hover,.agent-answer-actions button:hover,.agent-context-item button:hover,.agent-skill-menu button:hover{background:var(--hover)}.agent-scope-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 2px 6px}.agent-scope-row label{font-size:12px;color:var(--muted);white-space:nowrap}.agent-scope-row select{flex:1;min-width:0;max-width:100%;font-size:12px;color:var(--text);border:0;background:var(--tonal-inset,var(--hover));border-radius:6px;padding:5px 6px}.agent-scope-row select[hidden],.agent-context-preview[hidden],.agent-skill-menu[hidden],#agentMemoryLabel[hidden]{display:none!important}.agent-context-preview{font-size:12px;color:var(--muted);max-height:210px;overflow:auto;padding:2px 0}.agent-context-preview summary{cursor:pointer;padding:4px 2px;list-style:revert}.agent-context-item{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:5px 2px;border-bottom:1px solid var(--tonal-separator,var(--border))}.agent-context-item span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agent-context-item button{font-size:12px;color:var(--muted);background:transparent;padding:4px;border-radius:5px}.agent-context-item pre{font:inherit;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;flex-basis:100%;margin:4px 0}.agent-panel .agent-tools{position:relative}.agent-skill-menu{position:absolute;bottom:calc(100% + 4px);left:32px;z-index:9;min-width:140px;max-height:230px;overflow:auto;background:var(--tonal-popover,var(--surface));border:1px solid var(--tonal-popover-edge,var(--border));border-radius:10px;padding:5px;box-shadow:var(--tonal-popover-shadow,0 6px 20px #0002)}.agent-skill-menu button{display:block;width:100%;padding:7px 9px;text-align:left;border-radius:5px;font-size:13px;background:transparent;color:var(--text)}.agent-panel .ai-find-refs{display:block;padding:5px 0;margin-top:4px;border:none;background:transparent;font-size:12px;color:var(--muted);max-width:100%}.agent-panel .ai-find-refs summary{cursor:pointer;padding:3px 0;text-align:left}.agent-panel .ai-find-refs button{display:block;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:normal;margin:3px 0;font-size:12px}.agent-panel .agent-inline-citation{display:inline;padding:0 3px;font:inherit;font-size:.87em;color:var(--accent-text,var(--text));background:var(--tonal-inset,var(--hover));border-radius:4px}.agent-answer-actions{display:flex;flex-wrap:wrap;gap:2px;margin-top:5px}.agent-answer-actions button{font-size:12px;color:var(--muted);padding:5px 8px;border-radius:5px;background:transparent}.agent-context-log{font-size:12px;color:var(--muted)}.agent-disclaimer label{display:flex;align-items:center;gap:5px}.agent-data-notice{line-height:1.5}.agent-panel .agent-input{min-width:0}@media(max-height:670px){.agent-panel .agent-context-preview{max-height:110px}.agent-panel .agent-welcome{padding-top:16px}}
+
+.agent-context-preview summary,.agent-context-item span{color:var(--text)}.agent-context-item span{opacity:.86}.agent-scope-row label{color:var(--muted)}

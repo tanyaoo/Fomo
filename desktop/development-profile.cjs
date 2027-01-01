@@ -51,4 +51,6 @@ function developmentProfile({ appData, project, configuredDirectory }) {
   return path.resolve(directory);
 }
 
-module.exports = { developmentProfile, validateDevelopmentDirectory };
+// Packaged applications never accept a test-only multi-instance override.
+function allowMultipleInstances(isPackaged, env=process.env){return isPackaged===false&&env.MEMOFLOW_ALLOW_MULTI_INSTANCE==='1';}
+module.exports = { developmentProfile, validateDevelopmentDirectory, allowMultipleInstances };

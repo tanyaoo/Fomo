@@ -300,38 +300,58 @@
     const outgoing=refsOf(source).map(ref=>index.get(ref)||{id:ref,content:'原笔记暂不可用',missing:true});
     return {outgoing:[...new Map(outgoing.map(m=>[m.id,m])).values()],incoming:list.filter(m=>!m.deleted&&m.id!==source.id&&refsOf(m).some(ref=>index.get(ref)?.id===source.id)),annotations:list.filter(m=>!m.deleted&&index.get(m.annotationOf)?.id===source.id)};
   }
+  // Cache normalized text and tags only while the underlying record is unchanged.
+  // Weak keys release removed records when the current library is replaced.
+  const textSearchCache=new WeakMap();
+  function searchTags(memo){
+    const content=memo.content,entry=textSearchCache.get(memo);
+    if(entry&&entry.content===content)return entry;
+    const tags=tagsOf(content),fresh={content,tags,lowerTags:tags.map(tag=>tag.toLocaleLowerCase())};
+    textSearchCache.set(memo,fresh);return fresh;
+  }
+  function indexedSearchText(memo,entry){
+    const raw=searchText(memo);
+    if(entry.raw!==raw){entry.raw=raw;entry.body=raw.toLocaleLowerCase();}
+    return entry.body;
+  }
+  function cappedTermCount(text,term){
+    let count=0,index=0;
+    while(count<4&&(index=text.indexOf(term,index))>=0){count++;index+=term.length;}
+    return count;
+  }
   function semanticSearch(list, query, options = {}) {
     const q = String(query || '').trim().toLocaleLowerCase();
-    if (!q) return [];
-    const terms = [...new Set(q.split(/\s+/).filter(Boolean))], queryTags = tagsOf(q), rows = [];
+    if (!q) return options.withTotal===true?{total:0,rows:[]}:[];
+    const terms = [...new Set(q.split(/\s+/).filter(Boolean))], queryTags = new Set(tagsOf(q)), rows = [];
     for (const memo of list) {
       if (memo.deleted) continue;
-      const body = searchText(memo).toLocaleLowerCase(), tags = tagsOf(memo.content);
+      const entry=searchTags(memo),body=indexedSearchText(memo,entry),tags=entry.tags;
       let score = 0; const reasons = [];
       for (const term of terms) {
-        const count = body.split(term).length - 1;
-        if (count) { score += 4 + Math.min(count, 4); reasons.push('命中「' + term + '」'); }
+        const count = cappedTermCount(body,term);
+        if (count) { score += 4 + count; reasons.push('命中「' + term + '」'); }
       }
-      for (const tag of tags) {
-        if (queryTags.includes(tag) || terms.some(term => tag.toLocaleLowerCase().includes(term))) {
+      for (let i=0;i<tags.length;i++) {
+        const tag=tags[i];
+        if (queryTags.has(tag) || terms.some(term => entry.lowerTags[i].includes(term))) {
           score += 6; reasons.push('标签 #' + tag);
         }
       }
-      if (score) rows.push({ memo, score, reasons: [...new Set(reasons)] });
+      if (score) rows.push({ memo, score, reasons: [...new Set(reasons)],tags });
     }
     const tagCounts = new Map();
-    for (const row of rows) for (const tag of tagsOf(row.memo.content)) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    for (const row of rows) for (const tag of row.tags) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
     const topTags = [...tagCounts].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN')).slice(0, 5).map(([tag]) => tag);
     const linked = new Set(rows.filter(row => row.score >= 6).map(row => row.memo.id));
     for (const row of rows) {
-      for (const tag of topTags) if (!row.reasons.some(reason => reason === '同主题 #' + tag) && tagsOf(row.memo.content).includes(tag)) {
+      for (const tag of topTags) if (row.tags.includes(tag)) {
         row.score += 2; row.reasons.push('同主题 #' + tag);
       }
       if (refsOf(row.memo).some(id => linked.has(id) && id !== row.memo.id)) {
         row.score += 2; row.reasons.push('引用关联');
       }
     }
-    return rows.sort((a, b) => b.score - a.score || Date.parse(b.memo.created) - Date.parse(a.memo.created)).slice(0, Math.max(1, Math.min(50, options.limit || 12)));
+    const ranked=rows.sort((a, b) => b.score - a.score || Date.parse(b.memo.created) - Date.parse(a.memo.created)),offset=options.withTotal===true?Math.max(0,Math.floor(Number(options.offset)||0)):0,results=ranked.slice(offset,offset+Math.max(1,Math.min(50,options.limit||12))).map(({memo,score,reasons})=>({memo,score,reasons}));return options.withTotal===true?{total:ranked.length,rows:results}:results;
   }
   // The app delegates random-walk recommendations to a semantic service and
   // returns a ranked `similarity` list. A local library has no remote model,
@@ -368,8 +388,7 @@
     relevanceMemoCache.set(memo, { content, counts });
     return counts;
   }
-  function tagRelevance(left, right, rarity) {
-    const sourceTags = tagsOf(left.content || ''), candidateTags = tagsOf(right.content || '');
+  function tagRelevance(sourceTags,candidateTags,rarity) {
     let best = 0;
     for (const a of sourceTags) for (const b of candidateTags) {
       const weight = Math.min(rarity.get(a) || 0, rarity.get(b) || 0);
@@ -382,6 +401,7 @@
     }
     return best;
   }
+  const genericRelationTerms=new Set('笔记 记录 内容 原文 原始 当前 来源 位置 段落 另一 相关 需要 检查 可以 进行 这个 一个 这里 那些 这些 里面 个人 时候 问题 参考 备注 the note notes record this content source current'.split(' '));
   function recommendMemos(list, sourceId, options = {}) {
     const active = (list || []).filter(memo => memo && !memo.deleted);
     const source = active.find(memo => memo.id === sourceId || memo.sourceSlug === sourceId);
@@ -392,8 +412,8 @@
     const documents = [source, ...candidates], termCounts = documents.map(relevanceCountsFor);
     const documentFrequency = new Map();
     for (const counts of termCounts) for (const term of counts.keys()) documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
-    const tagFrequency = new Map();
-    for (const memo of active) for (const tag of tagsOf(memo.content || '')) tagFrequency.set(tag, (tagFrequency.get(tag) || 0) + 1);
+    const tagFrequency = new Map(),sourceTags=searchTags(source).tags;
+    for (const memo of active) for (const tag of searchTags(memo).tags) tagFrequency.set(tag, (tagFrequency.get(tag) || 0) + 1);
     const tagCeiling = Math.max(.5, Math.log(active.length + .5)), tagRarity = new Map();
     for (const [tag, count] of tagFrequency) tagRarity.set(tag, Math.max(0, Math.min(1, Math.log((active.length + .5) / (count + .5)) / tagCeiling)));
     const vectors = termCounts.map(counts => {
@@ -416,7 +436,7 @@
       let cosine = 0;
       for (const [term, weight] of vectors[0]) cosine += weight * (vector.get(term) || 0);
       const semantic = cosine > 0 ? Math.sqrt(Math.min(1, cosine)) : 0;
-      const tags = tagRelevance(source, memo, tagRarity);
+      const tags = tagRelevance(sourceTags,searchTags(memo).tags,tagRarity);
       const memoRefs = new Set(refsOf(memo));
       const direct = sourceRefs.has(memo.id) || memoRefs.has(source.id);
       const sharedRefs = [...sourceRefs].filter(ref => memoRefs.has(ref)).length;
@@ -427,6 +447,8 @@
       if (direct) reasons.push('显式引用');
       if (tags) reasons.push('相同标签');
       if (semantic) reasons.push('语义相近');
+      const meaningful=options.strictContent?[...termCounts[0].keys()].filter(t=>termCounts[offset+1].has(t)&&!genericRelationTerms.has(t)).length:0;
+      if(options.strictContent&&!direct&&meaningful<2&&(!tags||options.requireContentEvidence))similarity=0;
       return { memo, similarity, reasons };
     }).filter(row => row.similarity >= threshold).sort((a, b) => b.similarity - a.similarity || Date.parse(b.memo.created) - Date.parse(a.memo.created) || a.memo.id.localeCompare(b.memo.id)).slice(0, limit);
   }
@@ -596,6 +618,8 @@
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  function memoDateLabel(iso){return memoAbsoluteLabel(iso).slice(0,10);}
+
   function isDocument(memo){return memo?.form==='document';}
   function documentTitle({title='',headingText='',html='',content=''}){
     const heading=/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
@@ -609,7 +633,7 @@
     }
     return (explicit||first||plain(caption)||'无标题文稿').slice(0,80);
   }
-  const api = {isDocument,documentTitle,materialIds:(value,id)=>references(value||[],id),NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,ACCENT_THEMES,accentTheme,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
+  const api = {isDocument,documentTitle,materialIds:(value,id)=>references(value||[],id),NOTE_LIMITS:Object.freeze({text:1000000,html:2000000}),MODEL_VERSION,SOURCE_VALUES,ACCENT_THEMES,accentTheme,displayPreferences,annotationDraft,clone,normalizeTag,validTag,matchTagSuggestions,recentTagSuggestions,tagParent,tagLeaf,tagWeight,compareTagNames,orderedTags,tokens,tagsOf,replaceTag,blank,usedDayCount,installationDayCount,memoUpdatedLabel,memoWordCount,statsHeatLevel,statsForMonth,statsForYear,statsCalendar,allStatistics,memoAbsoluteLabel,memoDateLabel,validate,upgrade,merge,matches,searchText,daily,related,refsOf,resolveRef,migrateDraftIds,prepareImportedIds,hasLinks,sourceOf,memoIdFromToken,memoIds,relationships,snapshot,restoreVersion,semanticSearch,recommendMemos,batch,purge};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MemoCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

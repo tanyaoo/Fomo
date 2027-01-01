@@ -137,7 +137,9 @@
     root.addEventListener("pointerleave", schedule);
     root.addEventListener("focusin", stop);
     root.addEventListener("focusout", () => queueMicrotask(schedule));
-    return { show, hide };
+    return { show, hide, clearInformational: () => {
+      if (current && !current.action && !current.error && !current.running) hide();
+    } };
   }
 
   // src/share-basic-layouts.js
@@ -320,9 +322,9 @@
     const d = new Date(value);
     return { day: String(d.getDate()).padStart(2, "0"), month: String(d.getMonth() + 1).padStart(2, "0"), year: d.getFullYear() };
   };
-  function options() {
+  function options(key = storageKey) {
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      const saved = JSON.parse(localStorage.getItem(key) || "{}");
       return { ...defaults, ...Object.fromEntries(["personal", "brand", "tags"].filter((k) => typeof saved[k] === "boolean").map((k) => [k, saved[k]])), fontSize: Number.isInteger(Number(saved.fontSize)) && Number(saved.fontSize) >= 14 && Number(saved.fontSize) <= 20 ? Number(saved.fontSize) : 16 };
     } catch {
       return { ...defaults };
@@ -552,11 +554,15 @@
       host.remove();
     }
   }
-  function openShareImage(m, api, { onClose } = {}) {
-    const settings = options();
-    let selected = "memo", revision = 0, epoch = 0, current = null, closed = false, working = false, thumbTask = 0;
+  function openShareImage(m, api, { onClose, kind = "memo" } = {}) {
+    const preferenceKey = kind === "insight" ? storageKey + "-insight" : storageKey, settings = options(preferenceKey);
+    if (kind === "insight") {
+      settings.personal = false;
+      settings.tags = false;
+    }
+    let selected = kind === "insight" ? "plain" : "memo", revision = 0, epoch = 0, current = null, closed = false, working = false, thumbTask = 0;
     const cache = /* @__PURE__ */ new Map(), thumbnailCache = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Set();
-    api.modal("\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u9009\u62E9\u6A21\u677F\u540E\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}<span>\u4FDD\u5B58</span></button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}<span>\u590D\u5236</span></button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
+    api.modal(kind === "insight" ? "\u751F\u6210\u6D1E\u5BDF\u5206\u4EAB\u56FE" : "\u751F\u6210\u5206\u4EAB\u56FE\u7247", `<section class="share-sheet"><div class="share-hint"><span>\u9009\u62E9\u6A21\u677F\u540E\u4FDD\u5B58\u6216\u590D\u5236</span><div><button id="shareSave" type="button" disabled title="\u4FDD\u5B58\u56FE\u7247" aria-label="\u4FDD\u5B58\u56FE\u7247">${icon("download")}<span>\u4FDD\u5B58</span></button><button id="shareCopy" type="button" disabled title="\u590D\u5236\u56FE\u7247" aria-label="\u590D\u5236\u56FE\u7247">${icon("copy")}<span>\u590D\u5236</span></button></div></div><div class="share-preview-stage" aria-busy="true"><p id="shareImageStatus" role="status">\u56FE\u7247\u751F\u6210\u4E2D\u2026</p><img id="sharePreview" alt="${kind === "insight" ? "\u6D1E\u5BDF\u62A5\u544A\u5206\u4EAB\u56FE\u9884\u89C8" : "\u7B14\u8BB0\u5206\u4EAB\u56FE\u7247\u9884\u89C8"}" hidden></div><div class="share-template-strip" role="tablist" aria-label="\u5206\u4EAB\u56FE\u7247\u6A21\u677F">${templates.map((t) => `<button class="share-template" data-share-template="${t.id}" type="button" role="tab" aria-selected="${t.id === selected}" aria-label="${t.name}\u6A21\u677F" tabindex="${t.id === selected ? 0 : -1}"><span class="share-template-preview" aria-busy="true"><img alt="" hidden></span><span>${t.name}</span></button>`).join("")}</div><div id="shareSettingsPanel" class="share-settings-panel" hidden><label>\u663E\u793A\u4E2A\u4EBA\u76F8\u5173\u4FE1\u606F<input id="sharePersonal" type="checkbox" role="switch" ${settings.personal ? "checked" : ""}></label><label>\u663E\u793A Fomo \u6807\u5FD7<input id="shareBrand" type="checkbox" role="switch" ${settings.brand ? "checked" : ""}></label><label>\u663E\u793A\u7B14\u8BB0\u4E2D\u7684\u6807\u7B7E<input id="shareTags" type="checkbox" role="switch" ${settings.tags ? "checked" : ""}></label><label>\u6587\u5B57\u5927\u5C0F<select id="shareFont">${Array.from({ length: 7 }, (_, i) => 14 + i).map((size) => `<option value="${size}" ${size === settings.fontSize ? "selected" : ""}>${size}</option>`).join("")}</select></label></div><div id="shareContextMenu" class="share-context-menu" role="menu" hidden><button type="button" role="menuitem" id="shareContextSave">\u4FDD\u5B58\u56FE\u7247</button><button type="button" role="menuitem" id="shareContextCopy">\u590D\u5236\u56FE\u7247</button></div></section>`);
     const dialog = $("#dialog"), sheet = $(".share-sheet"), stage = $(".share-preview-stage"), preview = $("#sharePreview"), status = $("#shareImageStatus"), save = $("#shareSave"), copy = $("#shareCopy");
     const gear = document.createElement("button");
     gear.id = "shareSettings";
@@ -734,12 +740,12 @@
       settings[key] = key === "fontSize" ? Number(event.target.value) : event.target.checked;
       invalidate();
       try {
-        localStorage.setItem(storageKey, JSON.stringify(settings));
+        localStorage.setItem(preferenceKey, JSON.stringify(settings));
       } catch {
       }
       draw();
     };
-    async function exportImage(kind) {
+    async function exportImage(kind2) {
       if (!current || working) return;
       working = true;
       const image = current;
@@ -753,9 +759,9 @@
             reader.onerror = reject;
             reader.readAsDataURL(image.blob);
           });
-          const result = await window.memoDesktop.shareImage({ kind, data });
-          if (result) api.toast(kind === "copy" ? "\u5206\u4EAB\u56FE\u7247\u5DF2\u590D\u5236" : "\u5206\u4EAB\u56FE\u7247\u5DF2\u4FDD\u5B58");
-        } else if (kind === "copy") {
+          const result = await window.memoDesktop.shareImage({ kind: kind2, data });
+          if (result) api.toast(kind2 === "copy" ? "\u5206\u4EAB\u56FE\u7247\u5DF2\u590D\u5236" : "\u5206\u4EAB\u56FE\u7247\u5DF2\u4FDD\u5B58");
+        } else if (kind2 === "copy") {
           if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u590D\u5236\u56FE\u7247\uFF0C\u8BF7\u4FDD\u5B58\u56FE\u7247");
           await navigator.clipboard.write([new ClipboardItem({ "image/png": image.blob })]);
           api.toast("\u5206\u4EAB\u56FE\u7247\u5DF2\u590D\u5236");
@@ -922,17 +928,50 @@
       const id = esc(m.id), label = esc(window.MemoEditor.referenceLabel(m));
       return copyValue("fomo://note/" + m.id, `<a href="fomo://note/${id}" data-memo-id="${id}">\u2197 ${label}</a>`);
     }
-    function toggleMore(menu, open, preferRight = false) {
+    function toggleMore(menu, open, preferRight = false, explicit = true) {
       const sub = menu.querySelector(".memo-more-menu"), trigger = menu.querySelector("[data-action=more]");
-      if (!sub) return;
-      sub.hidden = !open;
-      trigger.setAttribute("aria-expanded", String(open));
-      if (open) {
-        const r = trigger.getBoundingClientRect(), s = sub.getBoundingClientRect();
-        const anchor = preferRight ? menu.getBoundingClientRect() : r, right = anchor.right + 1, left = anchor.left - s.width - 1, preferred = preferRight ? right + s.width <= innerWidth - 8 ? right : left : left >= 8 ? left : right;
+      if (!sub || !trigger) return;
+      const drill = menu.classList.contains("memo-submenu-only");
+      if (!open) {
+        sub.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        if (drill) {
+          menu.classList.remove("memo-submenu-only");
+          sub.querySelector("[data-action=more-back]")?.remove();
+          menu.scrollTop = Number(menu.dataset.moreScroll) || 0;
+        }
+        return;
+      }
+      if (drill) return;
+      sub.hidden = false;
+      const r = trigger.getBoundingClientRect(), s = sub.getBoundingClientRect(), anchor = preferRight ? menu.getBoundingClientRect() : r, right = anchor.right + 1, left = anchor.left - s.width - 1;
+      if (menu.matches(".memo-menu") && left < 8 && right + s.width > innerWidth - 8) {
+        if (!explicit) {
+          sub.hidden = true;
+          return;
+        }
+        menu.dataset.moreScroll = String(menu.scrollTop);
+        menu.classList.add("memo-submenu-only");
+        const back = document.createElement("button");
+        back.type = "button";
+        back.dataset.action = "more-back";
+        back.className = "memo-submenu-back";
+        back.innerHTML = menuGlyph("back") + "<span>\u8FD4\u56DE\u7B14\u8BB0\u64CD\u4F5C</span>";
+        back.onclick = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleMore(menu, false);
+          trigger.focus({ preventScroll: true });
+        };
+        sub.prepend(back);
+        menu.scrollTop = 0;
+        back.focus({ preventScroll: true });
+      } else {
+        const preferred = preferRight ? right + s.width <= innerWidth - 8 ? right : left : left >= 8 ? left : right;
         sub.style.left = Math.max(8, Math.min(innerWidth - s.width - 8, preferred)) + "px";
         sub.style.top = Math.max(8, Math.min(innerHeight - s.height - 8, r.top)) + "px";
       }
+      trigger.setAttribute("aria-expanded", "true");
     }
     const FLOAT_KEY = "writeboom-float-notes", FLOAT_POS_KEY = "writeboom-float-dock-y";
     let floatIds = [];
@@ -1133,17 +1172,21 @@
         add(menu, "copy", "\u590D\u5236", "copy");
         menu.append(document.createElement("hr"));
         if (window.memoDesktop?.expandWriting) {
-          if (window.MemoCore.isDocument(m)) add(menu, "demote", "\u79FB\u56DE\u77ED\u7B14\u8BB0");
-          else add(menu, "expand-writing", "\u5C55\u5F00\u5199\u4F5C");
+          if (window.MemoCore.isDocument(m)) add(menu, "demote", "\u79FB\u56DE\u77ED\u7B14\u8BB0", "compactWriting");
+          else add(menu, "expand-writing", "\u5C55\u5F00\u5199\u4F5C", "expandWriting");
         }
-        add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
-        const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF");
+        add(menu, "pin", m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876", m.pinned ? "pinOff" : "pin");
+        const star = add(menu, "star", m.starred ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF", "star");
         star.setAttribute("aria-pressed", String(!!m.starred));
-        add(menu, "related", "\u76F8\u5173\u7B14\u8BB0");
-        add(menu, "discover", "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55");
-        add(menu, "annotate", "\u6279\u6CE8");
+        add(menu, "related", "\u76F8\u5173\u7B14\u8BB0", "linkedMemo");
+        if (window.memoDesktop && String(m.content || "").trim()) {
+          add(menu, "ai-insight", "AI \u6D1E\u5BDF", "insight");
+          add(menu, "ask-ai", "\u8BE2\u95EE AI", "chat");
+        }
+        add(menu, "discover", "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55", "sparkles");
+        add(menu, "annotate", "\u6279\u6CE8", "quote");
       } else add(menu, "restore", "\u6062\u590D\u7B14\u8BB0", "refresh");
-      const more = add(menu, "more", "\u66F4\u591A");
+      const more = add(menu, "more", "\u66F4\u591A", "ellipsis");
       more.setAttribute("aria-haspopup", "menu");
       more.setAttribute("aria-expanded", "false");
       more.insertAdjacentHTML("beforeend", icon2("next").replace('class="bi ', 'class="more-chevron bi '));
@@ -1154,18 +1197,18 @@
       sub.hidden = true;
       if (!m.deleted) {
         if (window.memoDesktop) {
-          add(sub, "window", "\u65B0\u7A97\u53E3\u6253\u5F00");
-          add(sub, "float", "\u52A0\u5165\u6D6E\u7A97");
+          add(sub, "window", "\u65B0\u7A97\u53E3\u6253\u5F00", "window");
+          add(sub, "float", "\u52A0\u5165\u6D6E\u7A97", "float");
         }
-        add(sub, "copy-link", "\u590D\u5236\u94FE\u63A5");
+        add(sub, "copy-link", "\u590D\u5236\u94FE\u63A5", "link");
         sub.append(document.createElement("hr"));
       }
-      add(sub, "history", "\u5386\u53F2\u7248\u672C");
-      if (!m.deleted) add(sub, "change-date", "\u4FEE\u6539\u65E5\u671F");
+      add(sub, "history", "\u5386\u53F2\u7248\u672C", "history");
+      if (!m.deleted) add(sub, "change-date", "\u4FEE\u6539\u65E5\u671F", "calendar");
       menu.append(sub);
-      more.onpointerenter = () => toggleMore(menu, true);
-      if (!m.deleted) add(menu, "delete", "\u5220\u9664").className = "danger";
-      else add(menu, "purge", "\u6C38\u4E45\u5220\u9664").className = "danger";
+      more.onpointerenter = () => toggleMore(menu, true, false, false);
+      if (!m.deleted) add(menu, "delete", "\u5220\u9664", "delete").className = "danger";
+      else add(menu, "purge", "\u6C38\u4E45\u5220\u9664", "delete").className = "danger";
       const meta = document.createElement("div");
       meta.className = "menu-meta";
       const count = document.createElement("span");
@@ -1174,7 +1217,7 @@
       edited.textContent = `\u7F16\u8F91\u4E8E ${menuEditedDate(stamp)}`;
       edited.title = cardDate(stamp);
       meta.append(count, edited);
-      menu.append(meta);
+      sub.append(meta);
       for (const b of menu.querySelectorAll(":scope>button")) if (b !== more) b.onpointerenter = () => toggleMore(menu, false);
     }
     const shortDate = (value) => {
@@ -1371,6 +1414,35 @@
         picker.querySelector(".detail-date-day.selected")?.focus({ preventScroll: true });
       });
     }
+    const RELATED_FEEDBACK_KEY = "fomo-related-feedback-v1";
+    function relatedFeedback() {
+      try {
+        const rows = JSON.parse(localStorage.getItem(RELATED_FEEDBACK_KEY) || "[]");
+        return Array.isArray(rows) ? rows.filter((r) => Array.isArray(r) && r.length === 4 && r.every((v) => typeof v === "string")).slice(-2e3) : [];
+      } catch {
+        return [];
+      }
+    }
+    const relatedPair = (a, b) => [a.id, String(a.updated || a.created), b.id, String(b.updated || b.created)];
+    const isDismissed = (a, b, rows = relatedFeedback()) => {
+      if (!a || !b) return false;
+      const key = relatedPair(a, b);
+      return rows.some((r) => r.every((v, i) => v === key[i]));
+    };
+    function storeRelatedFeedback(rows) {
+      localStorage.setItem(RELATED_FEEDBACK_KEY, JSON.stringify(rows.slice(-2e3)));
+      discoveryCache.clear();
+    }
+    function dismissRelated(a, b) {
+      const key = relatedPair(a, b), rows = relatedFeedback();
+      if (!isDismissed(a, b, rows)) storeRelatedFeedback([...rows, key]);
+      return () => storeRelatedFeedback(relatedFeedback().filter((r) => !r.every((v, i) => v === key[i])));
+    }
+    function restoreRelated(a) {
+      const rows = relatedFeedback(), own = rows.filter((r) => r[0] === a.id), remaining = rows.filter((r) => r[0] !== a.id);
+      if (own.length) storeRelatedFeedback(remaining);
+      return own.length;
+    }
     function openRelationMenu(trigger) {
       const m = note(trigger.dataset.relationMenu), section = trigger.closest(".note-detail");
       if (!m || !section) return;
@@ -1424,6 +1496,18 @@
           if (await api.commit(desired)) refresh();
         });
         add("related", "\u76F8\u5173\u7B14\u8BB0", () => openDetail(m.id));
+        if (section.dataset.relationView === "similar") {
+          const source = note(section.dataset.detailId);
+          if (source && !source.deleted && source.id !== m.id) add("dismiss-related", "\u6807\u8BB0\u4E3A\u4E0D\u76F8\u5173", () => {
+            const undo = dismissRelated(source, m);
+            refresh();
+            api.toast("\u5DF2\u9690\u85CF\u6B64\u6761\u63A8\u8350\uFF0C\u539F\u7B14\u8BB0\u672A\u4FEE\u6539", () => {
+              undo();
+              if (document.querySelector(".note-detail")?.dataset.detailId === source.id) refresh();
+              return true;
+            });
+          });
+        }
         menu.append(document.createElement("hr"));
         add("share", "\u751F\u6210\u5206\u4EAB\u56FE", () => shareFromDetail(m));
         add("copy-link", "\u590D\u5236\u94FE\u63A5", () => copyReference(m));
@@ -1448,7 +1532,11 @@
       const meta = document.createElement("div");
       meta.className = "menu-meta";
       meta.innerHTML = "<span>\u5B57\u6570\u7EDF\u8BA1: " + api.wordCount(m) + "</span><span>\u7F16\u8F91\u4E8E " + esc(menuEditedDate(m.updated || m.created)) + "</span>";
-      menu.append(meta);
+      const info = document.createElement("details"), infoTitle = document.createElement("summary");
+      info.className = "menu-info-disclosure";
+      infoTitle.textContent = "\u7B14\u8BB0\u4FE1\u606F";
+      info.append(infoTitle, meta);
+      menu.append(info);
       trigger.setAttribute("aria-controls", menu.id);
       trigger.setAttribute("aria-expanded", "true");
       menu.ontoggle = () => {
@@ -1460,7 +1548,7 @@
       menu.style.top = Math.max(8, Math.min(innerHeight - rect.height - 8, anchor.bottom + 4)) + "px";
       menu.querySelector("button")?.focus({ preventScroll: true });
       menu.onkeydown = (e) => {
-        const buttons = [...menu.querySelectorAll("button")], index = buttons.indexOf(document.activeElement);
+        const buttons = [...menu.querySelectorAll("button,summary")], index = buttons.indexOf(document.activeElement);
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
           e.preventDefault();
           e.stopPropagation();
@@ -1496,6 +1584,7 @@
         hideSharedTags: section.dataset.hideSharedTags === "true",
         expandedRelations: [...section.expandedRelations || []],
         tabPositions: JSON.parse(JSON.stringify(section.tabPositions || {})),
+        relatedResult: section.relatedResult ? JSON.parse(JSON.stringify(section.relatedResult)) : null,
         scroll: scrollSelectors.map((selector) => detailScroll($2(selector))),
         bodies: [...section.querySelectorAll(".relation-body")].map(detailScroll),
         folds: [...section.querySelectorAll(".reference-fold")].map((group) => group.open),
@@ -1542,7 +1631,7 @@
       $2("#memos").scrollTop = origin.scroll;
       window.scrollTo({ left: origin.left, top: origin.top, behavior: "instant" });
     }
-    function openDetail(id, tab = "auto", back = false, restore = null) {
+    function openDetail(id, tab = "auto", back = false, restore = null, resume = null) {
       if (detailEditSession && api.editingId()) {
         api.toast("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u5F53\u524D\u7F16\u8F91");
         return;
@@ -1561,17 +1650,17 @@
         if (restore?.returnContext) {
           detailTrail.push(...restore.returnContext.trail);
           detailOrigin = restore.returnContext.origin;
-        } else detailOrigin = { context: api.context(), editing: api.editingId(), scroll: $2("#memos").scrollTop, left: scrollX, top: scrollY, focus: document.activeElement, resume: api.detailReturn?.() };
+        } else detailOrigin = { context: api.context(), editing: api.editingId(), scroll: $2("#memos").scrollTop, left: scrollX, top: scrollY, focus: document.activeElement, resume: resume || api.detailReturn?.() };
       } else if (previous.id !== id && !back) detailTrail.push(previous);
       else if (previous.id === id && !restore) restore = { ...previous, tab };
       const links = MemoCore.relationships(api.state().memos, id), groups = relationGroups(links);
       const incoming = [...new Map([...groups.annotations, ...groups.incoming].map((n) => [n.id, n])).values()];
-      const related = MemoCore.related(api.state().memos, id).slice(0, 30);
+      const related = MemoCore.related(api.state().memos, id).slice(0, 20), hasText = !m.deleted && !MemoCore.isDocument(m) && String(m.content || "").trim(), initialMode = hasText ? "\u5185\u5BB9\u8BCD\u9879\u3001\u6807\u7B7E\u3001\u5F15\u7528" : "\u6807\u7B7E\u3001\u5F15\u7528", restoredRelated = restore?.relatedResult?.anchorUpdated === m.updated ? restore.relatedResult : null, largeRelated = hasText && !restoredRelated ? largeLocalRelations(id) : null, defaultRelated = hasText && !largeRelated && !restoredRelated ? MemoCore.recommendMemos(api.state().memos.filter((n) => !n.deleted && !MemoCore.isDocument(n)), id, { limit: 20, minimum: 0.12, strictContent: true }) : hasText ? related.filter((x) => !MemoCore.isDocument(x.memo)) : related, initialRelated = restoredRelated ? restoredRelated.ids.map((id2) => note(id2)).filter((n) => n && !n.deleted && !MemoCore.isDocument(n)) : defaultRelated.map((item) => item.memo);
       const tabs = [];
-      if (tab === "similar") tabs.push({ key: "similar", label: "\u76F8\u5173", count: related.length, notes: related.map((item) => item.memo) });
+      if (tab === "similar") tabs.push({ key: "similar", label: "\u76F8\u5173", count: initialRelated.length, notes: initialRelated });
       if (groups.outgoing.length) tabs.push({ key: "quote", label: "\u5F15\u7528", count: groups.outgoing.length, notes: groups.outgoing });
       if (incoming.length) tabs.push({ key: "quoted", label: "\u88AB\u5F15\u7528", count: incoming.length, notes: incoming });
-      if (!tabs.length) tabs.push({ key: "similar", label: "\u76F8\u5173", count: related.length, notes: related.map((item) => item.memo) });
+      if (!tabs.length) tabs.push({ key: "similar", label: "\u76F8\u5173", count: initialRelated.length, notes: initialRelated });
       if (!tabs.some((item) => item.key === tab)) tab = groups.outgoing.length ? "quote" : incoming.length ? "quoted" : "similar";
       const relationHeading = "";
       api.modal("\u7B14\u8BB0\u8BE6\u60C5", `<section class="note-detail" data-detail-id="${m.id}">
@@ -1584,7 +1673,7 @@
         ${m.deleted ? '<p class="detail-source-status" id="detailTrashStatus">\u7B14\u8BB0\u4F4D\u4E8E\u56DE\u6536\u7AD9\uFF0C\u6062\u590D\u540E\u53EF\u7EE7\u7EED\u7F16\u8F91\u3002</p>' : ""}
         <div class="memo-content">${api.rich(m)}</div>
         <div class="detail-images">${m.images.map((src, i) => `<button data-detail-image="${i}" aria-label="\u67E5\u770B\u56FE\u7247 ${i + 1}"><img src="${src}" alt="\u7B14\u8BB0\u56FE\u7247 ${i + 1}"></button>`).join("")}</div>${m.audio ? `<audio class="detail-audio" controls preload="metadata" src="${m.audio}" aria-label="\u7B14\u8BB0\u8BED\u97F3"></audio>` : ""}${m.video ? `<video class="detail-video" controls preload="metadata" src="${m.video}" aria-label="\u7B14\u8BB0\u89C6\u9891"></video>` : ""}
-        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="\u5F53\u524D\u7B14\u8BB0\u64CD\u4F5C" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>\u5206\u4EAB</button>${!m.deleted ? '<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>\u7F16\u8F91</button>' : ""}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>\u590D\u5236</button><hr>${window.memoDesktop ? '<button id="detailWindow">\u65B0\u7A97\u53E3\u6253\u5F00</button>' : ""}${!m.deleted ? '<button id="detailPin">' + (m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876") + '</button><button id="detailFloat">\u52A0\u5165\u6D6E\u7A97</button>' : ""}<button id="detailRelated">\u76F8\u5173\u7B14\u8BB0</button><button id="detailCopyLink">\u590D\u5236\u94FE\u63A5</button>${!m.deleted ? '<button id="detailAnnotate">' + (api.legacyDraft(id) ? "\u6062\u590D\u6279\u6CE8\u8349\u7A3F" : "\u6279\u6CE8") + "</button>" : ""}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">\u66F4\u591A ${icon2("next").replace('class="bi ', 'class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C" hidden><button id="detailHistory">\u5386\u53F2\u7248\u672C</button>${!m.deleted ? '<button id="detailChangeDate">\u4FEE\u6539\u65E5\u671F</button>' : ""}</div>${!m.deleted ? '<button id="detailDelete" class="danger">\u5220\u9664</button>' : ""}<div class="menu-meta"><span>\u5B57\u6570\u7EDF\u8BA1: ${api.wordCount(m)}</span><span>\u7F16\u8F91\u4E8E ${esc(menuEditedDate(m.updated || m.created))}</span></div></div>
+        <div id="detailActions" class="detail-tools detail-actions-menu" role="menu" aria-label="\u5F53\u524D\u7B14\u8BB0\u64CD\u4F5C" popover="auto"><button id="detailShare"><span class="detail-tool-icon" data-icon="share"></span>\u5206\u4EAB</button>${!m.deleted ? '<button id="detailEdit"><span class="detail-tool-icon" data-icon="edit"></span>\u7F16\u8F91</button>' : ""}<button id="detailCopy"><span class="detail-tool-icon" data-icon="copy"></span>\u590D\u5236</button><hr>${window.memoDesktop ? '<button id="detailWindow">\u65B0\u7A97\u53E3\u6253\u5F00</button>' : ""}${!m.deleted ? '<button id="detailPin">' + (m.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876") + '</button><button id="detailFloat">\u52A0\u5165\u6D6E\u7A97</button>' : ""}${!m.deleted && String(m.content || "").trim() && window.memoDesktop ? '<button id="detailInsight">AI \u6D1E\u5BDF</button>' : ""}<button id="detailRelated">\u76F8\u5173\u7B14\u8BB0</button><button id="detailCopyLink">\u590D\u5236\u94FE\u63A5</button>${!m.deleted ? '<button id="detailAnnotate">' + (api.legacyDraft(id) ? "\u6062\u590D\u6279\u6CE8\u8349\u7A3F" : "\u6279\u6CE8") + "</button>" : ""}<button id="detailMore" data-action="more" aria-haspopup="menu" aria-expanded="false">\u66F4\u591A ${icon2("next").replace('class="bi ', 'class="more-chevron bi ')}</button><div class="memo-more-menu detail-more-menu" role="menu" aria-label="\u66F4\u591A\u7B14\u8BB0\u64CD\u4F5C" hidden><button id="detailHistory">\u5386\u53F2\u7248\u672C</button>${!m.deleted ? '<button id="detailChangeDate">\u4FEE\u6539\u65E5\u671F</button>' : ""}<div class="menu-meta"><span>\u5B57\u6570\u7EDF\u8BA1: ${api.wordCount(m)}</span><span>\u7F16\u8F91\u4E8E ${esc(menuEditedDate(m.updated || m.created))}</span></div></div>${!m.deleted ? '<button id="detailDelete" class="danger">\u5220\u9664</button>' : ""}</div>
         <div id="annotationList"></div>
         </article>
         </div>
@@ -1657,6 +1746,9 @@
         if (!detailDialog.open) switchController.abort();
       }, { signal: switchController.signal });
       const relationSection = $2(".note-detail");
+      let relatedMode = restoredRelated ? "\u4E0A\u6B21 " + restoredRelated.mode : largeRelated ? "\u6807\u7B7E\u3001\u5F15\u7528 \xB7 \u6B63\u5728\u8BA1\u7B97\u5185\u5BB9\u5173\u7CFB" : initialMode, relatedRequest = null, relatedIndexed = restoredRelated?.indexed || 0;
+      relationSection.relatedResult = restoredRelated;
+      const detailRelatedStatus = () => $2("#detailRelationHeader .relation-hint");
       relationSection.expandedRelations = new Set(restore?.expandedRelations || relationSection.expandedRelations || []);
       const attachRelationLinks = () => {
         document.querySelectorAll("#detailTabContent [data-relation-menu]").forEach((b) => b.onclick = () => openRelationMenu(b));
@@ -1712,10 +1804,21 @@
         discovery.onclick = () => showDiscovery(m.id);
         $2("#dialog .detail-section-row")?.append(discovery);
         discoveryHint(discovery, id, "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55");
+        const walk = document.createElement("button");
+        walk.type = "button";
+        walk.id = "detailWalk";
+        walk.textContent = "\u7EE7\u7EED\u63A2\u7D22";
+        walk.className = "discovery-link";
+        walk.onclick = () => openWalk(id);
+        $2("#dialog .detail-section-row")?.append(walk);
       }
       const selectTab = (key, focus = false, force = false) => {
         const selected2 = tabs.find((item) => item.key === key) || tabs[0];
         const current = selected2?.key || "";
+        if (current !== "similar" && relatedRequest) {
+          window.memoDesktop?.aiSemanticCancel?.(relatedRequest.requestId);
+          relatedRequest = null;
+        }
         if (relationSection.dataset.relationView === current && !force) {
           if (focus) $2('#detailTabs [aria-selected="true"]')?.focus({ preventScroll: true });
           return;
@@ -1757,10 +1860,10 @@
           emptyNote(content, "\u8FD8\u6CA1\u6709\u5F15\u7528\u3001\u88AB\u5F15\u7528\u6216\u76F8\u5173\u7B14\u8BB0\u3002");
           return;
         }
-        const sourceTags = MemoCore.tagsOf(m.content), hideSharedTags = relationSection.dataset.hideSharedTags === "true", visibleNotes = current === "similar" && hideSharedTags ? selected2.notes.filter((item) => !MemoCore.tagsOf(item.content).some((tag) => sourceTags.includes(tag))) : selected2.notes;
+        const sourceTags = MemoCore.tagsOf(m.content), hideSharedTags = relationSection.dataset.hideSharedTags === "true", feedbackRows = relatedFeedback(), visibleNotes = current === "similar" ? selected2.notes.filter((item) => !isDismissed(m, item, feedbackRows) && (!hideSharedTags || !MemoCore.tagsOf(item.content).some((tag) => sourceTags.includes(tag)))) : selected2.notes;
         const heading = current === "similar" ? `${visibleNotes.length} \u6761\u76F8\u5173\u7B14\u8BB0` : current === "quote" ? `${selected2.count} \u6761\u5F15\u7528\u7B14\u8BB0` : `\u88AB ${selected2.count} \u6761\u7B14\u8BB0\u5F15\u7528`;
         const relationHeader = $2("#detailRelationHeader");
-        relationHeader.innerHTML = current === "similar" ? `<h3 class="relation-count">${heading}</h3><span class="relation-hint">\u5F53\u524D\u7B14\u8BB0\u76F8\u5173\u5EA6\u7531\u672C\u5730\u5173\u8054\u8BA1\u7B97\uFF0C\u4EC5\u4F9B\u53C2\u8003</span><div class="detail-relation-actions"><button id="detailRelatedShare" type="button" aria-label="\u5206\u4EAB\u76F8\u5173\u7B14\u8BB0" title="\u751F\u6210\u5206\u4EAB\u56FE">${menuGlyph("share")}</button><button id="detailRelatedMore" type="button" aria-label="\u76F8\u5173\u7B14\u8BB0\u66F4\u591A\u64CD\u4F5C" aria-haspopup="menu" aria-expanded="false" title="\u66F4\u591A">${icon2("ellipsis")}</button></div><div id="detailRelatedMenu" class="detail-related-menu" role="menu" popover="auto"><button id="hideRelatedSameTags" type="button" role="menuitemcheckbox" aria-checked="${hideSharedTags}"><span class="menu-check" aria-hidden="true">${hideSharedTags ? "\u2713" : ""}</span><span>\u9690\u85CF\u540C\u6807\u7B7E\u7B14\u8BB0</span></button></div>` : `<h3 class="relation-count">${heading}</h3>`;
+        relationHeader.innerHTML = current === "similar" ? `<h3 class="relation-count">${heading}</h3><div class="relation-meta"><span class="relation-hint" role="status">${/正在计算|未完成/.test(relatedMode) ? esc(relatedMode) : ""}</span><details id="detailRelatedDetails" class="local-ai-meta-details"><summary>\u5339\u914D\u8BE6\u60C5</summary><p id="detailRelatedMethod">\u672C\u673A ${esc(relatedMode)}${relatedIndexed ? " \xB7 \u5DF2\u7D22\u5F15 " + relatedIndexed + " \u6761" : ""}\uFF0C\u4EC5\u4F9B\u53C2\u8003</p></details></div><div class="detail-relation-actions"><button id="detailRelatedShare" type="button" aria-label="\u5206\u4EAB\u76F8\u5173\u7B14\u8BB0" title="\u751F\u6210\u5206\u4EAB\u56FE" ${relatedMode.includes("\u6B63\u5728\u8BA1\u7B97") ? "disabled" : ""}>${menuGlyph("share")}</button><button id="detailRelatedMore" type="button" aria-label="\u76F8\u5173\u7B14\u8BB0\u66F4\u591A\u64CD\u4F5C" aria-haspopup="menu" aria-expanded="false" title="\u66F4\u591A">${icon2("ellipsis")}</button></div><div id="detailRelatedMenu" class="detail-related-menu" role="menu" popover="auto"><button id="hideRelatedSameTags" type="button" role="menuitemcheckbox" aria-checked="${hideSharedTags}"><span class="menu-check" aria-hidden="true">${hideSharedTags ? "\u2713" : ""}</span><span>\u9690\u85CF\u540C\u6807\u7B7E\u7B14\u8BB0</span></button><button id="detailRelatedRestoreDismissed" type="button" role="menuitem" ${relatedFeedback().some((r) => r[0] === m.id) ? "" : "hidden"}>\u6062\u590D\u9690\u85CF\u7684\u63A8\u8350</button>${!m.deleted && !MemoCore.isDocument(m) && String(m.content || "").trim() ? '<button id="detailRelatedText" type="button" role="menuitem">\u67E5\u627E\u5185\u5BB9\u5173\u8054</button><button id="detailRelatedVector" type="button" role="menuitem">\u672C\u673A\u8BED\u4E49\u5411\u91CF\u68C0\u7D22</button><button id="detailRelatedReset" type="button" role="menuitem">\u6062\u590D\u6807\u7B7E\u4E0E\u5F15\u7528</button>' : ""}</div>` : `<h3 class="relation-count">${heading}</h3>`;
         if (current === "similar") {
           $2("#detailRelatedShare").onclick = () => shareFromDetail(m);
           const relatedMore = $2("#detailRelatedMore"), relatedMenu = $2("#detailRelatedMenu");
@@ -1784,6 +1887,84 @@
             selectTab(current, false, true);
             $2("#detailRelatedMore")?.focus({ preventScroll: true });
           };
+          $2("#detailRelatedRestoreDismissed").onclick = () => {
+            try {
+              const n = restoreRelated(m);
+              relatedMenu.hidePopover();
+              selectTab(current, false, true);
+              api.toast("\u5DF2\u6062\u590D " + n + " \u6761\u9690\u85CF\u63A8\u8350");
+            } catch (e) {
+              api.toast("\u65E0\u6CD5\u6062\u590D\u672C\u673A\u63A8\u8350\u8BBE\u7F6E");
+            }
+          };
+          const shortNotes = () => api.state().memos.filter((x) => !x.deleted && !MemoCore.isDocument(x));
+          const setRelated = (rows, mode, indexed = 0) => {
+            if (!relationSection.isConnected) return;
+            selected2.notes = rows;
+            selected2.count = rows.length;
+            relatedMode = mode;
+            relatedIndexed = indexed;
+            relationSection.relatedResult = mode === "\u6807\u7B7E\u4E0E\u5F15\u7528" ? null : { mode, indexed, ids: rows.map((r) => r.id), anchorUpdated: m.updated };
+            selectTab("similar", false, true);
+          };
+          const cancelRelated = () => {
+            if (relatedRequest) {
+              window.memoDesktop?.aiSemanticCancel?.(relatedRequest.requestId);
+              relatedRequest = null;
+            }
+          };
+          const reset = $2("#detailRelatedReset"), text = $2("#detailRelatedText"), vector = $2("#detailRelatedVector");
+          if (reset) reset.onclick = () => {
+            cancelRelated();
+            relatedMenu.hidePopover();
+            setRelated(related.map((r) => r.memo), "\u6807\u7B7E\u4E0E\u5F15\u7528");
+          };
+          if (text) text.onclick = () => {
+            cancelRelated();
+            relatedMenu.hidePopover();
+            const results = MemoCore.recommendMemos(shortNotes(), id, { limit: 20, minimum: 0.12 });
+            setRelated(results.map((r) => r.memo), "\u5185\u5BB9\u8BCD\u9879\u3001\u6807\u7B7E\u4E0E\u5F15\u7528");
+          };
+          if (vector) vector.onclick = async () => {
+            relatedMenu.hidePopover();
+            if (relatedRequest) {
+              cancelRelated();
+              vector.textContent = "\u672C\u673A\u8BED\u4E49\u5411\u91CF\u68C0\u7D22";
+              if (detailRelatedStatus()) detailRelatedStatus().textContent = "\u672C\u673A\u8BED\u4E49\u68C0\u7D22\u5DF2\u505C\u6B62\uFF1B\u4FDD\u7559\u73B0\u6709\u7ED3\u679C";
+              return;
+            }
+            if (!window.memoDesktop?.aiRelatedSemantic) {
+              api.toast("\u5F53\u524D\u7248\u672C\u4E0D\u652F\u6301\u672C\u673A\u8BED\u4E49\u6A21\u578B");
+              return;
+            }
+            const status = detailRelatedStatus();
+            status.textContent = "\u68C0\u67E5\u672C\u673A Ollama \u4E0E bge-m3 \u6A21\u578B\u2026";
+            const request = window.memoDesktop.aiRelatedSemantic(id, (p) => {
+              if (!relationSection.isConnected) {
+                window.memoDesktop.aiSemanticCancel?.(request.requestId);
+                return;
+              }
+              if (relatedRequest === request && relationSection.dataset.relationView === "similar" && detailRelatedStatus()) detailRelatedStatus().textContent = p.stage === "index" ? "\u672C\u673A\u5411\u91CF\u7D22\u5F15 " + p.indexed + "/" + p.total + " \u6761 \xB7 \u518D\u6B21\u9009\u62E9\u53EF\u505C\u6B62" : "\u68C0\u67E5\u672C\u673A\u6A21\u578B\u2026";
+            });
+            relatedRequest = request;
+            vector.textContent = "\u505C\u6B62\u672C\u673A\u8BED\u4E49\u68C0\u7D22";
+            try {
+              const result = await request.result;
+              if (relatedRequest !== request || !relationSection.isConnected) return;
+              if (note(id)?.updated !== m.updated) {
+                api.toast("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8BE6\u60C5");
+                return;
+              }
+              setRelated(result.ids.map((id2) => shortNotes().find((m2) => m2.id === id2)).filter(Boolean), "\u8BED\u4E49\u5411\u91CF\u68C0\u7D22", result.indexed);
+            } catch (e) {
+              if (relatedRequest === request && relationSection.isConnected && detailRelatedStatus()) detailRelatedStatus().textContent = "\u672C\u673A\u5411\u91CF\u4E0D\u53EF\u7528\uFF0C\u4FDD\u7559\u73B0\u6709\u7ED3\u679C\u3002" + String(e.message || e).replace(/^Error invoking remote method.*?Error: /, "");
+            } finally {
+              if (relatedRequest === request) {
+                relatedRequest = null;
+                if (vector.isConnected) vector.textContent = "\u672C\u673A\u8BED\u4E49\u5411\u91CF\u68C0\u7D22";
+              }
+            }
+          };
         }
         if (!visibleNotes.length) emptyNote(content, "\u6682\u65E0\u7B26\u5408\u6761\u4EF6\u7684\u76F8\u5173\u7B14\u8BB0\u3002");
         for (const item of visibleNotes) content.insertAdjacentHTML("beforeend", relationCard(item));
@@ -1791,6 +1972,26 @@
         restoreTabPosition(current);
       };
       selectTab(tab);
+      if (largeRelated) largeRelated.then((result) => {
+        if (!relationSection.isConnected || !detailDialog.open || relatedRequest || relatedMode !== "\u6807\u7B7E\u3001\u5F15\u7528 \xB7 \u6B63\u5728\u8BA1\u7B97\u5185\u5BB9\u5173\u7CFB") return;
+        const similar = tabs.find((t) => t.key === "similar");
+        if (!similar) return;
+        similar.notes = result.strict.slice(0, 20).map((r) => r.memo);
+        similar.count = similar.notes.length;
+        relatedMode = initialMode;
+        if (relationSection.dataset.relationView === "similar") selectTab("similar", false, true);
+      }).catch(() => {
+        if (relationSection.isConnected && detailDialog.open && relatedMode === "\u6807\u7B7E\u3001\u5F15\u7528 \xB7 \u6B63\u5728\u8BA1\u7B97\u5185\u5BB9\u5173\u7CFB") {
+          relatedMode = "\u5185\u5BB9\u8BA1\u7B97\u672A\u5B8C\u6210\uFF0C\u4EC5\u6807\u7B7E\u4E0E\u5F15\u7528";
+          if (relationSection.dataset.relationView === "similar") selectTab("similar", false, true);
+        }
+      });
+      detailDialog.addEventListener("close", () => {
+        if (relatedRequest) {
+          window.memoDesktop?.aiSemanticCancel?.(relatedRequest.requestId);
+          relatedRequest = null;
+        }
+      }, { once: true });
       const glyphMap = { edit: "edit", copy: "copy" };
       document.querySelectorAll("#dialogBody .detail-tool-icon[data-icon]").forEach((el) => {
         el.innerHTML = menuGlyph(glyphMap[el.dataset.icon] || el.dataset.icon);
@@ -1890,6 +2091,11 @@
         }
       });
       $2("#detailFloat")?.addEventListener("click", () => addFloat(id));
+      const insight = $2("#detailInsight");
+      if (insight) insight.onclick = () => {
+        if (actions.matches(":popover-open")) actions.hidePopover();
+        window.MemoShell?.insightAbout(m.id);
+      };
       $2("#detailRelated").onclick = () => openDetail(id);
       $2("#detailCopyLink").onclick = () => copyReference(m);
       document.querySelectorAll("[data-detail-image]").forEach((b) => b.onclick = () => api.image(m.images[Number(b.dataset.detailImage)], m.images, Number(b.dataset.detailImage)));
@@ -1970,38 +2176,947 @@
     }
     let discoveryList = null;
     const discoveryCache = /* @__PURE__ */ new Map();
+    let largeRelatedList = null, largeRelatedVersion = "";
+    const largeRelatedCache = /* @__PURE__ */ new Map(), relatedVersion = (list) => list.map((m) => [m.id, m.updated, m.deleted === true, m.form || ""].join("|")).join("\n");
+    function largeLocalRelations(id) {
+      const bridge = window.memoDesktop, list = api.state().memos, anchor = note(id);
+      if (!bridge?.localRelated || list.length < 600 || !anchor || anchor.deleted) return null;
+      const version = relatedVersion(list);
+      if (largeRelatedList !== list || largeRelatedVersion !== version) {
+        for (const e of largeRelatedCache.values()) if (e.pending) bridge.localRelatedCancel?.(e.request.requestId).catch(() => {
+        });
+        largeRelatedCache.clear();
+        largeRelatedList = list;
+        largeRelatedVersion = version;
+      }
+      const cached = largeRelatedCache.get(anchor.id);
+      if (cached) return cached.promise;
+      const pending = [...largeRelatedCache].filter(([, e]) => e.pending);
+      if (pending.length >= 2) {
+        const [key, entry2] = pending[0];
+        largeRelatedCache.delete(key);
+        bridge.localRelatedCancel?.(entry2.request.requestId).catch(() => {
+        });
+      }
+      if (largeRelatedCache.size >= 24) {
+        for (const [key, e] of largeRelatedCache) if (!e.pending) {
+          largeRelatedCache.delete(key);
+          break;
+        }
+      }
+      const request = bridge.localRelated(anchor.id), entry = { request, pending: true, promise: null };
+      entry.promise = request.result.then((result) => {
+        if (api.state().memos !== list || relatedVersion(list) !== version || note(anchor.id)?.updated !== result.sourceUpdated) throw Error("\u8BB0\u5F55\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u76F8\u5173\u8BB0\u5F55");
+        const byId = new Map(list.filter((m) => !m.deleted).map((m) => [m.id, m])), expected = list.filter((m) => !m.deleted && (m.id === anchor.id || !MemoCore.isDocument(m))).length;
+        if (result.total !== expected) throw Error("\u8BB0\u5F55\u8303\u56F4\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u76F8\u5173\u8BB0\u5F55");
+        const map = (rows) => rows.map((r) => {
+          const memo = byId.get(r.id);
+          if (!memo || memo.updated !== r.updated) throw Error("\u76F8\u5173\u8BB0\u5F55\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u76F8\u5173\u8BB0\u5F55");
+          return { memo, similarity: r.similarity, reasons: r.reasons };
+        });
+        return { normal: map(result.normal), strict: map(result.strict) };
+      }).catch((error) => {
+        if (largeRelatedCache.get(anchor.id) === entry) largeRelatedCache.delete(anchor.id);
+        throw error;
+      }).finally(() => {
+        entry.pending = false;
+      });
+      largeRelatedCache.set(anchor.id, entry);
+      return entry.promise;
+    }
+    function discoveryCandidatesAsync(id) {
+      const result = largeLocalRelations(id);
+      return result ? result.then((r) => r.normal.slice(0, 12).filter((x) => !isDismissed(note(id), x.memo)).slice(0, 5)) : Promise.resolve(discoveryCandidates(id));
+    }
     function discoveryCandidates(id) {
       const list = api.state().memos;
       if (list !== discoveryList) {
         discoveryList = list;
         discoveryCache.clear();
       }
-      if (!discoveryCache.has(id)) discoveryCache.set(id, MemoCore.recommendMemos(list, id, { limit: 12, minimum: 0.12 }).filter((x) => !MemoCore.isDocument(x.memo)).slice(0, 5));
+      if (!discoveryCache.has(id)) {
+        const anchor = note(id), pool = list.filter((m) => !m.deleted && (m.id === anchor?.id || !MemoCore.isDocument(m) && String(m.content || "").trim()));
+        discoveryCache.set(id, MemoCore.recommendMemos(pool, id, { limit: 12, minimum: 0.12 }).filter((x) => !isDismissed(anchor, x.memo)).slice(0, 5));
+      }
       return discoveryCache.get(id);
+    }
+    function localFeedback(root, text = "", detail = "") {
+      root.replaceChildren();
+      root.hidden = !text;
+      if (!text) return;
+      const label = document.createElement("span");
+      label.textContent = text;
+      root.append(label);
+      if (detail) {
+        const more = document.createElement("details"), head = document.createElement("summary"), body = document.createElement("small");
+        head.textContent = "\u67E5\u770B\u539F\u56E0";
+        body.textContent = String(detail).replace(/^Error invoking remote method.*?Error: /, "").replace(/^Error: /, "");
+        more.append(head, body);
+        root.append(more);
+      }
+    }
+    function openTopicMap(restored = null) {
+      if (api.editingId()) {
+        api.toast("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u5F53\u524D\u7F16\u8F91");
+        return;
+      }
+      const eligible = () => api.state().memos.filter((m) => !m.deleted && !MemoCore.isDocument(m) && String(m.content || "").trim() && Number.isFinite(Date.parse(m.created))).map((m) => ({ id: m.id, content: m.content, created: m.created, updated: m.updated }));
+      api.closeMenu();
+      api.modal("\u8BA4\u77E5\u5730\u56FE", '<section id="topicMapPanel" class="topic-map-panel"><div id="topicMapEmpty" class="topic-map-empty" role="status" hidden><strong>\u8FD8\u6CA1\u6709\u53EF\u5206\u6790\u7684\u6587\u5B57\u7B14\u8BB0</strong><p>\u7EE7\u7EED\u8BB0\u5F55\uFF0C\u4E3B\u9898\u4F1A\u81EA\u7136\u6D6E\u73B0\u3002</p></div><header class="topic-map-top"><div><strong>\u4F60\u7684\u60F3\u6CD5\uFF0C\u9010\u6E10\u5F62\u6210\u4E3B\u9898</strong><p id="topicMapCoverage" role="status">\u6B63\u5728\u672C\u673A\u8BA1\u7B97\u4E3B\u9898\u2026</p><div id="topicMapFeedback" class="local-ai-feedback" role="status" hidden></div></div><div class="topic-map-actions"><button id="topicMapRebuild" type="button">\u91CD\u65B0\u8BA1\u7B97</button><button id="topicMapVector" type="button">\u672C\u673A\u8BED\u4E49\u805A\u7C7B</button></div></header><div class="topic-map-layout"><div class="topic-map-graphic"><svg id="topicMapSvg" viewBox="0 0 800 440" role="group" aria-label="\u5185\u5BB9\u76F8\u4F3C\u5EA6\u4E3B\u9898\u5730\u56FE"></svg><p id="topicMapDenseHint" class="topic-map-dense-hint" hidden>\u4E3B\u9898\u8F83\u591A\uFF0C\u56FE\u4E2D\u7528\u7F16\u53F7\u8868\u793A\uFF0C\u53EF\u70B9\u51FB\u4E3B\u9898\u67E5\u770B\u539F\u6587\u3002</p><div class="topic-map-time"><label for="topicMapMonth">\u8BB0\u5F55\u8DB3\u8FF9</label><input id="topicMapMonth" type="range" min="0" max="0" value="0" aria-label="\u8BB0\u5F55\u6708\u4EFD"><output id="topicMapDate"></output></div></div><aside class="topic-map-detail"><strong id="topicMapHeading">\u4E3B\u9898</strong><div id="topicMapGroups" class="topic-map-groups"></div><div id="topicMapSources" class="topic-map-sources"></div></aside></div><div class="topic-map-note"><span>\u4E3B\u9898\u7531\u8BB0\u5F55\u76F8\u4F3C\u5EA6\u8BA1\u7B97\uFF0C\u4EC5\u4F9B\u63A2\u7D22\u3002</span> <details id="topicMapDetails" class="local-ai-meta-details" hidden><summary>\u8BA1\u7B97\u8BE6\u60C5</summary><p id="topicMapMethod"></p><p>\u8DDD\u79BB\u4E0D\u662F\u5BA2\u89C2\u5206\u7C7B\uFF1B\u6708\u4EFD\u4EC5\u5C55\u793A\u5F53\u65F6\u5DF2\u8BB0\u5F55\u7684\u7B14\u8BB0\u3002\u672A\u805A\u7C7B\u8BB0\u5F55\u4E5F\u53EF\u67E5\u770B\uFF0C\u6570\u636E\u4EC5\u5728\u672C\u673A\u5904\u7406\u3002</p></details></div></section>');
+      const panel = $2("#topicMapPanel"), dialog = $2("#dialog"), status = $2("#topicMapCoverage"), time = $2("#topicMapMonth"), svg = $2("#topicMapSvg"), groupsRoot = $2("#topicMapGroups"), sourcesRoot = $2("#topicMapSources"), heading = $2("#topicMapHeading"), bridge = window.memoDesktop, ns = "http://www.w3.org/2000/svg";
+      let model = null, selected2 = "", month = "", months = [], request = null, epoch = 0, notes = /* @__PURE__ */ new Map(), sourceLimit = 50, busy = false, draining = Promise.resolve();
+      const feedback = $2("#topicMapFeedback"), tell = (text, detail) => localFeedback(feedback, text, detail), compactMap = matchMedia("(max-width:340px)"), resizeMap = () => {
+        if (model && panel.isConnected) render();
+      };
+      compactMap.addEventListener("change", resizeMap);
+      const stop = () => {
+        ++epoch;
+        busy = false;
+        if (request) {
+          const old = request;
+          request = null;
+          draining = Promise.allSettled([old.result, bridge?.topicMapCancel?.(old.requestId)]);
+        }
+      };
+      async function calculate(mode = "text") {
+        const run = ++epoch, input = eligible();
+        if (!input.length) {
+          model = { total: 0, sampled: 0, groups: [], ungrouped: [], months: {}, method: "local-text-clustering" };
+          notes = /* @__PURE__ */ new Map();
+          months = [];
+          month = "";
+          selected2 = "other";
+          time.max = "0";
+          time.value = "0";
+          busy = false;
+          tell("");
+          $2("#topicMapVector").disabled = true;
+          render();
+          return;
+        }
+        if (!bridge?.topicMap) {
+          status.textContent = "\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u672C\u673A\u4E3B\u9898\u805A\u7C7B";
+          return;
+        }
+        busy = true;
+        const loading = mode === "vector" ? "\u6B63\u5728\u68C0\u67E5\u672C\u673A Ollama \u7684 bge-m3 \u6A21\u578B\u2026" : "\u6B63\u5728\u672C\u673A\u8BA1\u7B97\u4E3B\u9898\u2026";
+        if (!model) status.textContent = "\u5C1A\u672A\u751F\u6210\u8BA4\u77E5\u5730\u56FE";
+        tell(loading);
+        $2("#topicMapVector").textContent = "\u505C\u6B62\u8BA1\u7B97";
+        $2("#topicMapVector").disabled = false;
+        try {
+          await draining;
+          if (run !== epoch || !panel.isConnected) return;
+          request = bridge.topicMap(mode, (p) => {
+            if (run === epoch && panel.isConnected) tell(p.stage === "index" ? "\u6B63\u5728\u672C\u673A\u7D22\u5F15 " + p.indexed + "/" + p.total + " \u6761" : "\u6B63\u5728\u68C0\u67E5\u672C\u673A\u6A21\u578B");
+          });
+          const result = await request.result;
+          if (run !== epoch || !panel.isConnected) return;
+          const latest = eligible(), previous = new Map(input.map((m) => [m.id, m.updated]));
+          if (result.total !== input.length || latest.length !== input.length || latest.some((m) => previous.get(m.id) !== m.updated)) throw Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BA1\u7B97\u5730\u56FE");
+          model = result;
+          sourceLimit = 50;
+          notes = new Map(input.map((m) => [m.id, m]));
+          months = Object.keys(model.months).sort();
+          time.max = String(Math.max(0, months.length - 1));
+          time.value = time.max;
+          month = months.at(-1) || "";
+          selected2 = model.groups[0]?.label ? 0 : "other";
+          tell("");
+          render();
+        } catch (e) {
+          if (run === epoch && panel.isConnected) tell(mode === "vector" ? model ? "\u672C\u673A\u5411\u91CF\u4E0D\u53EF\u7528\uFF0C\u5DF2\u4FDD\u7559\u73B0\u6709\u5730\u56FE\u3002" : "\u672C\u673A\u5411\u91CF\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5148\u4F7F\u7528\u6587\u5B57\u805A\u7C7B\u3002" : model ? "\u4E3B\u9898\u8BA1\u7B97\u672A\u5B8C\u6210\uFF0C\u5DF2\u4FDD\u7559\u73B0\u6709\u5730\u56FE\u3002" : "\u672C\u673A\u4E3B\u9898\u8BA1\u7B97\u5931\u8D25\u3002", e.message || e);
+        } finally {
+          if (run === epoch && panel.isConnected) {
+            request = null;
+            busy = false;
+            $2("#topicMapVector").textContent = "\u672C\u673A\u8BED\u4E49\u805A\u7C7B";
+            $2("#topicMapVector").disabled = !input.length;
+          }
+        }
+      }
+      const active = (ids) => ids.filter((id) => {
+        const m = notes.get(id);
+        return m && (!month || new Date(m.created).getFullYear() + "-" + String(new Date(m.created).getMonth() + 1).padStart(2, "0") <= month);
+      });
+      const add = (tag, props, parent = svg, text = "") => {
+        const el = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(props)) el.setAttribute(k, String(v));
+        if (text) el.textContent = text;
+        parent.append(el);
+        return el;
+      };
+      function render() {
+        if (!model || !panel.isConnected) return;
+        svg.replaceChildren();
+        groupsRoot.replaceChildren();
+        sourcesRoot.replaceChildren();
+        $2("#topicMapDate").textContent = month || "\u6682\u65E0\u8BB0\u5F55";
+        time.disabled = months.length < 2;
+        time.hidden = months.length < 2;
+        $2("#topicMapPanel .topic-map-time").hidden = !months.length;
+        $2("#topicMapPanel .topic-map-time label").textContent = months.length < 2 ? "\u8BB0\u5F55\u6708\u4EFD" : "\u8BB0\u5F55\u8DB3\u8FF9";
+        time.setAttribute("aria-valuetext", month || "\u6682\u65E0\u8BB0\u5F55");
+        time.style.setProperty("--topic-progress", (Number(time.max) ? 100 * Number(time.value) / Number(time.max) : 0) + "%");
+        const covered = Object.entries(model.months).filter(([key]) => !month || key <= month).reduce((n, [, v]) => n + v, 0);
+        status.textContent = model.total ? "\u7D2F\u8BA1 " + covered + " \u6761\u8BB0\u5F55" + (model.sampled < model.total ? " \xB7 \u91C7\u6837 " + model.sampled + " / " + model.total + " \u6761" : "") : "\u6682\u65E0\u53EF\u5206\u6790\u7684\u7B14\u8BB0";
+        $2("#topicMapDetails").hidden = !model.total;
+        const empty = !model.total;
+        panel.classList.toggle("is-empty", empty);
+        $2("#topicMapEmpty").hidden = !empty;
+        panel.querySelector(".topic-map-top").hidden = empty;
+        panel.querySelector(".topic-map-layout").hidden = empty;
+        panel.querySelector(".topic-map-note").hidden = empty;
+        if (empty) return;
+        $2("#topicMapMethod").textContent = (model.method === "local-vector-clustering" ? "\u672C\u673A\u5411\u91CF\u805A\u7C7B" : "\u672C\u673A\u6587\u5B57\u805A\u7C7B") + " \xB7 " + model.sampled + " / " + model.total + " \u6761" + (model.sampled < model.total ? "\uFF08\u5747\u5300\u65F6\u95F4\u91C7\u6837\uFF09" : "\uFF08\u5B8C\u6574\u8986\u76D6\uFF09");
+        const activeGroups = model.groups.map((g) => active(g.ids)), many = activeGroups.filter((ids2) => ids2.length > 0).length > 9, dense = many || compactMap.matches && activeGroups.some((ids2) => ids2.length);
+        svg.classList.toggle("is-dense-map", dense);
+        $2("#topicMapDenseHint").hidden = !dense;
+        $2("#topicMapDenseHint").textContent = many ? "\u4E3B\u9898\u8F83\u591A\uFF0C\u56FE\u4E2D\u7528\u7F16\u53F7\u8868\u793A\uFF0C\u53EF\u70B9\u51FB\u4E3B\u9898\u67E5\u770B\u539F\u6587\u3002" : "\u5F53\u524D\u7A97\u53E3\u8F83\u7A84\uFF0C\u56FE\u4E2D\u7528\u7F16\u53F7\u8868\u793A\uFF0C\u4E0B\u65B9\u53EF\u6309\u4E3B\u9898\u67E5\u770B\u539F\u6587\u3002";
+        const max = Math.max(1, ...activeGroups.map((a) => a.length));
+        for (const [index, g] of model.groups.entries()) {
+          const ids2 = activeGroups[index], on = ids2.length > 0;
+          const group = add("g", { transform: "translate(" + g.x * 800 + " " + g.y * 440 + ")", role: "button", tabindex: on ? 0 : -1, "aria-label": g.label + "\uFF0C" + ids2.length + " \u6761\u7B14\u8BB0", "aria-pressed": String(selected2 === index), class: "topic-peak" + (selected2 === index ? " selected" : "") + (on ? "" : " inactive") });
+          const radius = (dense ? 12 : 18) + (dense ? 26 : 44) * Math.sqrt(ids2.length / max), rings = on ? Math.min(6, Math.max(2, Math.ceil(Math.sqrt(ids2.length)))) : 1;
+          for (let r = rings; r >= 1; r--) {
+            const scale = r / rings;
+            add("ellipse", { cx: 0, cy: 0, rx: radius * scale, ry: radius * 0.64 * scale, class: "topic-contour", opacity: on ? 0.25 + 0.11 * (rings - r) : 0.2 }, group);
+          }
+          if (on) {
+            add("title", {}, group, g.label + " \xB7 " + ids2.length + " \u6761");
+            if (dense) {
+              add("text", { x: 0, y: 0, "text-anchor": "middle", "dominant-baseline": "central", class: "topic-label topic-index" }, group, String(index + 1));
+            } else {
+              add("circle", { cx: 0, cy: 0, r: 4, class: "topic-point" }, group);
+              add("text", { x: 0, y: -radius * 0.64 - 10, "text-anchor": "middle", class: "topic-label topic-label-full" }, group, g.label);
+              const chars = Array.from(g.label);
+              add("text", { x: 0, y: -radius * 0.64 - 10, "text-anchor": "middle", class: "topic-label topic-label-compact" }, group, chars.length > 7 ? chars.slice(0, 6).join("") + "\u2026" : g.label);
+              add("text", { x: 0, y: radius * 0.64 + 16, "text-anchor": "middle", class: "topic-count" }, group, String(ids2.length));
+            }
+            group.onclick = () => {
+              selected2 = index;
+              sourceLimit = 50;
+              render();
+            };
+            group.onkeydown = (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                selected2 = index;
+                sourceLimit = 50;
+                render();
+                groupsRoot.querySelector("[aria-pressed=true]")?.focus();
+              }
+            };
+          }
+          const b2 = document.createElement("button");
+          b2.type = "button";
+          b2.disabled = !on;
+          b2.textContent = (dense ? index + 1 + ". " : "") + g.label + " \xB7 " + ids2.length;
+          b2.setAttribute("aria-pressed", String(selected2 === index));
+          b2.onclick = () => {
+            selected2 = index;
+            sourceLimit = 50;
+            render();
+            groupsRoot.querySelector("[aria-pressed=true]")?.focus();
+          };
+          groupsRoot.append(b2);
+        }
+        const others = active(model.ungrouped), b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "\u5176\u4ED6\u8BB0\u5F55 \xB7 " + others.length;
+        b.disabled = !others.length;
+        b.setAttribute("aria-pressed", String(selected2 === "other"));
+        b.onclick = () => {
+          selected2 = "other";
+          sourceLimit = 50;
+          render();
+          groupsRoot.querySelector("[aria-pressed=true]")?.focus();
+        };
+        if (others.length || selected2 === "other" && model.ungrouped.length) groupsRoot.append(b);
+        if (!model.groups.length) add("text", { x: 400, y: 220, "text-anchor": "middle", class: "topic-label" }, svg, model.total ? "\u5C1A\u672A\u5F62\u6210\u91CD\u590D\u4E3B\u9898\uFF0C\u7EE7\u7EED\u79EF\u7D2F\u8BB0\u5F55" : "\u5C1A\u65E0\u53EF\u5206\u6790\u7684\u6587\u5B57\u7B14\u8BB0");
+        const ids = selected2 === "other" ? others : activeGroups[selected2] || [];
+        heading.textContent = model.total ? (selected2 === "other" ? "\u5176\u4ED6\u8BB0\u5F55" : model.groups[selected2]?.label || "\u4E3B\u9898") + " \xB7 " + ids.length + " \u6761" : "\u6682\u65E0\u8BB0\u5F55";
+        if (!ids.length) {
+          const empty2 = document.createElement("p");
+          empty2.className = "topic-source-empty";
+          empty2.textContent = model.total ? "\u8FD9\u4E2A\u6708\u4EFD\u6682\u65E0\u8BE5\u4E3B\u9898\u7684\u8BB0\u5F55\u3002" : "\u7EE7\u7EED\u8BB0\u5F55\u540E\u5373\u53EF\u63A2\u7D22\u4E3B\u9898\u3002";
+          sourcesRoot.append(empty2);
+        }
+        for (const id of ids.slice(0, sourceLimit)) {
+          const m = notes.get(id), b2 = document.createElement("button"), small = document.createElement("small"), body = document.createElement("span");
+          b2.type = "button";
+          b2.className = "topic-source";
+          b2.dataset.topicId = id;
+          small.textContent = shortDate(m.created);
+          body.textContent = m.content;
+          b2.append(small, body);
+          b2.onclick = () => {
+            if (!note(id) || note(id).deleted) {
+              api.toast("\u8BE5\u7B14\u8BB0\u5DF2\u4E0D\u5728\u5F53\u524D\u5E93");
+              return;
+            }
+            const saved = { model, selected: selected2, month, months: [...months], notes: new Map(notes), sourceLimit, bodyScroll: $2("#dialogBody").scrollTop, sourceScroll: sourcesRoot.scrollTop, focus: id };
+            stop();
+            openDetail(id, "auto", false, null, () => openTopicMap(saved));
+          };
+          sourcesRoot.append(b2);
+        }
+        if (ids.length > sourceLimit) {
+          const more = document.createElement("button");
+          more.className = "topic-source-more";
+          more.textContent = "\u663E\u793A\u66F4\u591A\uFF08" + sourceLimit + " / " + ids.length + "\uFF09";
+          more.onclick = () => {
+            const previous = sourceLimit;
+            sourceLimit += 50;
+            render();
+            sourcesRoot.querySelectorAll(".topic-source")[previous]?.focus({ preventScroll: true });
+          };
+          sourcesRoot.append(more);
+        }
+      }
+      time.oninput = () => {
+        month = months[Number(time.value)] || "";
+        sourceLimit = 50;
+        render();
+      };
+      $2("#topicMapRebuild").onclick = () => {
+        if (busy) stop();
+        calculate("text");
+      };
+      $2("#topicMapVector").onclick = () => {
+        if (busy) {
+          stop();
+          $2("#topicMapVector").textContent = "\u672C\u673A\u8BED\u4E49\u805A\u7C7B";
+          tell(model ? "\u672C\u673A\u8BA1\u7B97\u5DF2\u505C\u6B62\uFF0C\u4FDD\u7559\u73B0\u6709\u5730\u56FE\u3002" : "\u672C\u673A\u8BA1\u7B97\u5DF2\u505C\u6B62\u3002");
+          return;
+        }
+        calculate("vector");
+      };
+      if (!bridge?.topicMap) $2("#topicMapVector").hidden = true;
+      const finish = () => {
+        stop();
+        compactMap.removeEventListener("change", resizeMap);
+        observer.disconnect();
+        dialog.removeEventListener("close", onClose);
+      }, onClose = () => {
+        if (dialog.open && panel.isConnected) return;
+        finish();
+      }, observer = new MutationObserver(() => {
+        if (!panel.isConnected) finish();
+      });
+      observer.observe(dialog, { childList: true, subtree: true });
+      dialog.addEventListener("close", onClose);
+      const current = eligible();
+      if (restored && current.length === restored.notes.size && current.every((m) => {
+        const old = restored.notes.get(m.id);
+        return old && old.updated === m.updated && old.created === m.created && old.content === m.content;
+      })) {
+        model = restored.model;
+        selected2 = restored.selected;
+        month = restored.month;
+        months = restored.months;
+        notes = restored.notes;
+        sourceLimit = restored.sourceLimit;
+        time.max = String(Math.max(0, months.length - 1));
+        time.value = String(Math.max(0, months.indexOf(month)));
+        render();
+        $2("#dialogBody").scrollTop = restored.bodyScroll;
+        sourcesRoot.scrollTop = restored.sourceScroll;
+        [...sourcesRoot.querySelectorAll(".topic-source")].find((b) => b.dataset.topicId === restored.focus)?.focus({ preventScroll: true });
+      } else calculate();
+    }
+    function openWalk(startId = "", restored = null) {
+      if (api.editingId()) {
+        api.toast("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u5F53\u524D\u7F16\u8F91");
+        return;
+      }
+      const eligible = () => api.state().memos.filter((m) => !m.deleted && !MemoCore.isDocument(m) && String(m.content || "").trim() && Number.isFinite(Date.parse(m.created)));
+      const seen = new Set(restored?.seen || []), trail = [];
+      let vectors = null, request = null, epoch = 0, current = null, hideSame = !!restored?.hideSame, busy = false, draining = Promise.resolve();
+      api.closeMenu();
+      api.modal("\u968F\u673A\u6F2B\u6B65", '<section id="walkPanel" class="walk-panel"><header class="walk-top"><div><strong>\u6CBF\u7740\u65E7\u60F3\u6CD5\uFF0C\u53D1\u73B0\u65B0\u7684\u8054\u7CFB</strong><p>\u53EA\u5C55\u793A\u771F\u5B9E\u5B58\u5728\u7684\u8BB0\u5F55\u548C\u68C0\u7D22\u7EBF\u7D22\uFF1B\u4E0D\u81EA\u52A8\u8C03\u7528 AI\u3002</p></div><button id="walkRestart" type="button">\u6362\u4E00\u4E2A\u8D77\u70B9</button></header><nav id="walkTrail" class="walk-trail" aria-label="\u63A2\u7D22\u8DB3\u8FF9"></nav><div class="walk-board"><article class="walk-anchor" id="walkAnchor" tabindex="-1" aria-label="\u5F53\u524D\u7126\u70B9\u7B14\u8BB0"></article><section class="walk-neighbors"><div class="walk-neighbor-head"><strong>\u76F8\u5173\u7B14\u8BB0</strong><label><input type="checkbox" id="walkHideTags"> \u9690\u85CF\u540C\u6807\u7B7E</label><button id="walkVector" type="button">\u672C\u673A\u8BED\u4E49\u68C0\u7D22</button></div><div class="walk-scope"><p id="walkStatus" role="status"></p><details id="walkMethodDetails" class="local-ai-meta-details" hidden><summary>\u5339\u914D\u8BE6\u60C5</summary><p id="walkMethod"></p></details></div><div id="walkFeedback" class="local-ai-feedback" role="status" hidden></div><div id="walkCandidates" class="walk-candidates"></div></section></div><footer class="walk-foot"><button id="walkBack" type="button">\u8FD4\u56DE\u4E0A\u4E00\u6B65</button><button id="walkInsight" type="button">\u6D1E\u5BDF\u8FD9\u6761\u8DB3\u8FF9</button><button id="walkSource" type="button">\u67E5\u770B\u539F\u7B14\u8BB0</button></footer></section>');
+      const panel = $2("#walkPanel"), dialog = $2("#dialog"), status = $2("#walkStatus"), candidateRoot = $2("#walkCandidates"), bridge = window.memoDesktop, feedback = $2("#walkFeedback"), tell = (text, detail) => localFeedback(feedback, text, detail);
+      const stop = () => {
+        ++epoch;
+        busy = false;
+        if (request) {
+          const old = request;
+          request = null;
+          draining = Promise.allSettled([old.result, bridge?.aiSemanticCancel?.(old.requestId)]);
+        }
+      };
+      const safeNote = (id) => eligible().find((m) => m.id === id);
+      const label = (m) => title(m).slice(0, 52);
+      const focusWalkAnchor = () => {
+        const target = $2("#walkAnchor");
+        if (!target || !panel.isConnected) return;
+        $2("#dialogBody").scrollTop = 0;
+        candidateRoot.scrollTop = 0;
+        target.focus({ preventScroll: true });
+      };
+      const restart = (user = false) => {
+        stop();
+        tell("");
+        vectors = null;
+        const notes = eligible(), pool = notes.filter((m) => !seen.has(m.id) && m.id !== current);
+        const take = pool.length ? pool : notes.filter((m) => m.id !== current);
+        trail.length = 0;
+        current = (take[Math.floor(Math.random() * take.length)] || notes[0])?.id || null;
+        if (current) {
+          seen.add(current);
+          trail.push(current);
+        }
+        render();
+        if (user) focusWalkAnchor();
+      };
+      const step = (id) => {
+        if (!safeNote(id)) return;
+        stop();
+        tell("");
+        vectors = null;
+        current = id;
+        seen.add(id);
+        trail.push(id);
+        render();
+        focusWalkAnchor();
+      };
+      const go = (index) => {
+        if (index < 0 || index >= trail.length) return;
+        stop();
+        tell("");
+        vectors = null;
+        trail.splice(index + 1);
+        current = trail.at(-1);
+        render();
+        focusWalkAnchor();
+      };
+      let renderGeneration = 0;
+      function render() {
+        const renderToken = ++renderGeneration;
+        if (!panel.isConnected) return;
+        const notes = eligible(), anchor = safeNote(current), trailRoot = $2("#walkTrail"), anchorRoot = $2("#walkAnchor");
+        trailRoot.replaceChildren();
+        anchorRoot.replaceChildren();
+        candidateRoot.replaceChildren();
+        const validTrail = trail.filter((id) => safeNote(id)).length;
+        $2("#walkBack").hidden = $2("#walkBack").disabled = validTrail < 2;
+        $2("#walkInsight").hidden = $2("#walkInsight").disabled = !anchor || validTrail < 2;
+        $2("#walkSource").hidden = $2("#walkSource").disabled = !anchor;
+        $2("#walkVector").hidden = $2("#walkVector").disabled = !anchor || notes.length < 2 || !bridge?.aiRelatedSemantic;
+        $2("#walkRestart").hidden = $2("#walkRestart").disabled = notes.length < 2;
+        $2("#walkHideTags").closest("label").hidden = !anchor || notes.length < 2;
+        trailRoot.hidden = validTrail < 2;
+        $2("#walkPanel .walk-foot").hidden = !anchor;
+        $2("#walkVector").textContent = busy ? "\u505C\u6B62\u68C0\u7D22" : "\u672C\u673A\u8BED\u4E49\u68C0\u7D22";
+        for (const [index, id] of trail.entries()) {
+          const m = safeNote(id);
+          if (!m) continue;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = index + 1 + ". " + label(m);
+          b.title = label(m);
+          b.setAttribute("aria-current", String(index === trail.length - 1));
+          b.onclick = () => go(index);
+          trailRoot.append(b);
+        }
+        $2("#walkMethodDetails").hidden = true;
+        $2("#walkMethodDetails").open = false;
+        if (!anchor) {
+          anchorRoot.textContent = "\u6682\u65F6\u6CA1\u6709\u53EF\u63A2\u7D22\u7684\u6587\u5B57\u7B14\u8BB0\u3002";
+          status.textContent = "\u5199\u4E0B\u4E00\u6761\u60F3\u6CD5\u518D\u56DE\u6765\u3002";
+          return;
+        }
+        const meta = document.createElement("small");
+        meta.textContent = "\u5F53\u524D\u7126\u70B9 \xB7 " + shortDate(anchor.created);
+        const body = document.createElement("div");
+        body.className = "memo-content walk-body";
+        body.textContent = anchor.content;
+        anchorRoot.append(meta, body);
+        const finishRows = (candidates, mode) => {
+          if (renderToken !== renderGeneration || !panel.isConnected || !dialog.open) return;
+          const tags = MemoCore.tagsOf(anchor.content), exclude = new Set(trail), feedbackRows = relatedFeedback(), rows = candidates.filter((r) => r.memo && !exclude.has(r.memo.id) && !isDismissed(anchor, r.memo, feedbackRows) && (!hideSame || !MemoCore.tagsOf(r.memo.content).some((t) => tags.includes(t)))).slice(0, 8);
+          candidateRoot.replaceChildren();
+          status.textContent = (mode.startsWith("\u5185\u5BB9\u8BA1\u7B97\u672A\u5B8C\u6210") ? mode + " \xB7 " : "") + rows.length + " \u6761\u65B0\u7EBF\u7D22";
+          $2("#walkMethodDetails").hidden = false;
+          $2("#walkMethod").textContent = mode;
+          if (!rows.length) status.textContent += notes.length < 2 ? "\u3002\u7EE7\u7EED\u8BB0\u5F55\u540E\u518D\u63A2\u7D22\u3002" : validTrail > 1 ? "\u3002\u53EF\u4EE5\u56DE\u9000\u6216\u66F4\u6362\u8D77\u70B9\u3002" : "\u3002\u53EF\u4EE5\u66F4\u6362\u8D77\u70B9\u3002";
+          for (const r of rows) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "walk-card";
+            b.dataset.walkId = r.memo.id;
+            const date2 = document.createElement("small");
+            date2.textContent = shortDate(r.memo.created);
+            const text = document.createElement("span");
+            text.className = "walk-excerpt";
+            text.textContent = r.memo.content;
+            const why = document.createElement("small");
+            why.textContent = r.reasons?.join(" \xB7 ") || "\u672C\u673A\u5185\u5BB9\u5339\u914D";
+            why.className = "walk-reason";
+            b.append(date2, text);
+            if (!vectors && r.reasons?.length) b.append(why);
+            if (vectors) b.setAttribute("aria-description", "\u672C\u673A\u8BED\u4E49\u5339\u914D");
+            b.onclick = () => step(r.memo.id);
+            candidateRoot.append(b);
+          }
+        };
+        if (vectors) {
+          finishRows(vectors.ids.map((id) => ({ memo: safeNote(id), reasons: ["\u672C\u673A\u5411\u91CF\u5339\u914D"] })), "\u672C\u673A\u5411\u91CF \xB7 \u5DF2\u7D22\u5F15 " + vectors.indexed + " \u6761");
+          return;
+        }
+        const large = largeLocalRelations(current);
+        if (large) {
+          status.textContent = "\u6B63\u5728\u672C\u673A\u8BA1\u7B97\u5185\u5BB9\u5173\u7CFB\u2026";
+          large.then((r) => {
+            if (!busy) finishRows(r.normal.slice(0, 40), "\u672C\u673A\u5185\u5BB9\u548C\u6807\u7B7E\u5339\u914D");
+          }).catch(() => {
+            if (!busy) finishRows(MemoCore.related(notes, current).map((r) => ({ ...r, reasons: [...r.direct ? ["\u663E\u5F0F\u5F15\u7528"] : [], ...r.shared.length ? ["\u76F8\u540C\u6807\u7B7E"] : []] })), "\u5185\u5BB9\u8BA1\u7B97\u672A\u5B8C\u6210 \xB7 \u4EC5\u6807\u7B7E\u4E0E\u5F15\u7528");
+          });
+        } else finishRows(MemoCore.recommendMemos(notes, current, { limit: 40, minimum: 0.12 }), "\u672C\u673A\u5185\u5BB9\u548C\u6807\u7B7E\u5339\u914D");
+      }
+      $2("#walkRestart").onclick = () => restart(true);
+      $2("#walkBack").onclick = () => go(trail.length - 2);
+      $2("#walkHideTags").onchange = (e) => {
+        hideSame = e.target.checked;
+        render();
+      };
+      const captureWalk = (focus) => ({ seen: [...seen], trail: [...trail], current, hideSame, vectors, version: relatedVersion(api.state().memos), scroll: $2("#dialogBody").scrollTop, candidateScroll: candidateRoot.scrollTop, trailScroll: $2("#walkTrail").scrollLeft, focus });
+      $2("#walkSource").onclick = () => {
+        const m = safeNote(current);
+        if (m) {
+          const saved = captureWalk("walkSource");
+          stop();
+          openDetail(m.id, "auto", false, null, () => openWalk(m.id, saved));
+        }
+      };
+      $2("#walkInsight").onclick = () => {
+        const ids = trail.filter((id) => safeNote(id));
+        if (ids.length < 2) return;
+        const saved = captureWalk("walkInsight");
+        stop();
+        window.MemoShell?.insightSelection(ids.slice(-200));
+        if (!$2("#dialogBody .agent-insight-catalog")) return;
+        const body = $2("#dialogBody");
+        let finished = false;
+        const cleanup = () => {
+          if (finished) return;
+          finished = true;
+          watch.disconnect();
+          dialog.removeEventListener("close", onInsightClose);
+        };
+        const resume = () => {
+          cleanup();
+          openWalk(saved.current, saved);
+        };
+        const onInsightClose = () => {
+          if (dialog.open) return;
+          const back = !!body.querySelector(".agent-insight-catalog,.agent-insight-config");
+          cleanup();
+          if (back) resume();
+        };
+        const connect = () => {
+          if (finished) return;
+          const catalog = body.querySelector(".agent-insight-catalog");
+          if (catalog && !catalog.querySelector("#walkInsightReturn")) {
+            const back = document.createElement("button");
+            back.type = "button";
+            back.id = "walkInsightReturn";
+            back.className = "agent-insight-back";
+            back.textContent = "\u2039 \u8FD4\u56DE\u6F2B\u6B65\u8DB3\u8FF9";
+            back.onclick = resume;
+            catalog.prepend(back);
+          }
+          if (!body.querySelector(".agent-insight-workspace")) cleanup();
+        };
+        const watch = new MutationObserver(connect);
+        watch.observe(body, { childList: true, subtree: true });
+        dialog.addEventListener("close", onInsightClose);
+        connect();
+      };
+      $2("#walkVector").onclick = async () => {
+        if (busy) {
+          stop();
+          render();
+          tell("\u672C\u673A\u68C0\u7D22\u5DF2\u505C\u6B62\uFF0C\u4FDD\u7559\u73B0\u6709\u7EBF\u7D22\u3002");
+          return;
+        }
+        const m = safeNote(current);
+        if (!m || !bridge?.aiRelatedSemantic) return;
+        const run = ++epoch;
+        busy = true;
+        $2("#walkVector").textContent = "\u505C\u6B62\u68C0\u7D22";
+        tell("\u6B63\u5728\u68C0\u67E5\u672C\u673A Ollama \u6A21\u578B\u2026");
+        try {
+          await draining;
+          if (run !== epoch || !panel.isConnected) return;
+          request = bridge.aiRelatedSemantic(m.id, (p) => {
+            if (run === epoch && panel.isConnected) tell(p.stage === "index" ? "\u6B63\u5728\u7D22\u5F15 " + p.indexed + "/" + p.total + " \u6761" : "\u6B63\u5728\u68C0\u67E5\u672C\u673A\u6A21\u578B");
+          });
+          const result = await request.result;
+          if (run !== epoch || !panel.isConnected) return;
+          if (safeNote(m.id)?.updated !== m.updated) {
+            vectors = null;
+            request = null;
+            busy = false;
+            render();
+            tell("\u5F53\u524D\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u7D22\u3002");
+            return;
+          }
+          vectors = result;
+          request = null;
+          busy = false;
+          tell("");
+          render();
+        } catch (e) {
+          if (run === epoch && panel.isConnected) {
+            request = null;
+            busy = false;
+            render();
+            tell("\u672C\u673A\u6A21\u578B\u672A\u80FD\u5B8C\u6210\uFF0C\u4FDD\u7559\u73B0\u6709\u7EBF\u7D22\u3002", e.message || e);
+          }
+        } finally {
+          if (run === epoch) {
+            request = null;
+            busy = false;
+            $2("#walkVector") && ($2("#walkVector").textContent = "\u672C\u673A\u8BED\u4E49\u68C0\u7D22");
+          }
+        }
+      };
+      const finish = () => {
+        stop();
+        observer.disconnect();
+        dialog.removeEventListener("close", onClose);
+      }, onClose = () => {
+        if (dialog.open && panel.isConnected) return;
+        finish();
+      }, observer = new MutationObserver(() => {
+        if (!panel.isConnected) finish();
+      });
+      observer.observe(dialog, { childList: true, subtree: true });
+      dialog.addEventListener("close", onClose);
+      $2("#walkHideTags").checked = hideSame;
+      if (restored && restored.trail.some((id) => safeNote(id))) {
+        trail.push(...restored.trail.filter((id) => safeNote(id)));
+        current = trail.at(-1);
+        vectors = restored.current === current && restored.version === relatedVersion(api.state().memos) ? restored.vectors : null;
+        render();
+        $2("#dialogBody").scrollTop = restored.scroll;
+        candidateRoot.scrollTop = restored.candidateScroll;
+        $2("#walkTrail").scrollLeft = restored.trailScroll;
+        $2("#" + (restored.focus || "walkSource"))?.focus({ preventScroll: true });
+      } else if (safeNote(startId)) {
+        current = startId;
+        seen.add(startId);
+        trail.push(startId);
+        render();
+      } else restart();
     }
     function discoveryHint(button, id, label) {
       if (!button || button.dataset.discoveryChecked) return;
       button.dataset.discoveryChecked = "true";
-      const run = () => {
+      const run = async () => {
         if (!button.isConnected) return;
-        const rows = discoveryCandidates(id);
-        if (rows.length) {
-          button.textContent = label + " \xB7 " + rows.length;
-          button.title = "\u6709 " + rows.length + " \u6761\u53EF\u4F9B\u53C2\u8003\u7684\u65E7\u8BB0\u5F55";
+        try {
+          const rows = await discoveryCandidatesAsync(id);
+          if (!button.isConnected) return;
+          if (rows.length) {
+            button.textContent = label + " \xB7 " + rows.length;
+            button.title = "\u6709 " + rows.length + " \u6761\u53EF\u4F9B\u53C2\u8003\u7684\u65E7\u8BB0\u5F55";
+          }
+        } catch {
         }
       };
       if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 450 });
       else setTimeout(run, 35);
     }
-    function showDiscovery(id) {
+    function installDiscoveryAI(panel, rows, chosen, update) {
+      const bridge = window.memoDesktop, dialog = $2("#dialog"), pane = panel.querySelector("#discoveryAiPane"), toggle = panel.querySelector("#discoveryAiToggle"), generate = pane.querySelector("#discoveryAiGenerate"), stop = pane.querySelector("#discoveryAiStop"), focus = pane.querySelector("#discoveryAiFocus"), message = pane.querySelector("#discoveryAiStatus"), result = pane.querySelector("#discoveryAiResult"), content = pane.querySelector("#discoveryAiContent"), scope = pane.querySelector("#discoveryAiScope");
+      let ready = false, connection = null, opened = false, busy = false, disposed = false, epoch = 0, openSeq = 0, last = null, activeId = null, sourceFocus = null;
+      const back = pane.querySelector("#discoveryAiBack"), sourceBack = panel.querySelector("#discoverySourceBack"), dialogTitle = $2("#dialogTitle"), selectionTitle = dialogTitle.textContent;
+      const snapshots = () => [...rows.values()].filter((m) => chosen.has(m.id)).map((m) => ({ id: m.id, updated: m.updated, content: m.content }));
+      function valid(values) {
+        return values.length >= 2 && values.length <= 6 && values.every((m) => m.content?.trim() && !MemoCore.isDocument(rows.get(m.id))) && values.reduce((sum, m) => sum + m.content.length, 0) <= 12e3;
+      }
+      function status(value) {
+        message.textContent = value;
+      }
+      function render() {
+        const values = snapshots(), count = values.length, chars = values.reduce((sum, m) => sum + (m.content?.length || 0), 0);
+        toggle.disabled = busy || !valid(values) || !bridge?.discoveryAIPreview;
+        scope.hidden = !!last;
+        pane.querySelector("#discoveryAiScopeSummary").textContent = "\u5DF2\u9009 " + count + " \u6761\u7B14\u8BB0";
+        pane.querySelector("#discoveryAiScopeDetails").textContent = chars + " \u5B57 \xB7 \u4EC5\u6587\u5B57" + (connection?.model ? " \xB7 " + (connection.name ? connection.name + " \xB7 " : "") + connection.model : "");
+        pane.querySelector("#discoveryAiConsent").textContent = "\u70B9\u51FB\u300C\u5F00\u59CB\u68B3\u7406\u300D\u540E\uFF0C\u4EC5\u53D1\u9001\u6240\u9009\u7B14\u8BB0\u6587\u5B57\u81F3" + (ready && connection?.name ? connection.name : "\u914D\u7F6E\u7684 AI \u670D\u52A1") + "\uFF0C\u4E0D\u53D1\u9001\u56FE\u7247\u6216\u5176\u4ED6\u7B14\u8BB0\u3002";
+        generate.disabled = busy || !ready || !valid(values);
+        stop.hidden = !busy || !activeId;
+        focus.disabled = busy;
+        back.disabled = busy;
+        panel.querySelectorAll("#discoveryRows input").forEach((b) => b.disabled = busy || panel.classList.contains("discovery-show-sources"));
+        if (last && JSON.stringify(last.sources) !== JSON.stringify(values)) {
+          last = null;
+          result.hidden = true;
+          content.textContent = "";
+          status("\u9009\u6750\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68B3\u7406\u3002");
+          if (opened) {
+            opened = false;
+            openSeq++;
+            pane.hidden = true;
+            toggle.setAttribute("aria-expanded", "false");
+            api.toast("\u9009\u6750\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68B3\u7406\u3002");
+          }
+        }
+        panel.classList.toggle("discovery-show-result", opened && !!last);
+        panel.classList.toggle("discovery-ai-open", opened);
+        if (!last || !opened) panel.classList.remove("discovery-show-sources");
+        const sourceButton = pane.querySelector("#discoveryAiSources");
+        sourceButton.hidden = !last;
+        sourceButton.textContent = panel.classList.contains("discovery-show-sources") ? "\u6536\u8D77\u6765\u6E90" : last ? "\u67E5\u770B " + last.sources.length + " \u6761\u6765\u6E90" : "\u67E5\u770B\u6765\u6E90";
+        if (panel.isConnected) dialogTitle.textContent = opened ? panel.classList.contains("discovery-show-sources") ? "\u5B9E\u9645\u53D1\u9001\u7684 " + count + " \u6761\u7B14\u8BB0" : "AI \u68B3\u7406" : selectionTitle;
+        if (opened && !valid(values) && !busy) status("\u8BF7\u9009\u62E9 2\u20136 \u6761\u6587\u5B57\u7B14\u8BB0\uFF0C\u603B\u8BA1\u4E0D\u8D85\u8FC7 12000 \u5B57\u3002");
+      }
+      function renderAnswer() {
+        content.classList.add("ai-find-answer");
+        content.innerHTML = window.MemoMarkdown?.renderAI ? MemoMarkdown.renderAI(last.text) : MemoMarkup.plainHTML(last.text);
+        const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT), nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        for (const node of nodes) {
+          if (node.parentElement.closest("a,pre,code,button")) continue;
+          const text = node.nodeValue, re = /\[(\d{1,2})\]/g, fragment = document.createDocumentFragment();
+          let m, start = 0, found = false;
+          while (m = re.exec(text)) {
+            const source = last.sources[Number(m[1]) - 1];
+            if (!source) continue;
+            found = true;
+            fragment.append(document.createTextNode(text.slice(start, m.index)));
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "agent-inline-citation";
+            button.textContent = m[0];
+            button.setAttribute("aria-label", "\u67E5\u770B\u6765\u6E90 " + m[1]);
+            button.onclick = () => {
+              const card = panel.querySelector('[data-discovery-id="' + CSS.escape(source.id) + '"]');
+              if (!card) return;
+              sourceFocus = button;
+              panel.classList.add("discovery-show-sources");
+              pane.querySelector("#discoveryAiSources").textContent = "\u6536\u8D77\u6765\u6E90";
+              card.querySelector(".discovery-text")?.classList.remove("is-collapsed");
+              const expand = card.querySelector(".discovery-expand");
+              if (expand) expand.textContent = "\u6536\u8D77";
+              render();
+              const sourceText = card.querySelector(".discovery-text");
+              if (sourceText) {
+                sourceText.tabIndex = 0;
+                sourceText.focus({ preventScroll: true });
+              }
+              card.scrollIntoView({ block: "center", behavior: "instant" });
+            };
+            fragment.append(button);
+            start = re.lastIndex;
+          }
+          if (found) {
+            fragment.append(document.createTextNode(text.slice(start)));
+            node.replaceWith(fragment);
+          }
+        }
+      }
+      async function verifyResult(accepted) {
+        const state = await bridge.readState(), notes = accepted.sources.map((s) => state.memos.find((m) => m.id === s.id));
+        if (notes.some((m, i) => !m || m.deleted || MemoCore.isDocument(m) || m.updated !== accepted.sources[i].updated || m.content !== accepted.sources[i].content)) throw Error("\u539F\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u5E76\u786E\u8BA4\u9009\u6750");
+        return notes;
+      }
+      async function open() {
+        const token = ++openSeq;
+        opened = true;
+        pane.hidden = false;
+        toggle.setAttribute("aria-expanded", "true");
+        status("\u6B63\u5728\u68C0\u67E5 AI \u8BBE\u7F6E\u2026");
+        render();
+        back.focus({ preventScroll: true });
+        try {
+          const info = await bridge.aiSettings();
+          if (disposed || !opened || token !== openSeq) return;
+          ready = info.enabled === true && (info.ready ?? info.keyUsable) === true;
+          connection = info;
+          status(last || ready ? "" : "AI \u5C1A\u672A\u542F\u7528\u6216\u8FDE\u63A5\u672A\u914D\u7F6E\uFF0C\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u5B8C\u6210\u914D\u7F6E\u3002");
+        } catch {
+          if (!disposed && opened && token === openSeq) status("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6 AI \u8BBE\u7F6E\u3002");
+        }
+        if (disposed || !opened || token !== openSeq) return;
+        render();
+        pane.scrollIntoView({ block: "nearest" });
+      }
+      toggle.onclick = open;
+      back.onclick = () => {
+        if (busy) return;
+        openSeq++;
+        opened = false;
+        pane.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        render();
+        toggle.focus({ preventScroll: true });
+        panel.closest("#dialogBody").scrollTop = 0;
+      };
+      generate.onclick = async () => {
+        const sources = snapshots();
+        if (disposed || busy || !ready || !valid(sources)) return;
+        const token = ++epoch, requestId = "discovery-" + crypto.randomUUID();
+        activeId = requestId;
+        busy = true;
+        last = null;
+        result.hidden = true;
+        content.textContent = "";
+        status("\u6B63\u5728\u68B3\u7406\u9009\u4E2D\u7684\u8BB0\u5F55\u2026");
+        render();
+        update();
+        try {
+          const response = await bridge.discoveryAIPreview({ requestId, sources, focus: focus.value, expectedProvider: connection?.provider, expectedBaseUrl: connection?.baseUrl, expectedModel: connection?.model, expectedAccountId: connection?.accountId });
+          if (disposed || token !== epoch) return;
+          if (!response?.content) throw Error("AI \u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9");
+          last = { sources, text: response.content };
+          renderAnswer();
+          result.hidden = false;
+          status("");
+          panel.classList.remove("discovery-show-sources");
+          requestAnimationFrame(() => {
+            if (!disposed && !result.hidden) {
+              dialog.scrollTop = 0;
+              panel.closest("#dialogBody").scrollTop = 0;
+            }
+          });
+        } catch (error) {
+          if (!disposed && token === epoch) status(String(error.message || "\u68B3\u7406\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002").replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ""));
+        } finally {
+          if (!disposed && token === epoch) {
+            activeId = null;
+            busy = false;
+            render();
+            update();
+          }
+        }
+      };
+      stop.onclick = async () => {
+        if (!busy || !activeId) return;
+        const requestId = activeId;
+        activeId = null;
+        ++epoch;
+        busy = false;
+        try {
+          await bridge.discoveryAICancel(requestId);
+        } catch {
+        }
+        if (!disposed) {
+          status("\u5DF2\u505C\u6B62\u68B3\u7406\uFF0C\u539F\u7B14\u8BB0\u6CA1\u6709\u53D8\u5316\u3002");
+          render();
+          update();
+        }
+      };
+      const sourceToggle = pane.querySelector("#discoveryAiSources");
+      function closeSources() {
+        panel.classList.remove("discovery-show-sources");
+        sourceToggle.textContent = "\u67E5\u770B\u6765\u6E90";
+        render();
+        const target = sourceFocus?.isConnected ? sourceFocus : sourceToggle;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+      sourceToggle.onclick = () => {
+        if (panel.classList.contains("discovery-show-sources")) {
+          closeSources();
+          return;
+        }
+        sourceFocus = sourceToggle;
+        panel.classList.add("discovery-show-sources");
+        sourceToggle.textContent = "\u6536\u8D77\u6765\u6E90";
+        render();
+        sourceBack.focus({ preventScroll: true });
+        sourceBack.scrollIntoView({ block: "start", behavior: "instant" });
+      };
+      sourceBack.onclick = closeSources;
+      pane.querySelector("#discoveryAiAgain").onclick = () => {
+        if (busy) return;
+        last = null;
+        result.hidden = true;
+        content.textContent = "";
+        status("\u53EF\u8FD4\u56DE\u9009\u6750\u6216\u8C03\u6574\u601D\u8003\u65B9\u5411\uFF0C\u518D\u70B9\u51FB\u5F00\u59CB\u68B3\u7406\u3002");
+        render();
+        update();
+      };
+      pane.querySelector("#discoveryAiCopy").onclick = async (event) => {
+        if (!last || busy) return;
+        const copy = event.currentTarget, accepted = last;
+        try {
+          await verifyResult(accepted);
+          if (disposed || last !== accepted) return;
+          await navigator.clipboard.writeText(accepted.text + "\n\n\u6765\u6E90\uFF1A\n" + accepted.sources.map((m, i) => "[" + (i + 1) + "] fomo://note/" + m.id).join("\n"));
+          window.FomoChatShell?.copied(copy);
+        } catch (e) {
+          if (!disposed) status(String(e.message || e).includes("\u539F\u7B14\u8BB0\u5DF2\u53D8\u5316") ? e.message : "\u65E0\u6CD5\u81EA\u52A8\u590D\u5236\uFF0C\u8BF7\u9009\u62E9\u7ED3\u679C\u6587\u5B57\u540E\u590D\u5236\u3002");
+        }
+      };
+      async function accept(startLong) {
+        if (!last || busy || disposed) return;
+        const accepted = last;
+        busy = true;
+        render();
+        update();
+        try {
+          const notes = await verifyResult(accepted);
+          const ids = notes.map((m) => m.id), sourceText = notes.map((m, i) => "[" + (i + 1) + "] fomo://note/" + m.id).join("\n");
+          const draft = accepted.text + "\n\n\u6765\u6E90\uFF1A\n" + sourceText;
+          const html = MemoMarkup.clean(window.MemoMarkdown?.renderAI ? MemoMarkdown.renderAI(accepted.text) : MemoMarkup.plainHTML(accepted.text), { tables: startLong }) + "<p>\u6765\u6E90\uFF1A</p>" + notes.map((m, i) => "<p>[" + (i + 1) + '] <a data-memo-id="' + esc(m.id) + '" href="fomo://note/' + esc(m.id) + '">\u2197 ' + esc(MemoEditor.referenceLabel(m)) + "</a></p>").join("");
+          if (!await bridge.newDocument({ startLong, content: draft, html, references: ids, ...startLong ? { materialIds: ids } : {} })) throw Error("\u6682\u65F6\u65E0\u6CD5\u6253\u5F00\u65B0\u7A97\u53E3");
+          if (!disposed && panel.isConnected) dialog.close();
+        } catch (error) {
+          if (!disposed) status(error.message);
+        } finally {
+          if (!disposed) {
+            busy = false;
+            render();
+            update();
+          }
+        }
+      }
+      pane.querySelector("#discoveryAiNote").onclick = () => accept(false);
+      pane.querySelector("#discoveryAiWrite").onclick = () => accept(true);
+      function dispose() {
+        if (disposed) return;
+        disposed = true;
+        ++epoch;
+        if (activeId) {
+          bridge?.discoveryAICancel?.(activeId).catch(() => {
+          });
+          activeId = null;
+        }
+        observer.disconnect();
+        dialog.removeEventListener("close", onClose);
+      }
+      const onClose = () => {
+        if (dialog.open && panel.isConnected) return;
+        dispose();
+      }, observer = new MutationObserver(() => {
+        if (!panel.isConnected) dispose();
+      });
+      observer.observe(dialog, { childList: true, subtree: true });
+      dialog.addEventListener("close", onClose);
+      return { render, isBusy: () => busy, number: (id) => snapshots().findIndex((s) => s.id === id) + 1 };
+    }
+    function showDiscovery(id, explicitIds = null) {
       const source = note(id);
       if (!source || source.deleted) return;
+      const explicit = Array.isArray(explicitIds), explicitRows = explicit ? explicitIds.map(note) : [];
+      if (explicit && explicitRows.some((m) => !m || m.deleted || MemoCore.isDocument(m) || !m.content?.trim())) {
+        api.toast("\u90E8\u5206\u9009\u4E2D\u7684\u7B14\u8BB0\u5DF2\u4E0D\u53EF\u7528");
+        return;
+      }
       api.closeMenu();
-      api.modal("\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55", '<div id="discoveryPanel" class="discovery-panel"><p class="discovery-intro">\u4ECE\u8FD9\u6761\u8BB0\u5F55\u51FA\u53D1\uFF0C\u770B\u770B\u4EE5\u524D\u6709\u54EA\u4E9B\u76F8\u8FD1\u7684\u601D\u8003\u3002\u9009\u62E9\u503C\u5F97\u653E\u5728\u4E00\u8D77\u7684\u5185\u5BB9\uFF0C\u4E0D\u5FC5\u73B0\u5728\u51B3\u5B9A\u5199\u4EC0\u4E48\u3002</p><div id="discoveryRows"></div><p id="discoveryStatus" role="status">\u6B63\u5728\u5BFB\u627E\u76F8\u5173\u8BB0\u5F55\u2026</p><div class="dialog-actions discovery-actions"><button id="discoveryNote" type="button">\u8BB0\u5F55\u65B0\u60F3\u6CD5</button><button id="discoveryWrite" type="button" class="primary-button">\u5F00\u59CB\u5199\u4F5C</button></div></div>');
-      const panel = $2("#discoveryPanel"), root = $2("#discoveryRows"), status = $2("#discoveryStatus"), chosen = /* @__PURE__ */ new Set([id]);
+      api.modal(explicit ? "\u68B3\u7406\u6240\u9009\u8BB0\u5F55" : "\u53D1\u73B0\u76F8\u5173\u8BB0\u5F55", '<div id="discoveryPanel" class="discovery-panel"><p class="discovery-intro">' + (explicit ? "\u628A\u4F60\u4E3B\u52A8\u9009\u62E9\u7684\u8BB0\u5F55\u653E\u5728\u4E00\u8D77\uFF0C\u5BFB\u627E\u65B0\u7684\u601D\u8003\u7EBF\u7D22\u3002" : "\u4ECE\u8FD9\u6761\u8BB0\u5F55\u51FA\u53D1\uFF0C\u770B\u770B\u4EE5\u524D\u6709\u54EA\u4E9B\u76F8\u8FD1\u7684\u601D\u8003\u3002\u9009\u62E9\u503C\u5F97\u653E\u5728\u4E00\u8D77\u7684\u5185\u5BB9\uFF0C\u4E0D\u5FC5\u73B0\u5728\u51B3\u5B9A\u5199\u4EC0\u4E48\u3002") + '</p><button id="discoverySourceBack" type="button" class="discovery-source-back">\u2039 \u8FD4\u56DE\u68B3\u7406\u7ED3\u679C</button><div id="discoveryRows"></div><p id="discoveryStatus" role="status">\u6B63\u5728\u5BFB\u627E\u76F8\u5173\u8BB0\u5F55\u2026</p><div class="dialog-actions discovery-actions"><button id="discoveryAiToggle" type="button" aria-expanded="false">AI \u68B3\u7406</button><button id="discoveryInsight" type="button" title="\u6309\u6D1E\u5BDF\u89C6\u89D2\u5206\u6790\u5DF2\u52FE\u9009\u7684\u7B14\u8BB0">AI \u6D1E\u5BDF</button><button id="discoveryNote" type="button">\u8BB0\u5F55\u65B0\u60F3\u6CD5</button><button id="discoveryWrite" type="button" class="primary-button">\u5F00\u59CB\u5199\u4F5C</button></div><section id="discoveryAiPane" class="discovery-ai-pane" hidden><div class="discovery-ai-result-head discovery-ai-nav"><button id="discoveryAiBack" type="button" class="discovery-ai-back">\u2039 \u8FD4\u56DE\u9009\u6750</button><button id="discoveryAiSources" type="button" hidden>\u67E5\u770B\u6765\u6E90</button></div><details id="discoveryAiScope" class="discovery-ai-scope local-ai-meta-details"><summary id="discoveryAiScopeSummary"></summary><p id="discoveryAiScopeDetails"></p></details><div class="discovery-ai-input"><p id="discoveryAiConsent">\u70B9\u51FB\u300C\u5F00\u59CB\u68B3\u7406\u300D\u540E\uFF0C\u4EC5\u53D1\u9001\u6240\u9009\u7B14\u8BB0\u6587\u5B57\u81F3\u914D\u7F6E\u7684 AI \u670D\u52A1\uFF0C\u4E0D\u53D1\u9001\u56FE\u7247\u6216\u5176\u4ED6\u7B14\u8BB0\u3002</p><label for="discoveryAiFocus">\u60F3\u4ECE\u4EC0\u4E48\u89D2\u5EA6\u601D\u8003\uFF1F\uFF08\u9009\u586B\uFF09</label><textarea id="discoveryAiFocus" maxlength="500" rows="2" placeholder="\u4F8B\u5982\uFF1A\u8FD9\u4E9B\u60F3\u6CD5\u4E4B\u95F4\u6709\u4EC0\u4E48\u77DB\u76FE\uFF1F"></textarea><div class="discovery-ai-controls"><button id="discoveryAiGenerate" type="button" class="primary-button">\u5F00\u59CB\u68B3\u7406</button><button id="discoveryAiStop" type="button" hidden>\u505C\u6B62</button></div></div><p id="discoveryAiStatus" role="status"></p><div id="discoveryAiResult" hidden><div id="discoveryAiContent" class="discovery-ai-content" tabindex="0"></div><div class="discovery-ai-controls"><button id="discoveryAiAgain" type="button">\u91CD\u65B0\u68B3\u7406</button><button id="discoveryAiCopy" type="button">\u590D\u5236</button><button id="discoveryAiNote" type="button">\u5B58\u4E3A\u65B0\u7B14\u8BB0\u8349\u7A3F</button><button id="discoveryAiWrite" type="button" class="primary-button">\u4EE5\u6B64\u5F00\u59CB\u5199\u4F5C</button></div></div></section></div>');
+      const panel = $2("#discoveryPanel"), root = $2("#discoveryRows"), status = $2("#discoveryStatus"), chosen = new Set(explicit ? explicitIds : [id]), rows = /* @__PURE__ */ new Map();
+      let ai = null, loadingCandidates = !explicit;
       function card(m, label, checked = false) {
+        rows.set(m.id, m);
         const item = document.createElement("article");
         item.className = "discovery-card";
+        item.dataset.discoveryId = m.id;
         const line = document.createElement("label"), check = document.createElement("input");
         check.type = "checkbox";
         check.checked = checked;
@@ -2010,9 +3125,12 @@
           check.checked ? chosen.add(m.id) : chosen.delete(m.id);
           update();
         };
+        const number = document.createElement("span");
+        number.className = "discovery-source-number";
+        number.hidden = true;
         const info = document.createElement("span");
         info.textContent = label + " \xB7 " + shortDate(m.created);
-        line.append(check, info);
+        line.append(check, number, info);
         const body = document.createElement("div");
         body.className = "memo-content discovery-text";
         body.textContent = tokenText(m.content || "\u56FE\u7247\u7B14\u8BB0");
@@ -2032,21 +3150,53 @@
         root.append(item);
       }
       function update() {
-        status.textContent = chosen.size ? "\u5DF2\u9009 " + chosen.size + " \u6761\u8BB0\u5F55" : "\u672A\u9009\u62E9\u8BB0\u5F55";
-        panel.querySelectorAll(".discovery-actions button").forEach((b) => b.disabled = !chosen.size);
+        status.textContent = (chosen.size ? "\u5DF2\u9009 " + chosen.size + " \u6761\u8BB0\u5F55" : "\u672A\u9009\u62E9\u8BB0\u5F55") + (loadingCandidates ? " \xB7 \u6B63\u5728\u672C\u673A\u5BFB\u627E\u76F8\u5173\u8BB0\u5F55\u2026" : "");
+        panel.querySelectorAll("#discoveryNote,#discoveryWrite,#discoveryInsight").forEach((b) => b.disabled = !chosen.size || ai?.isBusy());
+        for (const item of root.querySelectorAll(".discovery-card")) {
+          const number = item.querySelector(".discovery-source-number"), n = ai?.number(item.dataset.discoveryId) || 0;
+          number.hidden = !n;
+          number.textContent = n ? "[" + n + "]" : "";
+        }
+        ai?.render();
       }
-      card(source, "\u5F53\u524D\u8BB0\u5F55", true);
+      if (explicit) explicitRows.forEach((m) => card(m, "\u5DF2\u9009\u8BB0\u5F55", true));
+      else card(source, "\u5F53\u524D\u8BB0\u5F55", true);
+      panel.querySelector("#discoveryInsight").onclick = () => window.MemoShell?.insightSelection([...chosen]);
+      ai = installDiscoveryAI(panel, rows, chosen, update);
+      update();
       const run = async (long) => {
         panel.querySelectorAll("button").forEach((b) => b.disabled = true);
         const opened = await startMaterialWriting([...chosen], long);
         if (opened && $2("#discoveryPanel") === panel) $2("#dialog").close();
-        else if ($2("#discoveryPanel") === panel) panel.querySelectorAll("button").forEach((b) => b.disabled = false);
+        else if ($2("#discoveryPanel") === panel) {
+          panel.querySelectorAll("button").forEach((b) => b.disabled = false);
+          update();
+        }
       };
       $2("#discoveryWrite").onclick = () => run(true);
       $2("#discoveryNote").onclick = () => run(false);
-      setTimeout(() => {
+      if (explicit) {
+        panel.querySelector("#discoveryAiToggle").click();
+        return;
+      }
+      setTimeout(async () => {
         if ($2("#discoveryPanel") !== panel) return;
-        const candidates = discoveryCandidates(id);
+        let candidates;
+        try {
+          candidates = await discoveryCandidatesAsync(id);
+        } catch (e) {
+          if ($2("#discoveryPanel") === panel) {
+            loadingCandidates = false;
+            const empty = document.createElement("p");
+            empty.className = "detail-empty";
+            empty.textContent = "\u672C\u673A\u76F8\u5173\u8BB0\u5F55\u8BA1\u7B97\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u91CD\u8BD5\u3002";
+            root.append(empty);
+            update();
+          }
+          return;
+        }
+        if ($2("#discoveryPanel") !== panel) return;
+        loadingCandidates = false;
         for (const entry of candidates) card(entry.memo, entry.reasons.map((reason) => reason === "\u8BED\u4E49\u76F8\u8FD1" ? "\u6587\u5B57\u76F8\u4F3C" : reason).join(" \xB7 "));
         if (!candidates.length) {
           const empty = document.createElement("p");
@@ -2325,6 +3475,22 @@
       }
       write.hidden = api.view() === "trash";
       write.disabled = !selected.size || api.busy();
+      let aiButton = $2("#bulkDiscoveryAI");
+      if (!aiButton) {
+        aiButton = document.createElement("button");
+        aiButton.id = "bulkDiscoveryAI";
+        aiButton.type = "button";
+        aiButton.textContent = "AI \u68B3\u7406";
+        write.after(aiButton);
+        aiButton.onclick = () => {
+          const ids = selectedRows().map((m) => m.id);
+          if (ids.length >= 2) showDiscovery(ids[0], ids);
+        };
+      }
+      const aiRows = selectedRows();
+      aiButton.hidden = api.view() === "trash" || !window.memoDesktop?.discoveryAIPreview;
+      aiButton.disabled = api.busy() || aiRows.length < 2 || aiRows.length > 6 || aiRows.some((m) => m.deleted || MemoCore.isDocument(m) || !m.content?.trim()) || aiRows.reduce((sum, m) => sum + (m.content?.length || 0), 0) > 12e3;
+      aiButton.title = "\u9009\u62E9 2\u20136 \u6761\u6587\u5B57\u7B14\u8BB0\uFF0C\u6700\u591A 12000 \u5B57";
       $2("#bulkTag").hidden = api.view() === "trash";
       $2("#bulkDelete").textContent = api.view() === "trash" ? "\u6279\u91CF\u6062\u590D" : "\u79FB\u5165\u56DE\u6536\u7AD9";
       document.querySelectorAll(".memo").forEach((article) => {
@@ -2435,6 +3601,12 @@
       }
     }
     window.MemoInteractions = {
+      walk: openWalk,
+      topicMap: openTopicMap,
+      shareInsightReport(report, onClose) {
+        const m = { created: report.created, content: report.content, html: report.html, images: [] };
+        openShareImage(m, { ...api, rich: (note2) => note2.html || "<p>" + MemoMarkup.escape(note2.content) + "</p>" }, { kind: "insight", onClose });
+      },
       init(handlers) {
         api = handlers;
         context = api.context();
@@ -2509,9 +3681,14 @@
             if (e.key === "Escape") {
               e.preventDefault();
               e.stopImmediatePropagation();
+              if (scope !== menu) {
+                toggleMore(menu, false);
+                menu.querySelector("[data-action=more]")?.focus({ preventScroll: true });
+                return;
+              }
               const id = menu.closest(".memo").dataset.id;
               api.closeMenu();
-              document.querySelector(`[data-id="${id}"] .memo-menu-button`)?.focus();
+              document.querySelector(`[data-id="${id}"] .memo-menu-button`)?.focus({ preventScroll: true });
             }
             return;
           }
@@ -2582,6 +3759,11 @@
           showRelated(m.id);
           return true;
         }
+        if (action === "ask-ai") {
+          api.closeMenu();
+          window.MemoShell?.askAbout(m.id);
+          return true;
+        }
         if (action === "discover") {
           showDiscovery(m.id);
           return true;
@@ -2596,6 +3778,11 @@
         return false;
       },
       async action(action, m) {
+        if (action === "ask-ai") {
+          api.closeMenu();
+          window.MemoShell?.askAbout(m.id);
+          return true;
+        }
         if (action === "detail") {
           openDetail(m.id);
           return true;

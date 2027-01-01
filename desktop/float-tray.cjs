@@ -1,13 +1,15 @@
 ﻿'use strict';
 const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {trustedWindowFrame}=require('./ipc-boundary.cjs');
 const {BrowserWindow,ipcMain,screen,clipboard}=require('electron');
 const Core=require('../dist/core.js');
 const FloatState=require('./float-state.cjs');
 const VIEW='fomo://app/float.html';
 class FloatTray {
   constructor({root,getStore,onOpen}){
-    this.root=root;this.getStore=getStore;this.onOpen=onOpen;this.window=null;this.ids=[];this.undoIds=[];this.expanded=false;
-    const authorize=event=>{if(!this.window||event.sender!==this.window.webContents)throw Error('拒绝非浮窗请求');};
+    this.root=root;this.viewURL=pathToFileURL(path.join(root,'dist/float.html')).href;this.getStore=getStore;this.onOpen=onOpen;this.window=null;this.ids=[];this.undoIds=[];this.expanded=false;
+    const authorize=event=>{if(!trustedWindowFrame(event,this.window,this.viewURL))throw Error('拒绝非浮窗请求');};
     ipcMain.handle('float:read',async event=>{authorize(event);return this.read();});
     ipcMain.handle('float:expand',async event=>{authorize(event);this.show(true);return true;});
     ipcMain.handle('float:collapse',async event=>{authorize(event);this.show(false);return true;});
@@ -34,17 +36,20 @@ class FloatTray {
   create(){
     if(this.window&&!this.window.isDestroyed())return;
     this.window=new BrowserWindow({width:56,height:56,frame:false,transparent:true,backgroundColor:'#00000000',resizable:false,minimizable:false,maximizable:false,alwaysOnTop:true,skipTaskbar:true,hasShadow:false,show:false,title:'Fomo · 浮窗',webPreferences:{preload:path.join(this.root,'desktop/float-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.window.setAlwaysOnTop(true,'floating');this.window.loadFile(path.join(this.root,'dist/float.html'));
+    require('./diagnostics.cjs').tagWindow(this.window,'float');
+    this.window.setAlwaysOnTop(true,'floating');const floatWindow=this.window;require('./renderer-recovery.cjs').closeCrashedChild(floatWindow);floatWindow.loadFile(path.join(this.root,'dist/float.html')).catch(()=>{if(!floatWindow.isDestroyed())floatWindow.destroy();});
     this.window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-    this.window.webContents.on('will-navigate',(event,url)=>{if(url!==VIEW)event.preventDefault();});
-    this.window.once('closed',()=>{this.window=null;});
+    this.window.webContents.on('will-navigate',(event,url)=>{if(url!==this.viewURL)event.preventDefault();});
+    this.window.webContents.on('will-attach-webview',event=>event.preventDefault());
+    const reposition=()=>{if(this.window===floatWindow&&!floatWindow.isDestroyed())this.position();};screen.on('display-removed',reposition);screen.on('display-metrics-changed',reposition);
+    this.window.once('closed',()=>{screen.removeListener('display-removed',reposition);screen.removeListener('display-metrics-changed',reposition);this.window=null;});
     this.window.once('ready-to-show',()=>{this.position();if(this.expanded){this.window.show();this.window.focus();}else this.window.showInactive();this.send();});
     this.window.on('blur',()=>{setTimeout(()=>{if(this.expanded&&this.window&&!this.window.isDestroyed()&&!this.window.isFocused())this.show(false);},120);});
   }
   position(){
     if(!this.window||this.window.isDestroyed())return;
-    const area=screen.getPrimaryDisplay().workArea,width=this.expanded?536:56,height=this.expanded?Math.min(620,120+Math.max(1,this.ids.length)*90):56;
-    const x=area.x+area.width-width-8,y=area.y+area.height-height-16;
+    const area=screen.getPrimaryDisplay().workArea,width=Math.min(area.width,this.expanded?536:56),height=Math.min(area.height,this.expanded?Math.min(620,120+Math.max(1,this.ids.length)*90):56);
+    const x=Math.max(area.x,area.x+area.width-width-8),y=Math.max(area.y,area.y+area.height-height-16);
     this.window.setBounds({x,y,width,height});this.window.setSkipTaskbar(true);
   }
   show(expanded){

@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),{spawn}=require('node:child_process');
 (async()=>{
  const root=path.resolve(__dirname,'..');await fs.mkdir(path.join(root,'work'),{recursive:true});const directory=await fs.mkdtemp(path.join(root,'work/lifecycle-'));
- const now=new Date().toISOString(),make=id=>({id,content:'原笔记 '+id+' #阅读',html:'',images:[],created:now,updated:now,deleted:false,starred:false});
+ const now=new Date().toISOString(),make=id=>({id:'20260101000000-000000000000000'+id,content:'原笔记 '+id+' #阅读',html:'',images:[],created:now,updated:now,deleted:false,starred:false});
  await fs.mkdir(path.join(directory,'data'));await fs.writeFile(path.join(directory,'data/state.json'),JSON.stringify({version:4,memos:[make('a'),make('b')]}));
  for(const phase of ['lifecycle-first','lifecycle-restart','lifecycle-corrupt','lifecycle-invalid','lifecycle-invalid-id','lifecycle-tray-quit']){
   if(phase==='lifecycle-tray-quit')await fs.writeFile(path.join(directory,'data/draft.json'),JSON.stringify({current:{content:'',images:[]}}));

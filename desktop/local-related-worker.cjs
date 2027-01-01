@@ -1,0 +1,3 @@
+'use strict';
+const {parentPort,workerData}=require('node:worker_threads'),Core=require('../dist/core.js');
+try{const {notes,id}=workerData,anchor=notes.find(m=>m.id===id),textNotes=notes.filter(m=>m.id===id||String(m.content||'').trim()),format=rows=>rows.map(r=>({id:r.memo.id,updated:r.memo.updated,similarity:r.similarity,reasons:r.reasons}));if(!anchor)throw Error('原记录已不可用');parentPort.postMessage({ok:true,data:{sourceUpdated:anchor.updated,total:notes.length,normal:format(Core.recommendMemos(textNotes,id,{limit:50,minimum:.12})),strict:format(Core.recommendMemos(notes,id,{limit:50,minimum:.12,strictContent:true}))}});}catch(e){parentPort.postMessage({ok:false,message:String(e.message||e)});}

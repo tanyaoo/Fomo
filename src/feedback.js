@@ -18,5 +18,5 @@ export function createFeedback(root){
   const close=document.createElement('button');close.id='dismissToast';close.type='button';close.setAttribute('aria-label','关闭提示');close.innerHTML=window.memoIcons.close;close.onclick=hide;root.append(close);root.hidden=false;if(retained&&keepFocus)root.querySelector('#undoAction').focus({preventScroll:true});schedule();
  }
  root.addEventListener('pointerenter',stop);root.addEventListener('pointerleave',schedule);root.addEventListener('focusin',stop);root.addEventListener('focusout',()=>queueMicrotask(schedule));
- return {show,hide};
+ return {show,hide,clearInformational:()=>{if(current&&!current.action&&!current.error&&!current.running)hide();}};
 }

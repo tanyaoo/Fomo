@@ -1,8 +1,11 @@
 ﻿'use strict';
 const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {trustedWindowFrame}=require('./ipc-boundary.cjs');
 const fs=require('node:fs/promises');
 const fsSync=require('node:fs');
 const {BrowserWindow,ipcMain,screen,dialog}=require('electron');
+const {fitWindowBounds,bindWindowWorkArea}=require('./window-geometry.cjs');
 const Core=require('../dist/core.js');
 const {installEditContextMenu}=require('./edit-context-menu.cjs');
 const {installExternalLinks}=require('./external-links.cjs');
@@ -11,7 +14,7 @@ const {createMemoId,memoIdCreated}=require('./memo-id.cjs');
 const {FileStore}=require('./file-store.cjs');
 class ComposeWindow {
   constructor({root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen,manager=null,sessionId=null}){
-    this.manager=manager||this;this.sessionId=sessionId;this.handlers=new Map();
+    this.manager=manager||this;this.sessionId=sessionId;this.handlers=new Map();this.viewURL=pathToFileURL(path.join(root,'dist/compose.html')).href;
     this.options={root,getStore,onSaved,onShowPublished,boundsFile,getNewNoteCloseAfterPublish,canOpen};
     if(!manager)this.sessions=new Set();this.manager.sessions.add(this);
     if(sessionId){
@@ -28,10 +31,10 @@ class ComposeWindow {
         return adapter;
       };
     }
-    const handle=(channel,callback)=>{this.handlers.set(channel,callback);if(!manager)ipcMain.handle(channel,(event,...args)=>{const session=[...this.sessions].find(item=>item.window&&!item.window.isDestroyed()&&item.window.webContents===event.sender);if(!session)throw Error('拒绝非新建窗口请求');return session.handlers.get(channel)(event,...args);});};
+    const handle=(channel,callback)=>{this.handlers.set(channel,callback);if(!manager)ipcMain.handle(channel,(event,...args)=>{const session=[...this.sessions].find(item=>trustedWindowFrame(event,item.window,item.viewURL,{allowSearch:true}));if(!session)throw Error('拒绝非新建窗口请求');return session.handlers.get(channel)(event,...args);});};
     this.root=root;this.getStore=getStore;this.onSaved=onSaved;this.onShowPublished=onShowPublished;this.boundsFile=boundsFile;this.getNewNoteCloseAfterPublish=getNewNoteCloseAfterPublish;this.window=null;this.opening=false;this.saveTimer=null;this.restoring=false;this.pendingDetach=null;this.longMode=false;this.shortBounds=null;
     this.canOpen=canOpen||(()=>true);this.detaching=false;
-    const authorize=event=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw Error('拒绝非新建窗口请求');};
+    const authorize=event=>{if(!trustedWindowFrame(event,this.window,this.viewURL,{allowSearch:true}))throw Error('拒绝非新建窗口请求');};
     handle('compose:window-action',(event,action)=>{authorize(event);return require('./writing-window-controls.cjs').windowAction(this.window,action);});
     handle('compose:new-document',(event,payload)=>{authorize(event);return this.manager.newWindow(this.window.getBounds(),payload??{});});
     handle('compose:new-window',async event=>{authorize(event);return this.manager.newWindow(this.window.getBounds());});
@@ -49,6 +52,9 @@ class ComposeWindow {
       if(draft.submissionId!==id||!await store.clearComposeDraftIfMatches(draft))throw Error('恢复记录已变化，当前内容已保留');
     });
     handle('compose:write-draft',async(event,value)=>{authorize(event);return this.getStore().composeDraft(value);});
+    handle('compose:agent-library-plan',async(event,question,priorIds,expansion=[])=>{authorize(event);if(typeof question!=='string'||!question.trim()||question.length>2000)throw Error('本机查询无效');const context=require('../dist/ai-context.js'),state=await this.manager.getStore().readState(),draft=await this.getStore().readComposeDraft();return context.writingLibraryPlan(state.memos,question,{priorIds,expansion:expansion.length?require('./ai-context-expansion.cjs').normalizeExpansion(JSON.stringify(expansion)):[],exclude:[draft?.base?.id||draft?.submissionId].filter(Boolean)});});
+    handle('compose:workspace-action',async(event,call,anchors=[])=>{authorize(event);const state=await this.manager.getStore().readState(),draft=await this.getStore().readComposeDraft();return require('./workspace-agent.cjs').runWorkspaceCall(state.memos,call,{writing:true,anchors:Array.isArray(anchors)?anchors:[],exclude:[draft?.base?.id||draft?.submissionId].filter(Boolean)});});
+    handle('compose:agent-local-query',async(event,question,priorSearch,anchorIds=[])=>{authorize(event);if(typeof question!=='string'||!question.trim()||question.length>2000)throw Error('本机查询无效');const context=require('../dist/ai-context.js'),route=context.routeConversation(question,priorSearch?{local:true,localSearch:context.cleanLocalSearch(priorSearch)}:{},Array.isArray(anchorIds)?anchorIds:[]);if(!['stats','search','overview','tags','related','topics'].includes(route.kind))throw Error('该问题需要对话分析');const state=await this.manager.getStore().readState();return require('./workspace-query.cjs').executeWorkspaceQuery(state.memos,route);});
     handle('compose:writing-library',async(event,filter,query,limit)=>{
       authorize(event);
       const result=await require('./writing-library.cjs').listWriting(this.manager.getStore(),filter,query,limit);
@@ -140,11 +146,7 @@ class ComposeWindow {
   }
   async readBounds(){
     let saved=null;try{saved=JSON.parse(await fs.readFile(this.boundsFile,'utf8'));}catch{}
-    const area=screen.getPrimaryDisplay().workArea,fallback={x:area.x+Math.round((area.width-544)/2),y:area.y+Math.round((area.height-460)/2),width:Math.min(544,area.width),height:Math.min(460,area.height)};
-    if(!saved||!Number.isFinite(saved.width)||!Number.isFinite(saved.height)||!Number.isFinite(saved.x)||!Number.isFinite(saved.y))return fallback;
-    const display=screen.getDisplayMatching({x:saved.x,y:saved.y,width:saved.width,height:saved.height}),work=display.workArea;
-    const width=Math.min(Math.max(420,saved.width),work.width),height=Math.min(Math.max(420,saved.height),work.height);
-    return {width,height,x:Math.min(Math.max(saved.x,work.x),work.x+work.width-width),y:Math.min(Math.max(saved.y,work.y),work.y+work.height-height)};
+    return fitWindowBounds(saved,screen,{width:544,height:460,minWidth:420,minHeight:420,center:true}).bounds;
   }
   scheduleBounds(){
     if(this.restoring||this.longMode||!this.window||this.window.isDestroyed()||this.window.isMaximized()||this.window.isFullScreen()||this.window.isMinimized())return;
@@ -164,12 +166,13 @@ class ComposeWindow {
     if(this.window&&!this.window.isDestroyed()){if(this.window.isMinimized())this.window.restore();if(anchor)this.window.setBounds(this.beside(anchor,this.window.getBounds()));this.window.show();this.window.focus();this.window.webContents.focus();this.window.webContents.send('compose:focus-editor');return true;}
     this.opening=true;
     try{
-    let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;
-    const window=new BrowserWindow({...bounds,frame:false,resizable:true,minWidth:420,minHeight:420,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-    this.window=window;require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);installExternalLinks(window.webContents);
+    let bounds=await this.readBounds();if(anchor)bounds=this.beside(anchor,bounds);this.restoring=true;const geometry=fitWindowBounds(bounds,screen,{minWidth:420,minHeight:420});
+    const window=new BrowserWindow({...geometry.bounds,frame:false,resizable:true,minWidth:geometry.minWidth,minHeight:geometry.minHeight,backgroundColor:'#ffffff',show:false,title:'Fomo · 新建',webPreferences:{preload:path.join(this.root,'desktop/compose-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+    this.window=require('./diagnostics.cjs').tagWindow(window,'compose');bindWindowWorkArea(window,screen,{minWidth:420,minHeight:420});require('./writing-window-controls.cjs').installWindowControls(window);installEditContextMenu(window);window.setMenu(null);installExternalLinks(window.webContents);
     window.webContents.on('will-navigate',(event,url)=>{if(url!==window.webContents.getURL())event.preventDefault();});
     window.webContents.on('will-attach-webview',event=>event.preventDefault());
     window.on('resize',()=>this.scheduleBounds());window.on('move',()=>this.scheduleBounds());
+    require('./renderer-recovery.cjs').closeCrashedChild(window,{before:()=>{clearTimeout(this.saveTimer);window.__fomoAllowClose=true;}});
     window.on('close',event=>{if(!window.__fomoAllowClose){event.preventDefault();window.webContents.send('compose:request-close');return;}clearTimeout(this.saveTimer);this.writeBounds();});
     window.once('closed',()=>{if(this.window!==window)return;this.window=null;if(this.manager!==this)this.manager.sessions.delete(this);this.longMode=false;this.shortBounds=null;const pending=this.pendingDetach;if(pending){this.pendingDetach=null;clearTimeout(pending.timer);pending.reject(Error('新窗口在接收草稿前已关闭'));}});
     await window.loadFile(path.join(this.root,'dist/compose.html'),draft?.token?{query:{draft:draft.token}}:undefined);this.restoring=false;if(this.window!==window||window.isDestroyed())throw Error('新建窗口已关闭');window.show();window.focus();window.webContents.focus();window.webContents.send('compose:focus-editor');return true;

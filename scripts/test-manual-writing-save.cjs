@@ -76,7 +76,7 @@ if (typeof electron === 'string') {
     await click(compose,'#closeCompose');
     await wait(()=>pending(compose),'discard prompt');
     await option(compose,'discard');
-    await wait(()=>compose.isDestroyed(),'discard closes');
+    try{await wait(()=>compose.isDestroyed(),'discard closes');}catch(e){if(!compose.isDestroyed())console.log('discard state',await ev(compose,'JSON.stringify({status:document.querySelector("#status").textContent,save:document.querySelector("#writingSaveStatus").dataset.state,dialog:!!document.querySelector(".writing-unsaved-confirm[open]"),editor:document.querySelector("#composeEditor").memoEditor.getText()})'));throw e;}
     assert.equal((await store.readState()).memos[0].content,saved.content);
     await ev(main,`memoDesktop.openNote(${JSON.stringify(saved.id)})`);
     const note=await find('note');

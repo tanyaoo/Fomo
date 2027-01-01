@@ -5,8 +5,8 @@ const { atomicWrite } = require('./file-store.cjs');
 const FEED = Object.freeze({ provider: 'github', owner: 'tanyaoo', repo: 'Fomo', private: false, releaseType: 'release' });
 const RELEASES = 'https://github.com/tanyaoo/Fomo/releases';
 class Updates {
-  constructor({ updater, directory, version, enabled, notify = () => {} }) {
-    Object.assign(this, { updater, directory, notify, enabled });
+  constructor({ updater, directory, version, enabled, notify = () => {}, onFailure = () => {} }) {
+    Object.assign(this, { updater, directory, notify, enabled, onFailure });
     this.file = path.join(directory, 'updates.json');
     this.value = { currentVersion: version, version: '', phase: enabled ? 'idle' : 'disabled', percent: 0, message: enabled ? '尚未检查更新' : '开发预览不检查更新', auto: true, checkedAt: '' };
     this.operation = null;
@@ -38,6 +38,7 @@ class Updates {
     const known=/^(?:ERR_UPDATER_INVALID_CHECKSUM|ERR_UPDATER_INVALID_SIGNATURE|ERR_UPDATER_WEB_INSTALLER_DISABLED|ERR_UPDATER_LATEST_VERSION_NOT_FOUND|ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EACCES|EPERM)$/.test(code)?code:'';
     const detail=code==='ERR_UPDATER_INVALID_CHECKSUM'?'安装包校验未通过':code==='ERR_UPDATER_INVALID_SIGNATURE'?'安装包签名校验未通过':/^(?:EACCES|EPERM)$/.test(code)?'没有访问更新文件的权限':/^(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN)$/.test(code)?'网络连接失败':'请重试或打开安装包页面';
     if(known)console.error('Fomo updater error:',stage,known);
+    try{this.onFailure(stage==='下载'?'download':stage==='安装'?'install':'check',known||'UNKNOWN');}catch{}
     this.set({ phase: 'error', message: `${stage}更新失败：${detail}。${known?'（'+known+'）':''}` });
   }
   async preference(auto) {

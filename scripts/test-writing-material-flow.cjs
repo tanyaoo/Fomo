@@ -11,6 +11,7 @@ const arr=[
  ['今天买了水果。','<p>今天买了水果。</p>','note'],
  ['其他长期记录。','<p>其他长期记录。</p>','note']];
 const initial=Core.upgrade({theme:'light',memos:arr.map(([content,html,form],i)=>({id:ids[i],form,content,html,created:now,updated:now,images:i===1?[image]:[]}))});fs.writeFileSync(path.join(data,'state.json'),JSON.stringify(initial));const store=new FileStore(data);
+const {ComposeWindow}=require('../desktop/compose-window.cjs'),originalSave=ComposeWindow.prototype.save;let delayedFirstSave=true;ComposeWindow.prototype.save=async function(payload){const result=await originalSave.call(this,payload);if(delayedFirstSave){delayedFirstSave=false;await new Promise(r=>setTimeout(r,650));}return result;};
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),ev=(w,code)=>w.webContents.executeJavaScript(code,true);
 async function until(test,label){for(let i=0;i<260;i++){if(await test())return;await pause(35);}throw Error('timeout '+label);}
 async function click(w,q){await ev(w,'document.querySelector('+JSON.stringify(q)+').click()');await pause(180);}

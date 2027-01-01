@@ -14,8 +14,10 @@ jobs:
   windows:
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
       actions: read
+    outputs:
+      release_tag: ${{ steps.version.outputs.tag }}
     env:
       PUBLISH_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
@@ -25,8 +27,10 @@ jobs:
         run: |
           echo "Release runs must not be rebuilt. Recover using the retained original artifact."
           exit 1
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: '.nvmrc'
           cache: npm
@@ -81,7 +85,7 @@ jobs:
           node scripts/verify-release-artifact.cjs release "$RELEASE_TAG" "$RELEASE_SHA"
       - name: Preserve exact build for recovery
         if: env.PUBLISH_RELEASE == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: fomo-${{ steps.version.outputs.tag }}-${{ github.run_id }}
           path: |
@@ -93,15 +97,44 @@ jobs:
             release/BUILD-IDENTITY.txt
           if-no-files-found: error
           retention-days: 30
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: '.nvmrc'
+      - name: Download original verified Windows build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: fomo-${{ needs.windows.outputs.release_tag }}-${{ github.run_id }}
+          path: release
+      - name: Verify retained artifact before publishing
+        env:
+          RELEASE_TAG: ${{ needs.windows.outputs.release_tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RELEASE_TAG" = "$GITHUB_REF_NAME"
+          node scripts/verify-release-artifact.cjs release "$RELEASE_TAG" "$RELEASE_SHA"
       - name: Publish source release
-        if: env.PUBLISH_RELEASE == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.windows.outputs.release_tag }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; never overwrite published assets. Recover from the preserved build artifact after verifying its hashes."
             exit 1

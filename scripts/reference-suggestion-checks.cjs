@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,name})=>{
+module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,name,referenceId=name==='main'?'context-0':'search-0'})=>{
  const ev=code=>win.webContents.executeJavaScript(code,true),pause=ms=>new Promise(r=>setTimeout(r,ms));
  const minimum=win.getMinimumSize(),bounds=win.getContentSize(),original=await ev(`({dark:document.body.classList.contains('dark'),styles:['--memo-font-size','--memo-line-height','--memo-tag-font-size'].map(k=>[k,document.body.style.getPropertyValue(k)])})`);
  try{
@@ -8,7 +8,8 @@ module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,
   for(const dark of [false,true]){
    await ev(`document.body.classList.toggle('dark',${dark})`);await open();await pause(240);assert.deepEqual(await ev('[innerWidth,innerHeight]'),[544,650],name+' matched viewport');
    const metrics=await ev(`(()=>{const m=document.querySelector(${JSON.stringify(menu)}),b=m.querySelector('[aria-selected=true]'),d=m.querySelector(${JSON.stringify(date)}),l=m.querySelector(${JSON.stringify(label)}),mark=l?.querySelector('mark');if(!b||!d||!l||!mark)return {missing:{b:!!b,d:!!d,l:!!l,mark:!!mark},hidden:m.hidden,html:m.innerHTML.slice(0,1000)};const s=getComputedStyle(m),bs=getComputedStyle(b),ds=getComputedStyle(d),ls=getComputedStyle(l),ms=getComputedStyle(mark);return {width:m.getBoundingClientRect().width,padding:s.padding,radius:s.borderRadius,border:s.borderColor,background:s.backgroundColor,shadow:s.boxShadow,itemPadding:bs.padding,itemRadius:bs.borderRadius,itemBackground:bs.backgroundColor,itemShadow:bs.boxShadow,dateFont:ds.fontSize,dateColor:ds.color,dateGap:ds.marginBottom,font:ls.fontSize,line:ls.lineHeight,text:ls.color,highlight:ms.backgroundColor,highlightText:ms.color,weight:ms.fontWeight,scroll:s.overscrollBehaviorY};})()`);
-   assert.deepEqual(metrics,{width:380,padding:'4px',radius:'12px',border:dark?'rgba(255, 255, 255, 0.075)':'rgba(54, 48, 39, 0.055)',background:dark?'rgb(46, 46, 46)':name==='tray'?'rgb(255, 254, 250)':'rgb(255, 255, 255)',shadow:dark?'rgba(0, 0, 0, 0.22) 0px 2px 6px 0px, rgba(0, 0, 0, 0.28) 0px 10px 28px 0px':'rgba(40, 33, 24, 0.043) 0px 2px 6px 0px, rgba(40, 33, 24, 0.09) 0px 10px 28px 0px',itemPadding:'8px 12px',itemRadius:'8px',itemBackground:dark?'rgba(255, 255, 255, 0.13)':'rgba(0, 0, 0, 0.08)',itemShadow:'none',dateFont:'12px',dateColor:'rgb(148, 148, 148)',dateGap:'6px',font:'14px',line:name==='main'?'24.5px':'22px',text:dark?'rgb(212, 212, 212)':'rgb(46, 46, 46)',highlight:dark?'rgb(128, 121, 108)':'rgb(220, 209, 186)',highlightText:dark?'rgb(217, 217, 217)':'rgb(50, 50, 50)',weight:'700',scroll:'contain'},name+' reference candidate metrics');
+   assert.deepEqual(metrics,{width:380,padding:'4px',radius:'12px',border:dark?'rgba(255, 255, 255, 0.075)':'rgba(54, 48, 39, 0.055)',background:dark?'rgb(46, 46, 46)':name==='tray'?'rgb(255, 254, 250)':'rgb(255, 255, 255)',shadow:dark?'rgba(0, 0, 0, 0.22) 0px 2px 6px 0px, rgba(0, 0, 0, 0.28) 0px 10px 28px 0px':'rgba(40, 33, 24, 0.043) 0px 2px 6px 0px, rgba(40, 33, 24, 0.09) 0px 10px 28px 0px',itemPadding:'8px 12px',itemRadius:'8px',itemBackground:dark?'rgba(255, 255, 255, 0.13)':'rgba(0, 0, 0, 0.08)',itemShadow:'none',dateFont:'12px',dateColor:dark?'rgb(190, 187, 179)':'rgb(81, 78, 71)',dateGap:'6px',font:'14px',line:name==='main'?'24.5px':'22px',text:dark?'rgb(212, 212, 212)':'rgb(46, 46, 46)',highlight:dark?'rgb(128, 121, 108)':'rgb(220, 209, 186)',highlightText:dark?'rgb(217, 217, 217)':'rgb(50, 50, 50)',weight:'700',scroll:'contain'},name+' reference candidate metrics');
+   const contrast=await ev('('+require('./ui-contrast.cjs').referenceDateContrast.toString()+')('+JSON.stringify(menu)+')');assert.ok(contrast.length&&contrast.every(x=>x.ratio>=4.5),name+' reference metadata contrast '+JSON.stringify(contrast));
    const rect=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(menu)}).getBoundingClientRect();return {x:Math.floor(r.x),y:Math.floor(r.y),width:Math.ceil(r.width),height:Math.ceil(r.height)};})()`);
    fs.writeFileSync(path.join(directory,name+'-reference-'+(dark?'dark':'light')+'.png'),(await win.webContents.capturePage(rect)).toPNG());
   }
@@ -42,7 +43,7 @@ module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,
   for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,button:'right',clickCount:1,...point});await pause(180);
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getText()`),beforeClick,name+' right mouse button must not choose a reference');
   for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,button:'left',clickCount:1,...point});await pause(200);
-  const target='fomo://note/'+(name==='main'?'context-0':'search-0');
+  const target='fomo://note/'+referenceId;
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getText()`),target+' ',name+' a real mouse click inserts exactly one reference');
   assert.ok(await ev(`document.querySelector(${JSON.stringify(editor)}).contains(document.activeElement)`),name+' mouse selection returns editor focus');
   await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.insertText('继续')`);
@@ -60,7 +61,7 @@ module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getText()`),'@没有匹配的隔离查询xyz ',name+' unmatched Enter ends the query with one space');
   assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),[]);
   await open();await ev(`document.querySelector(${JSON.stringify(editor)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
-  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),[name==='main'?'context-0':'search-0'],name+' ordinary Enter still chooses the first reference');
+  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),[referenceId],name+' ordinary Enter still chooses the first reference');
   console.log('PASS: '+name+' Alt+Enter and IME Enter do not accept references; ordinary Enter still confirms');
   const prefix='前文 fomo://note/kept ',query='@排序测试 检索词',suffix=' 后文';
   await ev(`(()=>{const e=document.querySelector(${JSON.stringify(editor)}).memoEditor;e.setHTML('<p><strong>前文</strong> fomo://note/kept @排序测试 检索词 后文</p>');e.focusTextBlock(0,${(prefix+query).length});})()`);await pause(300);
@@ -71,13 +72,13 @@ module.exports=async({window:win,open,press,menu,date,label,createdAt,directory,
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getText()`),prefix+target+' '+suffix,name+' replacement preserves both surrounding text segments');
   const afterReplace=await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getHTML()`);
   assert.match(afterReplace,/<strong>前文<\/strong>/);
-  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),['kept',name==='main'?'context-0':'search-0']);
+  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),['kept',referenceId]);
   await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.command('undo')`);
   assert.deepEqual(await ev(`(()=>{const e=document.querySelector(${JSON.stringify(editor)}).memoEditor;return {html:e.getHTML(),selection:e.getSelection()};})()`),beforeReplace,name+' undo restores rich query and caret');
   assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),['kept']);
   await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.command('redo')`);
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getHTML()`),afterReplace,name+' redo restores the same rich draft');
-  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),['kept',name==='main'?'context-0':'search-0']);
+  assert.deepEqual(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getReferenceIds()`),['kept',referenceId]);
   await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.insertText('继续')`);
   assert.equal(await ev(`document.querySelector(${JSON.stringify(editor)}).memoEditor.getText()`),prefix+target+' 继续'+suffix,name+' redo restores the insertion caret before the suffix');
   console.log('PASS: '+name+' mouse reference replacement preserves rich surrounding text and existing relationships through undo/redo');
